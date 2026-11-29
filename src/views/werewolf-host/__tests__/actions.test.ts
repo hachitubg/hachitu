@@ -99,6 +99,55 @@ it('invalid invitation does not hide room input or submit an invalid join', asyn
   await wrapper.get('.entry-form').trigger('submit')
   expect(send).not.toHaveBeenCalled()
 })
+it('lobby exposes profile editing and avatar inspection while host sees kick actions', async () => {
+  const { wrapper, send } = page('villager', {
+    phase: 'lobby',
+    host: true,
+    alive: true,
+    members: [
+      {
+        id: 'me',
+        name: 'Host',
+        host: true,
+        alive: true,
+        connected: true,
+        avatar: 'preset:0',
+        role: null,
+        wins: 0,
+        losses: 0,
+      },
+      {
+        id: 'target',
+        name: 'An',
+        host: false,
+        alive: true,
+        connected: true,
+        avatar: 'preset:1',
+        role: null,
+        wins: 0,
+        losses: 0,
+      },
+    ],
+  })
+  expect(wrapper.get('.member-kick').attributes('aria-label')).toContain('An')
+  await wrapper.get('.member-kick').trigger('click')
+  expect(send).not.toHaveBeenCalled()
+  await wrapper.get('.dialog-content .danger').trigger('click')
+  expect(send).toHaveBeenCalledWith('kick', { playerId: 'target' })
+  await wrapper.get('.profile-shortcut').trigger('click')
+  expect(wrapper.get<HTMLInputElement>('#profile-name').element.value).toBe('Host')
+  await wrapper.get('#profile-name').setValue('Host mới')
+  await wrapper.get('.profile-editor').trigger('submit')
+  expect(send).toHaveBeenCalledWith('profile', { name: 'Host mới', avatar: 'preset:0' })
+  await wrapper.get('.member-avatar-button').trigger('click')
+  expect(wrapper.get('.avatar-preview-dialog').text()).toContain('Host')
+})
+it('non-host can open profile editor but does not receive kick controls', async () => {
+  const { wrapper } = page('villager', { phase: 'lobby', alive: true })
+  expect(wrapper.find('.member-kick').exists()).toBe(false)
+  await wrapper.get('.profile-shortcut').trigger('click')
+  expect(wrapper.get('.profile-editor').exists()).toBe(true)
+})
 function page(
   key: string,
   extra: Partial<RoomState> = {},

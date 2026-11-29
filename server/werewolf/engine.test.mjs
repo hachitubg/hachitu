@@ -239,6 +239,30 @@ test('DiceBear avatars are validated and the same avatar cannot be reused in one
     addPlayer(room, 'Sai phong cách', 'dicebear:custom:11111111111111111111111111111111'),
   )
 })
+test('players and host update their profile only in the lobby, reset readiness and retain identity uniqueness', () => {
+  const room = createRoom('Host', 'preset:0', Date.now(), true)
+  const first = addPlayer(room, 'An', 'preset:1')
+  const second = addPlayer(room, 'Bình', 'preset:2')
+  act(room, first, 'ready')
+  const before = room.revision
+  act(room, first, 'profile', { name: 'An mới', avatar: 'preset:3' })
+  assert.equal(first.name, 'An mới')
+  assert.equal(first.avatar, 'preset:3')
+  assert.equal(first.ready, false)
+  assert.equal(room.revision, before + 1)
+  assert.throws(
+    () => act(room, second, 'profile', { name: 'An mới', avatar: 'preset:4' }),
+    /Tên đã có/,
+  )
+  const dicebear = 'dicebear:adventurer:0123456789abcdef0123456789abcdef'
+  act(room, second, 'profile', { name: 'Bình mới', avatar: dicebear })
+  assert.throws(
+    () => act(room, first, 'profile', { name: 'An khác', avatar: dicebear }),
+    /Avatar này/,
+  )
+  room.phase = 'manual'
+  assert.throws(() => act(room, first, 'profile', { name: 'Trễ', avatar: 'preset:5' }), /phòng chờ/)
+})
 test('host does not receive a card; five-second reveal and host knowledge gated on all seen', () => {
   const room = lobby(),
     hostPlayer = room.members[0],

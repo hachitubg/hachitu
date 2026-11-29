@@ -1478,7 +1478,7 @@ export function command(room, actor, action, input = {}, now = Date.now()) {
       input.revision === room.revision && !['lobby', 'ended'].includes(room.phase),
       'Không có ván đang chơi để kết thúc.',
     )
-    manualControl(room,action,input,{check,players,phase,log})
+    manualControl(room, action, input, { check, players, phase, log })
     return
   }
   if (action === 'abort') {
@@ -1512,6 +1512,28 @@ export function command(room, actor, action, input = {}, now = Date.now()) {
   if (action === 'ready') {
     check(room.phase === 'lobby' && !actor.host, 'Không thể sẵn sàng lúc này.')
     actor.ready = !actor.ready
+    return
+  }
+  if (action === 'profile') {
+    check(room.phase === 'lobby', 'Chỉ đổi tên hoặc avatar ở phòng chờ.')
+    const next = profile(input.name, input.avatar)
+    check(
+      !room.members.some(
+        (person) =>
+          person.id !== actor.id &&
+          person.name.toLocaleLowerCase() === next.name.toLocaleLowerCase(),
+      ),
+      'Tên đã có trong phòng. Hãy chọn tên khác.',
+    )
+    check(
+      !next.avatar.startsWith('dicebear:') ||
+        !room.members.some((person) => person.id !== actor.id && person.avatar === next.avatar),
+      'Avatar này đã có người dùng trong phòng. Hãy bấm Ngẫu nhiên để chọn avatar khác.',
+    )
+    if (actor.name === next.name && actor.avatar === next.avatar) return
+    Object.assign(actor, next)
+    if (!actor.host) actor.ready = false
+    room.revision++
     return
   }
   if (action === 'seen') {
@@ -1566,18 +1588,23 @@ export function command(room, actor, action, input = {}, now = Date.now()) {
     return
   }
   check(actor.host, 'Chỉ quản trò được thực hiện thao tác này.')
-  if(action==='configure-mode') {
-    check(room.phase==='lobby','Chỉ đổi chế độ trước khi chia bài.')
-    check(typeof input.cardsOnly==='boolean','Chế độ không hợp lệ.')
-    if(room.cardsOnly===input.cardsOnly) return
-    room.cardsOnly=input.cardsOnly;room.deck=[];room.drunkRole='villager';room.manualStage='ready'
-    players(room).forEach(p=>{p.ready=false})
+  if (action === 'configure-mode') {
+    check(room.phase === 'lobby', 'Chỉ đổi chế độ trước khi chia bài.')
+    check(typeof input.cardsOnly === 'boolean', 'Chế độ không hợp lệ.')
+    if (room.cardsOnly === input.cardsOnly) return
+    room.cardsOnly = input.cardsOnly
+    room.deck = []
+    room.drunkRole = 'villager'
+    room.manualStage = 'ready'
+    players(room).forEach((p) => {
+      p.ready = false
+    })
     room.revision++
     return
   }
-  if(action.startsWith('manual-')) {
-    check(room.cardsOnly,'Chỉ dùng điều phối thủ công trong chế độ quản trò.')
-    manualControl(room,action,input,{check,players,phase,log})
+  if (action.startsWith('manual-')) {
+    check(room.cardsOnly, 'Chỉ dùng điều phối thủ công trong chế độ quản trò.')
+    manualControl(room, action, input, { check, players, phase, log })
     return
   }
   if (action === 'teen-check') {
@@ -1741,7 +1768,7 @@ export function command(room, actor, action, input = {}, now = Date.now()) {
         publicRole: null,
         silenced: false,
         banished: false,
-        manualDeathReason:null,
+        manualDeathReason: null,
       }),
     )
     room.logs = []
@@ -1752,7 +1779,7 @@ export function command(room, actor, action, input = {}, now = Date.now()) {
     room.votes = {}
     room.deaths = []
     room.round = 0
-    room.manualStage='ready'
+    room.manualStage = 'ready'
     room.lastSummary = ''
     phase(room, 'lobby')
     return
@@ -1761,7 +1788,9 @@ export function command(room, actor, action, input = {}, now = Date.now()) {
 }
 export function view(room, viewer, now = Date.now()) {
   const canSeeRoles =
-    (viewer.host && (!['lobby', 'countdown', 'reveal'].includes(room.phase) || (room.cardsOnly && room.phase==='reveal'))) ||
+    (viewer.host &&
+      (!['lobby', 'countdown', 'reveal'].includes(room.phase) ||
+        (room.cardsOnly && room.phase === 'reveal'))) ||
     room.phase === 'ended'
   const isActor =
     ['night', 'death-action', 'martyr'].includes(room.phase) &&
@@ -1802,7 +1831,10 @@ export function view(room, viewer, now = Date.now()) {
         'martyr',
       ].includes(room.phase),
     wins: p.wins,
-    manualDeathReason: room.cardsOnly && (viewer.host || viewer.id===p.id || room.phase==='ended') ? p.manualDeathReason || null : null,
+    manualDeathReason:
+      room.cardsOnly && (viewer.host || viewer.id === p.id || room.phase === 'ended')
+        ? p.manualDeathReason || null
+        : null,
     losses: p.losses,
     role: canSeeRoles
       ? room.phase === 'ended' && !room.cardsOnly
@@ -1862,7 +1894,9 @@ export function view(room, viewer, now = Date.now()) {
     drunkRole: viewer.host && room.phase === 'lobby' ? room.drunkRole : null,
     seatOrder: (room.seatOrder || []).filter((id) => players(room).some((p) => p.id === id)),
     myRole:
-      !viewer.host && !['lobby', 'countdown'].includes(room.phase) && !(room.cardsOnly && !viewer.alive && room.phase!=='ended')
+      !viewer.host &&
+      !['lobby', 'countdown'].includes(room.phase) &&
+      !(room.cardsOnly && !viewer.alive && room.phase !== 'ended')
         ? room.phase === 'ended' && !room.cardsOnly
           ? actualRole(viewer)
           : viewer.role
@@ -1919,10 +1953,10 @@ export function view(room, viewer, now = Date.now()) {
     vote: room.votes[viewer.id] ?? null,
     voteCount: ['nominate', 'verdict'].includes(room.phase) ? Object.keys(room.votes).length : 0,
     ballot: room.ballot,
-    summary: ['manual','day', 'day-end', 'day-extra', 'death-action', 'ended'].includes(room.phase)
+    summary: ['manual', 'day', 'day-end', 'day-extra', 'death-action', 'ended'].includes(room.phase)
       ? room.lastSummary
       : '',
-    deaths: ['manual','day', 'day-end', 'day-extra', 'death-action', 'ended'].includes(room.phase)
+    deaths: ['manual', 'day', 'day-end', 'day-extra', 'death-action', 'ended'].includes(room.phase)
       ? room.deaths
       : [],
     winner: room.winner,

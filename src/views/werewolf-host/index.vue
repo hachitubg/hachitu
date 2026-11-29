@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import type { Ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import {
@@ -23,7 +24,7 @@ import { useTargetDraft } from './composables/useTargetDraft'
 import { randomAvatar } from './utils/avatars'
 import { sessionStandings } from './utils/journal'
 import { artStyle, phaseNames, winnerTitle } from './types'
-import type { Input } from './types'
+import type { Input, Member } from './types'
 import './styles.css'
 
 const { state, catalog, connected, busy, error, countdown, send, reconnect } = useRoom()
@@ -51,6 +52,11 @@ function editRoomCode() {
 const name = ref('')
 const avatar = ref(randomAvatar())
 const avatarPicker = ref<HTMLInputElement>()
+const profileName = ref('')
+const profileAvatar = ref('')
+const profilePicker = ref<HTMLInputElement>()
+const avatarPreview = ref<Member>()
+const kickTarget = ref<Member>()
 const imageBusy = ref(false)
 const revealed = ref(false)
 const revealButton = ref<HTMLElement>()
@@ -76,6 +82,9 @@ const modal = ref<
   | 'reset-night'
   | 'finish-manual'
   | 'my-role'
+  | 'profile'
+  | 'avatar'
+  | 'kick'
   | null
 >(null)
 const confirmingAbort = ref(false)
@@ -96,6 +105,7 @@ watch(
 const dialog = ref<HTMLDialogElement>()
 const historyGame = ref<number | null>(null)
 const people = computed(() => state.value?.members.filter((p) => !p.host) || [])
+const self = computed(() => state.value?.members.find((p) => p.id === state.value?.myId))
 const targetCandidates = computed(() => {
   const options = new Set(state.value?.action?.options || [])
   return people.value.filter((p) => options.has(p.id))
@@ -333,7 +343,7 @@ async function enter() {
     ...(mode.value === 'create' ? { cardsOnly: true } : {}),
   })
 }
-async function avatarFile(event: Event) {
+async function readAvatar(event: Event, destination: Ref<string>) {
   const input = event.target as HTMLInputElement,
     file = input.files?.[0]
   input.value = ''
@@ -362,7 +372,7 @@ async function avatarFile(event: Event) {
           128,
           128,
         )
-      avatar.value = canvas.toDataURL('image/jpeg', 0.8)
+      destination.value = canvas.toDataURL('image/jpeg', 0.8)
     } finally {
       image.close()
     }
@@ -371,6 +381,36 @@ async function avatarFile(event: Event) {
   } finally {
     imageBusy.value = false
   }
+}
+function avatarFile(event: Event) {
+  return readAvatar(event, avatar)
+}
+function profileAvatarFile(event: Event) {
+  return readAvatar(event, profileAvatar)
+}
+function openProfile() {
+  if (!self.value) return
+  profileName.value = self.value.name
+  profileAvatar.value = self.value.avatar
+  modal.value = 'profile'
+}
+function openAvatar(person: Member) {
+  avatarPreview.value = person
+  modal.value = 'avatar'
+}
+function requestKick(person: Member) {
+  kickTarget.value = person
+  modal.value = 'kick'
+}
+async function confirmKick() {
+  if (kickTarget.value && (await send('kick', { playerId: kickTarget.value.id }))) closeModal()
+}
+async function saveProfile() {
+  if (!profileName.value.trim()) {
+    error.value = 'Hãy nhập tên hiển thị.'
+    return
+  }
+  if (await send('profile', { name: profileName.value, avatar: profileAvatar.value })) closeModal()
 }
 function openDeck() {
   modal.value = 'deck'
@@ -677,6 +717,9 @@ function handleDialogClick(event: MouseEvent) {
         >
           <Icon icon="lucide:layers" />Xem bộ bài của ván ({{ state.deck.length }} lá)
         </button>
+        <button class="profile-shortcut" :disabled="busy || imageBusy" @click="openProfile">
+          <Icon icon="lucide:user-pen" />Chỉnh tên & avatar
+        </button>
         <div v-if="state.history.length" class="session-links">
           <button @click="openHistory()"><Icon icon="lucide:scroll-text" />Lịch sử các ván</button
           ><button @click="modal = 'stats'"><Icon icon="lucide:trophy" />Bảng thành tích</button>
@@ -688,7 +731,13 @@ function handleDialogClick(event: MouseEvent) {
         </div>
         <div class="member-grid">
           <article v-for="p in state.members" :key="p.id" class="member-card">
-            <PlayerAvatar class="member-portrait" :value="p.avatar" :name="p.name" />
+            <button
+              class="member-avatar-button"
+              :aria-label="`Phóng to ảnh đại diện ${p.name}`"
+              @click="openAvatar(p)"
+            >
+              <PlayerAvatar class="member-portrait" :value="p.avatar" :name="p.name" />
+            </button>
             <div>
               <h3>{{ p.name }}</h3>
               <span>{{
@@ -706,6 +755,15 @@ function handleDialogClick(event: MouseEvent) {
                 p.host ? 'lucide:crown' : p.ready ? 'lucide:check-circle-2' : 'lucide:hourglass'
               "
             />
+            <button
+              v-if="state.host && state.phase === 'lobby' && !p.host"
+              class="member-kick"
+              :aria-label="`Xóa ${p.name} khỏi phòng`"
+              :disabled="busy"
+              @click="requestKick(p)"
+            >
+              <Icon icon="lucide:user-minus" />
+            </button>
           </article>
           <div v-if="!people.length" class="empty-seat">
             <Icon icon="lucide:armchair" /><span>Gửi lời mời để bạn bè vào làng.</span>
@@ -1332,29 +1390,35 @@ function handleDialogClick(event: MouseEvent) {
         <header>
           <h2>
             {{
-              modal === 'my-role'
-                ? 'Lá bài của tôi'
-                : modal === 'reset-night'
-                  ? 'Làm lại đêm gần nhất'
-                  : modal === 'finish-manual'
-                    ? 'Kết thúc ván trực tiếp'
-                    : modal === 'catalog'
-                      ? 'Thư viện bộ bài'
-                      : modal === 'qr'
-                        ? 'Quét mã để vào phòng'
-                        : modal === 'deck'
-                          ? 'Bộ bài của buổi chơi'
-                          : modal === 'people'
-                            ? 'Quanh bàn chơi'
-                            : modal === 'history'
-                              ? 'Lịch sử các ván'
-                              : modal === 'stats'
-                                ? 'Bảng thành tích buổi chơi'
-                                : modal === 'journal'
-                                  ? `Nhật ký đêm · Ván ${state?.game}`
-                                  : modal === 'seats'
-                                    ? 'Vòng chỗ ngồi'
-                                    : 'Cách chơi cùng bạn bè'
+              modal === 'profile'
+                ? 'Hồ sơ của bạn'
+                : modal === 'avatar'
+                  ? 'Ảnh đại diện'
+                  : modal === 'kick'
+                    ? 'Xóa khỏi phòng'
+                    : modal === 'my-role'
+                      ? 'Lá bài của tôi'
+                      : modal === 'reset-night'
+                        ? 'Làm lại đêm gần nhất'
+                        : modal === 'finish-manual'
+                          ? 'Kết thúc ván trực tiếp'
+                          : modal === 'catalog'
+                            ? 'Thư viện bộ bài'
+                            : modal === 'qr'
+                              ? 'Quét mã để vào phòng'
+                              : modal === 'deck'
+                                ? 'Bộ bài của buổi chơi'
+                                : modal === 'people'
+                                  ? 'Quanh bàn chơi'
+                                  : modal === 'history'
+                                    ? 'Lịch sử các ván'
+                                    : modal === 'stats'
+                                      ? 'Bảng thành tích buổi chơi'
+                                      : modal === 'journal'
+                                        ? `Nhật ký đêm · Ván ${state?.game}`
+                                        : modal === 'seats'
+                                          ? 'Vòng chỗ ngồi'
+                                          : 'Cách chơi cùng bạn bè'
             }}
           </h2>
           <button aria-label="Đóng" @click="closeModal"><Icon icon="lucide:x" /></button>
@@ -1452,7 +1516,13 @@ function handleDialogClick(event: MouseEvent) {
           ><p>Phòng {{ state?.code }} · Buổi chơi tối đa 24 giờ</p>
           <div class="identity-list">
             <div v-for="p in state?.members" :key="p.id">
-              <PlayerAvatar class="avatar" :value="p.avatar" :name="p.name" /><strong
+              <button
+                class="identity-avatar-button"
+                :aria-label="`Phóng to ảnh đại diện ${p.name}`"
+                @click="openAvatar(p)"
+              >
+                <PlayerAvatar class="avatar" :value="p.avatar" :name="p.name" /></button
+              ><strong
                 >{{ p.name
                 }}<small>{{
                   p.host
@@ -1475,7 +1545,7 @@ function handleDialogClick(event: MouseEvent) {
                 v-if="state?.host && state.phase === 'lobby' && !p.host"
                 :aria-label="`Xóa ${p.name} khỏi phòng`"
                 :disabled="busy"
-                @click="run('kick', { playerId: p.id })"
+                @click="requestKick(p)"
               >
                 <Icon icon="lucide:user-minus" />
               </button>
@@ -1513,6 +1583,73 @@ function handleDialogClick(event: MouseEvent) {
             >
           </section></template
         >
+        <section v-if="modal === 'kick' && kickTarget && state?.host && state.phase === 'lobby'">
+          <p>
+            Xóa <strong>{{ kickTarget.name }}</strong> khỏi phòng chờ? Bộ bài đã chọn sẽ được đặt
+            lại.
+          </p>
+          <div class="end-actions">
+            <button @click="closeModal">Hủy</button>
+            <button class="danger" :disabled="locked" @click="confirmKick">Xác nhận xóa</button>
+          </div>
+        </section>
+        <form
+          v-if="modal === 'profile' && state?.phase === 'lobby'"
+          class="profile-editor"
+          @submit.prevent="saveProfile"
+        >
+          <p>Đổi tên hoặc avatar sẽ hủy trạng thái sẵn sàng để mọi người nhận biết thay đổi.</p>
+          <label for="profile-name">Tên hiển thị</label>
+          <input
+            id="profile-name"
+            v-model="profileName"
+            maxlength="24"
+            autocomplete="nickname"
+            placeholder="Tên của bạn"
+            required
+          />
+          <AvatarPicker
+            v-model="profileAvatar"
+            :busy="imageBusy || busy"
+            @upload="profilePicker?.click()"
+          />
+          <input
+            ref="profilePicker"
+            type="file"
+            accept="image/*"
+            hidden
+            @change="profileAvatarFile"
+          />
+          <div class="end-actions">
+            <button type="button" @click="closeModal">Hủy</button>
+            <button
+              class="ww-primary"
+              :disabled="busy || imageBusy || !profileName.trim()"
+              type="submit"
+            >
+              Lưu hồ sơ
+            </button>
+          </div>
+        </form>
+        <section v-if="modal === 'avatar' && avatarPreview" class="avatar-preview-dialog">
+          <button
+            class="avatar-preview-image"
+            :aria-label="`Đóng ảnh đại diện ${avatarPreview.name}`"
+            @click="closeModal"
+          >
+            <PlayerAvatar :value="avatarPreview.avatar" :name="avatarPreview.name" />
+          </button>
+          <h3>{{ avatarPreview.name }}</h3>
+          <p>
+            {{
+              avatarPreview.host
+                ? 'Quản trò'
+                : avatarPreview.connected
+                  ? 'Đang ở trong phòng'
+                  : 'Mất kết nối'
+            }}
+          </p>
+        </section>
         <template v-if="modal === 'history'"
           ><div class="history-tabs">
             <button
