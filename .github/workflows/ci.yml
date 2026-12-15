@@ -11,6 +11,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -50,3 +53,48 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Deployment script tests
+        run: bash scripts/test-deploy-vps.sh
+
+  deploy:
+    name: Deploy to VPS
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    concurrency:
+      group: hachitu-production
+      cancel-in-progress: false
+    steps:
+      - name: Checkout verified commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and deploy on VPS
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?Set production variable VPS_HOST}"
+          : "${VPS_USER:?Set production variable VPS_USER}"
+          : "${VPS_SSH_KEY:?Set production secret VPS_SSH_KEY}"
+          : "${VPS_KNOWN_HOSTS:?Set production secret VPS_KNOWN_HOSTS}"
+          [[ "$VPS_USER" != root && "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$VPS_PORT" =~ ^[0-9]{1,5}$ ]]
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+            -i "$ssh_dir/key" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "bash -s -- $GITHUB_SHA" < scripts/deploy-vps.sh

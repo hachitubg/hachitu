@@ -77,6 +77,37 @@ Chỉ dùng khi bạn còn cần chế độ mở rộng cũ cho vài route đ�
 
 ## Luồng deploy
 
+### Tự động từ GitHub Actions
+
+Job `deploy` trong `.github/workflows/ci.yml` chỉ chạy khi `verify` xanh trên
+`main` sau sự kiện push (kể cả merge PR), hoặc khi chạy CI thủ công trên
+`main`. Không deploy từ nhánh PR. Nếu commit đã bị một bản mới hơn thay thế
+trên `main`, VPS bỏ qua bản cũ thay vì deploy sai SHA.
+
+Thiết lập một lần trước khi merge workflow:
+
+1. Tạo tài khoản dịch vụ riêng cho HACHITU trên VPS. Tài khoản đó cần sở hữu
+   checkout `/var/www/hachitu/app`, có thể fetch `origin/main` và chạy
+   `node`, `pnpm`, `pm2`, `flock` và `curl` qua SSH không tương tác.
+   Nếu PM2 hiện chạy dưới root, chuyển **riêng process hachitu** sang tài khoản
+   này trước; giữ port 3001, biến môi trường và cấu hình khởi động lại. Không
+   cấp sudo cho khóa deploy, không chuyển hoặc restart các app PM2 khác.
+2. Cài public key deploy vào tài khoản dịch vụ. Tạo environment `production`
+   trên GitHub, giới hạn deployment từ `main`, rồi khai báo:
+   - Variables: `VPS_HOST`, `VPS_USER`, `VPS_PORT` (mặc định 22).
+   - Secrets: `VPS_SSH_KEY` (private key riêng cho CI), `VPS_KNOWN_HOSTS`
+     (dòng known_hosts đã đối chiếu fingerprint qua kênh tin cậy).
+3. Xác nhận Nginx đang phục vụ `/var/www/hachitu/app/dist` và user Nginx đọc
+   được tệp đầu ra. Kiểm tra `pm2 describe hachitu` dưới tài khoản dịch vụ.
+   Sau khi merge, có thể dùng **Run workflow** trên `main` để thử lại.
+
+`scripts/deploy-vps.sh` build ở worktree tạm. Sau khi build thành công,
+script cập nhật checkout, restart riêng process PM2 `hachitu` và kiểm tra
+`/api/health` trước khi thay thư mục `dist`. Áp dụng cho cả thay đổi chỉ
+ở frontend. Nếu build lỗi hoặc commit đã cũ thì không restart. Không
+reboot VPS hay restart dịch vụ khác. Mỗi lần restart sẽ làm mất các phòng
+realtime đang lưu trong RAM.
+
 ### 1. Build frontend
 
 ```sh
