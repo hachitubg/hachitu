@@ -7,13 +7,13 @@ import BackToTop from '@/components/BackToTop.vue'
 import ErrorBoundary from '@/components/ErrorBoundary.vue'
 
 const route = useRoute()
-const isCorePage = computed(() => !route.meta.pagePath)
+const isCorePage = computed(() => route.name !== 'home' && !route.meta.pagePath)
 
 const SITE_NAME = 'HACHITU'
-const SITE_URL = 'https://hachitu.example'
-const DEFAULT_TITLE = `${SITE_NAME} - Personal Mini-App Launcher`
+const SITE_URL = 'https://hachitu.io.vn'
+const DEFAULT_TITLE = `${SITE_NAME} - Thế giới pixel của Tú và CT`
 const DEFAULT_DESCRIPTION =
-  'HACHITU là starter launcher cá nhân cho nhiều mini-app, giữ lại stack hiện đại và auto-routing để bạn mở rộng nhanh.'
+  'Ghé thăm nhà của Tú và CT, chơi Ma Sói, khám phá ứng dụng và các dự án cá nhân.'
 
 const title = computed(() => route.meta.title || DEFAULT_TITLE)
 const description = computed(() => route.meta.description || DEFAULT_DESCRIPTION)

@@ -107,6 +107,12 @@ it('lobby exposes profile editing and avatar inspection while host sees kick act
     members: [
       {
         id: 'me',
+        ready: false,
+        seen: false,
+        silenced: false,
+        banished: false,
+        hiddenRole: null,
+        seat: 1,
         name: 'Host',
         host: true,
         alive: true,
@@ -118,6 +124,12 @@ it('lobby exposes profile editing and avatar inspection while host sees kick act
       },
       {
         id: 'target',
+        ready: false,
+        seen: false,
+        silenced: false,
+        banished: false,
+        hiddenRole: null,
+        seat: 2,
         name: 'An',
         host: false,
         alive: true,
@@ -146,7 +158,7 @@ it('non-host can open profile editor but does not receive kick controls', async 
   const { wrapper } = page('villager', { phase: 'lobby', alive: true })
   expect(wrapper.find('.member-kick').exists()).toBe(false)
   await wrapper.get('.profile-shortcut').trigger('click')
-  expect(wrapper.get('.profile-editor').exists()).toBe(true)
+  expect(wrapper.find('.profile-editor').exists()).toBe(true)
 })
 function page(
   key: string,

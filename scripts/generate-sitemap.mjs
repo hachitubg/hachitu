@@ -7,7 +7,7 @@ const DIST = join(ROOT, 'dist')
 const VIEWS = join(ROOT, 'src', 'views')
 const SITEMAPS_DIR = join(DIST, 'sitemaps')
 
-const SITE_URL = 'https://hachitu.example'
+const SITE_URL = 'https://hachitu.io.vn'
 const TODAY = new Date().toISOString().split('T')[0]
 
 function collectPages() {
