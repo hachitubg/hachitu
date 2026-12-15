@@ -59,9 +59,9 @@ const router = createRouter({
       name: 'home',
       component: HomePage,
       meta: {
-        title: 'HACHITU - Personal Mini-App Launcher',
+        title: 'HACHITU - Thế giới pixel của Tú và CT',
         description:
-          'Bộ launcher cá nhân cho các mini-app, công cụ nhỏ và playground được xây với Vue 3, TypeScript và Tailwind CSS.',
+          'Ghé thăm nhà của Tú và CT, chơi Ma Sói, khám phá ứng dụng và các dự án cá nhân.',
       },
     },
     {

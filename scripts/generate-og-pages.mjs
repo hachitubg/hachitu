@@ -7,10 +7,10 @@ const DIST = join(ROOT, 'dist')
 const VIEWS = join(ROOT, 'src', 'views')
 
 const SITE_NAME = 'HACHITU'
-const SITE_URL = 'https://hachitu.example'
-const DEFAULT_TITLE = `${SITE_NAME} - Personal Mini-App Launcher`
+const SITE_URL = 'https://hachitu.io.vn'
+const DEFAULT_TITLE = `${SITE_NAME} - Thế giới pixel của Tú và CT`
 const DEFAULT_DESCRIPTION =
-  'HACHITU là starter launcher cá nhân cho nhiều mini-app với Vue 3, TypeScript, Vite và Tailwind CSS v4.'
+  'Ghé thăm nhà của Tú và CT, chơi Ma Sói, khám phá ứng dụng và các dự án cá nhân.'
 
 const staticRoutes = [
   {

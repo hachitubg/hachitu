@@ -1,0 +1,561 @@
+.yard {
+  height: 100vh;
+  height: 100dvh;
+  position: relative;
+  overflow: hidden;
+  background: #130f2a;
+  color: #fff1cf;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  isolation: isolate;
+}
+.stage {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, 110dvh);
+  height: max(100%, 57vw);
+  transform: translate(-50%, -50%);
+}
+.land,
+.air {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  padding: max(14px, env(safe-area-inset-top)) max(3%, env(safe-area-inset-right)) 40px
+    max(3%, env(safe-area-inset-left));
+  background: linear-gradient(#0a062891, transparent);
+  pointer-events: none;
+}
+header button {
+  pointer-events: auto;
+}
+.brand,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand {
+  font: 1000 clamp(18px, 2vw, 32px) monospace;
+  letter-spacing: 1px;
+  text-shadow: 2px 3px #20112f;
+}
+.brand svg {
+  width: 1.55em;
+  filter: drop-shadow(2px 2px #241635);
+}
+.controls button,
+.guide,
+.spot span,
+.exit {
+  border: 2px solid #ffd579;
+  border-radius: 12px;
+  background: #100c27ed;
+  color: #fff0ba;
+  padding: 7px 14px;
+  box-shadow: 0 3px #291735;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.controls button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+}
+.controls svg {
+  width: 24px;
+}
+.guide {
+  position: absolute;
+  bottom: max(3%, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(13px, 1.3vw, 18px);
+  border-radius: 30px;
+  background: #120d29c9;
+  padding: 10px 20px;
+}
+.yard :deep(button),
+.yard :deep(select) {
+  cursor: pointer;
+}
+.yard :deep(:focus-visible) {
+  outline: 3px solid #74ffe1;
+  outline-offset: 2px;
+}
+.spot,
+.sign {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 44px;
+  min-width: 44px;
+  transform: translateX(-50%);
+  border-radius: 22%;
+}
+.spot span {
+  position: absolute;
+  bottom: 100%;
+  font-size: clamp(14px, 1.5vw, 21px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.spot span:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #130e27;
+  border: solid #ffd579;
+  border-width: 0 2px 2px 0;
+}
+.machine span,
+.house span,
+.spot:focus-visible span {
+  opacity: 1;
+}
+.machine span,
+.house span {
+  animation: float 3s ease-in-out infinite;
+  pointer-events: auto;
+}
+.house span {
+  animation-delay: -1.35s;
+}
+.machine:before,
+.house:before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 9px;
+  box-shadow:
+    0 0 26px 5px #ffcf525e,
+    inset 0 0 24px #ffe68455;
+  animation: pulse 2.6s ease infinite alternate;
+}
+.house:before {
+  inset: 55% 31% 3%;
+}
+.machine {
+  left: 16.4%;
+  top: 51%;
+  width: 16%;
+  height: 28%;
+}
+.house {
+  left: 77%;
+  top: 22%;
+  width: 33%;
+  height: 46%;
+}
+.house span {
+  bottom: 46%;
+  left: 46%;
+  translate: -50%;
+}
+.human {
+  left: 47.2%;
+  top: 61%;
+  width: 9.5%;
+  height: 20%;
+}
+.bag {
+  left: 55%;
+  top: 72%;
+  width: 6%;
+  height: 10%;
+}
+.dog {
+  left: 38.8%;
+  top: 68%;
+  width: 7%;
+  height: 14%;
+}
+.sky {
+  left: 41%;
+  top: 16%;
+  width: 25%;
+  height: 24%;
+}
+.sign {
+  left: 84%;
+  top: 74%;
+  width: 8%;
+  filter: drop-shadow(1px 4px 2px #28153188);
+}
+.sign svg {
+  width: 100%;
+}
+.dog strong {
+  position: absolute;
+  color: #ff497e;
+  font-size: 34px;
+  animation: heart 1.8s ease-out forwards;
+  text-shadow: 2px 2px white;
+}
+@media (hover: hover) {
+  .spot:hover span {
+    opacity: 1;
+  }
+  .sign:hover,
+  .spot:hover span,
+  .guide:hover,
+  .controls button:hover {
+    filter: brightness(1.3) drop-shadow(0 0 9px #ffb849);
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .stage {
+    width: max(100%, 45dvh);
+    height: max(100%, 160vw);
+  }
+  .machine {
+    left: 25%;
+    top: 52%;
+    width: 30%;
+    height: 19%;
+  }
+  .house {
+    left: 72%;
+    top: 23%;
+    width: 52%;
+    height: 32%;
+  }
+  .house span {
+    left: 57%;
+    bottom: 48%;
+  }
+  .dog {
+    left: 42%;
+    top: 73%;
+    width: 13%;
+    height: 9%;
+  }
+  .human {
+    left: 61%;
+    top: 68%;
+    width: 19%;
+    height: 13%;
+  }
+  .bag {
+    left: 77%;
+    top: 75%;
+    width: 12%;
+    height: 8%;
+  }
+  .sky {
+    left: 29%;
+    top: 18%;
+    height: 18%;
+    width: 39%;
+  }
+  .sign {
+    left: 87%;
+    top: 62%;
+    width: 18%;
+  }
+  .spot span {
+    padding: 6px 10px;
+  }
+}
+@media (max-height: 500px) {
+  .guide {
+    bottom: 1%;
+    padding: 5px 12px;
+  }
+  header {
+    padding-top: 6px;
+  }
+  .house span {
+    bottom: 43%;
+  }
+  .spot span {
+    font-size: 13px;
+    padding: 4px 9px;
+  }
+}
+dialog {
+  position: fixed;
+  margin: auto;
+  width: min(870px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #fff1cf;
+  background: #16102c;
+  border: 3px solid #b891f9;
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 3px #2b1849,
+    0 0 36px #b365ef66;
+  scrollbar-width: thin;
+  scrollbar-color: #886aa5 transparent;
+}
+dialog[open] {
+  animation: arrive 0.28s ease-out;
+}
+dialog.inside {
+  width: min(1170px, 96vw);
+  border-color: #fdcc6d;
+}
+dialog:has(.links) {
+  width: min(430px, 94vw);
+  border-color: #fdcc6d;
+}
+dialog::backdrop {
+  background: #0c062c99;
+  backdrop-filter: blur(5px);
+}
+.exit {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+  padding: 0;
+  width: 38px;
+  height: 38px;
+  font-size: 26px;
+  line-height: 1;
+}
+.links {
+  display: grid;
+  padding: 32px 20px 22px;
+  gap: 11px;
+  text-align: center;
+}
+.links button,
+.links a,
+.yard :deep(.mint) {
+  background: #30204b;
+  border: 1px solid #ad8bdc;
+  padding: 10px;
+  border-radius: 8px;
+  font-weight: bold;
+}
+.links button:hover,
+.yard :deep(.mint) {
+  background: #87ffe3;
+  color: #130c21;
+}
+.links a {
+  color: #ffe49c;
+}
+.links h2,
+.yard :deep(h2) {
+  font-weight: 800;
+  color: #ffe9b0;
+}
+.links h2 {
+  font-size: 21px;
+}
+.air i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: #fff591;
+  box-shadow: 0 0 9px 2px gold;
+  border-radius: 50%;
+  animation: flies 6s ease-in-out infinite;
+}
+.day .air i,
+.morning .air i {
+  background: #fff;
+  box-shadow: 0 0 8px white;
+}
+.meteor {
+  position: absolute;
+  left: 68%;
+  top: 0;
+  width: 10%;
+  height: 2px;
+  background: linear-gradient(90deg, #fff, transparent);
+  animation: shoot 8s infinite;
+}
+.bird {
+  position: absolute;
+  left: 12%;
+  width: 17px;
+  height: 8px;
+  animation: fly 24s linear infinite;
+}
+.bird:after,
+.bird:before {
+  content: '';
+  position: absolute;
+  width: 50%;
+  height: 80%;
+  border-radius: 100%;
+  border-top: 3px solid #231535;
+  animation: flap 0.55s infinite alternate;
+  transform-origin: 100% 50%;
+}
+.bird:after {
+  left: 50%;
+  transform-origin: 0 50%;
+  animation-direction: alternate-reverse;
+}
+.cloud {
+  position: absolute;
+  top: 15%;
+  width: 15%;
+  height: 3%;
+  background: #ffffff91;
+  clip-path: polygon(
+    0 100%,
+    10% 60%,
+    25% 60%,
+    25% 22%,
+    40% 22%,
+    45% 0,
+    65% 0,
+    65% 35%,
+    80% 35%,
+    80% 66%,
+    92% 66%,
+    100% 100%
+  );
+  animation: fly 55s linear infinite;
+}
+.far {
+  top: 8%;
+  animation-delay: -23s;
+}
+@keyframes fly {
+  from {
+    translate: -35vw;
+  }
+  to {
+    translate: 115vw;
+  }
+}
+@keyframes flap {
+  from {
+    rotate: 35deg;
+  }
+  to {
+    rotate: -18deg;
+  }
+}
+@keyframes shoot {
+  0%,
+  85% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(-30deg);
+  }
+  87% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-30vw, 17vw) rotate(-30deg);
+  }
+}
+@keyframes flies {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+    translate: 20px -44px;
+  }
+}
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes heart {
+  to {
+    transform: translateY(-90px);
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yard *,
+  .yard *:before,
+  .yard *:after,
+  dialog[open] {
+    animation: none !important;
+  }
+  .air,
+  .dog strong {
+    display: none;
+  }
+}
+.tail {
+  position: absolute;
+  width: 24%;
+  left: 37%;
+  bottom: 8%;
+  transform-origin: 50% 95%;
+  animation: wag 0.22s ease-in-out 9 alternate;
+  pointer-events: none;
+}
+.dog:hover .tail {
+  animation-iteration-count: infinite;
+}
+@keyframes wag {
+  from {
+    rotate: -46deg;
+  }
+  to {
+    rotate: 46deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tail {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 23/10) {
+  .stage {
+    height: 115%;
+  }
+  .guide {
+    bottom: 1%;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .tail {
+    width: 23%;
+    bottom: 10%;
+  }
+  .guide {
+    max-width: 97%;
+    white-space: normal;
+    padding: 8px 12px;
+  }
+}
+@media (max-height: 500px) {
+  .guide {
+    left: 76%;
+  }
+}
