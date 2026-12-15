@@ -19,29 +19,36 @@ git merge-base --is-ancestor "$current" "$target" || {
   echo 'VPS checkout cannot fast-forward to the verified commit.' >&2; exit 1;
 }
 
-stage=$(mktemp -d "$git_dir/hachitu-release.XXXXXX")
+stage=$(mktemp -d "${TMPDIR:-/tmp}/hachitu-release.XXXXXX")
 cleanup() {
-  git worktree remove --force "$stage" 9>&- || echo "Could not remove staging worktree: $stage" >&2
+  rm -rf -- "$stage"
 }
 trap cleanup EXIT
-git worktree add --detach "$stage" "$target"
+git clone --quiet --shared --no-checkout -- "$PWD" "$stage"
 (
   cd "$stage"
+  git checkout --quiet --detach "$target"
   CI=true pnpm install --frozen-lockfile
   pnpm build:deploy
   test -s dist/index.html
 )
 
 # Build first so a failed build does not touch the live checkout or served files.
+publish=$(mktemp -d "$git_dir/hachitu-publish.XXXXXX")
+trap 'cleanup; rm -rf -- "$publish"' EXIT
+mv "$stage/dist" "$publish/new-dist"
 git merge --ff-only "$target"
 CI=true pnpm install --frozen-lockfile
-pm2 restart hachitu
+pm2 restart hachitu 9>&-
 curl --fail --silent --show-error --max-time 5 --retry 5 --retry-delay 1 \
   --retry-connrefused http://127.0.0.1:3001/api/health > /dev/null
 
-if [[ -d dist ]]; then mv dist "$stage/previous-dist"; fi
-if ! mv "$stage/dist" dist; then
-  if [[ -d "$stage/previous-dist" ]]; then mv "$stage/previous-dist" dist; fi
+if [[ -d dist ]]; then mv dist "$publish/previous-dist"; fi
+if ! mv "$publish/new-dist" dist; then
+  if [[ -d "$publish/previous-dist" ]] && ! mv "$publish/previous-dist" dist; then
+    trap cleanup EXIT
+    echo "Restore the previous build from $publish/previous-dist" >&2
+  fi
   exit 1
 fi
 echo "Deployed $target and restarted hachitu."

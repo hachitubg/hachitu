@@ -101,7 +101,7 @@ Thiết lập một lần trước khi merge workflow:
    được tệp đầu ra. Kiểm tra `pm2 describe hachitu` dưới tài khoản dịch vụ.
    Sau khi merge, có thể dùng **Run workflow** trên `main` để thử lại.
 
-`scripts/deploy-vps.sh` build ở worktree tạm. Sau khi build thành công,
+`scripts/deploy-vps.sh` build ở checkout tạm độc lập. Sau khi build thành công,
 script cập nhật checkout, restart riêng process PM2 `hachitu` và kiểm tra
 `/api/health` trước khi thay thư mục `dist`. Áp dụng cho cả thay đổi chỉ
 ở frontend. Nếu build lỗi hoặc commit đã cũ thì không restart. Không
