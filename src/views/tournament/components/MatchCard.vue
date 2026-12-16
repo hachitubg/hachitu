@@ -29,8 +29,13 @@ function openEdit() {
 
 function submit() {
   error.value = ''
-  if (scoreA.value < 0 || scoreB.value < 0) {
-    error.value = 'Điểm >= 0'
+  if (
+    !Number.isSafeInteger(scoreA.value) ||
+    !Number.isSafeInteger(scoreB.value) ||
+    scoreA.value < 0 ||
+    scoreB.value < 0
+  ) {
+    error.value = 'Nhập điểm nguyên từ 0 cho cả hai bên.'
     return
   }
   if (!props.allowDraw && scoreA.value === scoreB.value) {

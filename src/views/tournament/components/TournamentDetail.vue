@@ -70,16 +70,23 @@ function handleStart() {
 
 async function handleExportImage() {
   if (!tournamentContentRef.value) return
-  await exportImage(tournamentContentRef.value, props.tournament.name)
+  try {
+    await exportImage(tournamentContentRef.value, props.tournament.name)
+  } catch {
+    shareMsg.value = 'Không xuất được ảnh. Vui lòng thử lại.'
+  }
 }
 
 async function handleCopyShareLink() {
   shareMsg.value = ''
-  const isUrl = await copyShareLink(props.tournament)
-  shareMsg.value = isUrl
-    ? 'Đã sao chép link chia sẻ.'
-    : 'Dữ liệu quá lớn, đã sao chép mã giải đấu để bạn gửi thủ công.'
-
+  try {
+    const isUrl = await copyShareLink(props.tournament)
+    shareMsg.value = isUrl
+      ? 'Đã sao chép link chia sẻ.'
+      : 'Dữ liệu quá lớn, đã sao chép mã giải đấu để bạn gửi thủ công.'
+  } catch {
+    shareMsg.value = 'Không sao chép được. Hãy kiểm tra quyền sử dụng bộ nhớ tạm.'
+  }
   setTimeout(() => {
     shareMsg.value = ''
   }, 3000)

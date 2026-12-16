@@ -566,7 +566,7 @@ export function useChatOnlineRoom() {
 
   async function openSavedRoom(roomId: string) {
     inviteCodeDraft.value = roomId
-    await connectToRoom(roomId)
+    await joinRoomFromInvite()
   }
 
   async function leaveRoom() {

@@ -73,7 +73,7 @@ const session = useLocalStorage<GameSession>(
 // ─── Setup screen state ───────────────────────────────────────────────────────
 
 const setupName = ref(session.value.phase === 'setup' ? session.value.name : '')
-const setupConfig = ref<GameConfig>({ autoSort: false, balanceCheck: false })
+const setupConfig = ref<GameConfig>({ ...session.value.config })
 
 function nextColor(usedColors: string[]): string {
   return PALETTE.find((c) => !usedColors.includes(c)) ?? PALETTE[0]
@@ -139,7 +139,7 @@ function startGame() {
     .filter((p) => p.name.trim())
     .map((p) => ({ ...p, name: p.name.trim() }))
   session.value = {
-    name: setupName.value.trim() || 'Bảng điểm',
+    name: setupName.value.trim() || 'Tính điểm',
     players: validPlayers,
     rounds: [],
     config: { ...setupConfig.value },
@@ -298,6 +298,7 @@ function confirmRound() {
 function undoLastRound() {
   if (session.value.rounds.length === 0) return
   session.value.rounds.pop()
+  deltaFlash.value = {}
 }
 
 // ─── Player management during game ───────────────────────────────────────────
@@ -323,6 +324,7 @@ function setPlayerColor(id: string, hex: string) {
 
 function removePlayer(id: string) {
   if (session.value.players.length <= 2) return
+  if (!confirm('Xóa người chơi và điểm của họ trong tất cả các ván?')) return
   session.value.players = session.value.players.filter((p) => p.id !== id)
   session.value.rounds.forEach((r) => delete r[id])
   delete currentInputs.value[id]
@@ -371,12 +373,15 @@ function resumeGame() {
 }
 
 function playAgain() {
+  if (session.value.rounds.length && !confirm('Chơi lại sẽ xóa điểm các ván vừa chơi. Tiếp tục?'))
+    return
   session.value.rounds = []
   session.value.phase = 'playing'
   initInputs()
 }
 
 function newGame() {
+  if (!confirm('Tạo phiên mới sẽ xóa điểm và danh sách người chơi. Tiếp tục?')) return
   session.value = structuredClone(DEFAULT_SESSION)
   setupName.value = ''
   setupConfig.value = { autoSort: false, balanceCheck: false }

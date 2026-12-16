@@ -146,7 +146,29 @@ function encodeTripToUrl(trip: TripPlan): string {
 function decodeTripFromHash(hash: string): TripPlan | null {
   if (!hash.startsWith('#trip=')) return null
   try {
-    return JSON.parse(decodeURIComponent(escape(atob(hash.slice(6))))) as TripPlan
+    const trip = JSON.parse(decodeURIComponent(escape(atob(hash.slice(6))))) as TripPlan
+    if (
+      !trip ||
+      typeof trip.id !== 'string' ||
+      !trip.id ||
+      typeof trip.title !== 'string' ||
+      !TRIP_TYPES.some((type) => type.id === trip.type) ||
+      !Number.isInteger(trip.days) ||
+      trip.days < 1 ||
+      trip.days > 14 ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(trip.date) ||
+      Number.isNaN(Date.parse(trip.date)) ||
+      !Array.isArray(trip.activities) ||
+      !trip.activities.every(
+        (activity) =>
+          activity &&
+          typeof activity.title === 'string' &&
+          typeof activity.time === 'string' &&
+          Number.isFinite(activity.cost),
+      )
+    )
+      return null
+    return trip
   } catch {
     return null
   }
@@ -178,11 +200,19 @@ function backToList() {
 
 onMounted(() => {
   const shared = decodeTripFromHash(window.location.hash)
+  if (!shared && window.location.hash.startsWith('#trip='))
+    alert('Liên kết kế hoạch không hợp lệ hoặc chưa được sao chép đầy đủ.')
   if (shared) {
     const idx = trips.value.findIndex((t) => t.id === shared.id)
-    if (idx !== -1) trips.value[idx] = shared
-    else trips.value.unshift(shared)
-    history.replaceState(null, '', window.location.pathname)
+    if (idx === -1) trips.value.unshift(shared)
+    else if (
+      JSON.stringify(trips.value[idx]) !== JSON.stringify(shared) &&
+      confirm(
+        'Đã có kế hoạch này trên thiết bị. Thay bằng bản được chia sẻ? Chọn Hủy để giữ bản hiện tại.',
+      )
+    )
+      trips.value[idx] = shared
+    history.replaceState(history.state, '', window.location.pathname + window.location.search)
     openTrip(shared.id)
   }
 })
@@ -288,6 +318,7 @@ function submitActivity() {
     done: false,
   })
   t.activities.sort((a, b) => (a.day !== b.day ? a.day - b.day : a.time.localeCompare(b.time)))
+  activeDay.value = actForm.value.day
   showActivitySheet.value = false
 }
 
@@ -298,7 +329,7 @@ function toggleActivity(id: string) {
 
 function removeActivity(id: string) {
   const t = currentTrip.value
-  if (t) t.activities = t.activities.filter((a) => a.id !== id)
+  if (t && confirm('Xóa hoạt động này?')) t.activities = t.activities.filter((a) => a.id !== id)
 }
 
 const activitiesForDay = computed(
@@ -602,6 +633,8 @@ async function shareLink() {
                     ? 'border-accent-sky/50 bg-accent-sky/10 text-accent-sky'
                     : 'border-border-default bg-bg-surface text-text-dim hover:border-accent-coral hover:text-accent-coral'
                 "
+                :aria-label="'Hoàn thành ' + act.title"
+                :aria-pressed="act.done"
                 @click="toggleActivity(act.id)"
               >
                 <Icon v-if="act.done" icon="lucide:check" class="size-4" />
@@ -609,7 +642,7 @@ async function shareLink() {
               </button>
               <!-- Card -->
               <div
-                class="flex-1 border border-border-default bg-bg-surface px-3 py-2.5 hover:bg-bg-elevated transition"
+                class="min-w-0 break-words flex-1 border border-border-default bg-bg-surface px-3 py-2.5 hover:bg-bg-elevated transition"
               >
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0 flex-1">

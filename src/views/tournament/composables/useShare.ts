@@ -1,6 +1,6 @@
 import { useClipboard } from '@vueuse/core'
 import { ref } from 'vue'
-import type { Tournament } from '../types'
+import { FORMAT_LABELS, type Tournament } from '../types'
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')
@@ -107,9 +107,27 @@ export function useShare() {
 
     const encoded = hash.slice(7)
     const tournament = await decodeTournament(encoded)
-    if (tournament) {
-      window.location.hash = ''
+    if (
+      !tournament ||
+      typeof tournament.id !== 'string' ||
+      !tournament.id ||
+      typeof tournament.name !== 'string' ||
+      typeof tournament.sport !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(FORMAT_LABELS, tournament.format) ||
+      !['setup', 'in-progress', 'finished'].includes(tournament.status) ||
+      !Array.isArray(tournament.participants) ||
+      !tournament.participants.every(
+        (p) => p && typeof p.name === 'string' && typeof p.id === 'string',
+      ) ||
+      !Array.isArray(tournament.matches) ||
+      !Array.isArray(tournament.groups) ||
+      !tournament.groups.every((group) => group && Array.isArray(group.matches)) ||
+      (tournament.knockoutStage && !Array.isArray(tournament.knockoutStage.matches))
+    ) {
+      alert('Liên kết giải đấu không hợp lệ hoặc chưa được sao chép đầy đủ.')
+      return null
     }
+    history.replaceState(history.state, '', location.pathname + location.search)
     return tournament
   }
 

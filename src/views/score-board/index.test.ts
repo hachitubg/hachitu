@@ -141,3 +141,20 @@ it('toggles the live settings by label and persists the changes', async () => {
   expect(toggles[1]?.checked).toBe(true)
   expect(JSON.parse(localStorage.getItem('hachitu-score-board')!).config.balanceCheck).toBe(true)
 })
+
+it('restores draft settings before the first round', () => {
+  localStorage.setItem(
+    'hachitu-score-board',
+    JSON.stringify({
+      name: 'Tối thứ 6',
+      players: [],
+      rounds: [],
+      phase: 'setup',
+      config: { autoSort: true, balanceCheck: true },
+    }),
+  )
+  board = mount(ScoreBoard, { global: { stubs: { RouterLink: true } } })
+  expect(
+    board.findAll<HTMLInputElement>('[role=switch]').map((input) => input.element.checked),
+  ).toEqual([true, true])
+})
