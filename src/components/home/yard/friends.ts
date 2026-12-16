@@ -1,4 +1,4 @@
-import { abs, cream, ink, sin, round, type Pen } from './pixels'
+import { cream, ink, sin, round, type Pen } from './pixels'
 
 export function bench({ box, frame, oval }: Pen) {
   oval(0, 1, 62, 5, '#24133078')
@@ -9,82 +9,8 @@ export function bench({ box, frame, oval }: Pen) {
   }
   frame(-57, -13, 114, 7, '#80403a')
   box(-56, -12, 112, 2, '#ffb660')
+  for (let i = 0; i < 15; i++) box(-52 + i * 7, -26 + (i % 3) * 6, 4, 1, '#6b3034')
   for (const x of [-53, 51]) box(x, -10, 2, 2, ink)
-}
-export function tu(p: Pen, t: number, wave: boolean) {
-  const { box, frame, oval, line, glow } = p
-  const skin = '#ffb179',
-    hair = '#752f29',
-    shirt = '#653272'
-  // Sneakers, bent knees and hoodie
-  for (const x of [-10, 3]) {
-    frame(x, -15, 8, 14, '#322854')
-    frame(x - 1, -6, 10, 6, ink)
-    box(x, -2, 8, 2, cream)
-    box(x + 2, -5, 4, 1, '#a184ac')
-  }
-  oval(0, -23, 13, 13, ink)
-  oval(0, -23, 11, 12, shirt)
-  box(-9, -27, 18, 13, shirt)
-  box(-10, -29, 2, 11, '#aa508d')
-  for (const x of [-4, 3]) box(x, -29, 1, 5, cream)
-  // Tousled brown hair, glasses and blinking eyes
-  p.c.save()
-  p.c.translate(0, round(sin(t * 2.4)))
-  oval(0, -43, 15, 14, ink)
-  oval(0, -44, 14, 13, hair)
-  for (let i = -12; i < 13; i += 4) {
-    const y = -54 + round(abs(i) * 0.3 + sin(i) * 1.6)
-    oval(i, y, 4, 4, ink)
-    oval(i, y, 3, 3, hair)
-    box(i - 2, y - 2, 4, 1, '#e07837')
-  }
-  oval(0, -41, 12, 11, '#c76545')
-  oval(0, -40, 11, 9, skin)
-  for (const x of [-12, 12]) oval(x, -39, 2, 3, skin)
-  for (let i = -10; i < 11; i += 4) {
-    oval(i, -49 + round(sin(i)), 3, 3, hair)
-    box(i, -51 + sin(i), 2, 1, '#ae4923')
-  }
-  for (const x of [-11, 1]) {
-    frame(x, -45, 10, 8, ink)
-    box(x + 2, -43, 6, 5, '#ed9768')
-    box(x + 4, -42, 2, t % 4 < 0.19 || wave ? 1 : 3, ink)
-    box(x + 2, -43, 2, 1, cream)
-    box(x + 3, -36, 4, 1, '#ff765c')
-  }
-  box(-2, -43, 4, 2, ink)
-  box(-2, -35, 4, 1, ink)
-  if (wave) box(-1, -34, 2, 1, '#df4864')
-  p.c.restore()
-  // Alternating keystrokes, a coffee break and a wave
-  const coffee = !wave && t % 10 > 7.5
-  for (const d of [-1, 1]) {
-    let x = d * 8,
-      y = -23 + round(sin(t * 14 + d) * 1.5)
-    if (d === 1 && wave) {
-      x = 19 + round(sin(t * 15) * 3)
-      y = -43
-    }
-    if (d === 1 && coffee) {
-      x = 9
-      y = -34
-    }
-    line(d * 11, -26, x, y, ink, 5)
-    line(d * 11 + 1, -25, x + 1, y + 1, shirt, 3)
-    oval(x + 1, y, 3, 3, ink)
-    oval(x + 1, y, 2, 2, skin)
-    if (coffee && d === 1) {
-      frame(x - 6, y - 2, 8, 8, cream)
-      box(x - 5, y - 1, 6, 1, '#683842')
-      for (let i = 0; i < 3; i++) box(x - 3 + sin(t * 6 + i), y - 5 - i * 3, 2, 2, '#fffad4bb')
-    }
-  }
-  frame(-16, -23, 26, 14, '#524478')
-  box(-15, -22, 24, 1, '#b2acf4')
-  box(-17, -10, 30, 2, '#b4a6f7')
-  p.heart(-3, -19, '#7dfff2')
-  glow(-3, -21, 14, '#82c5ff55')
 }
 export function puppy(p: Pen, t: number, happy: boolean) {
   const { box, line, oval, star } = p,
@@ -125,6 +51,16 @@ export function puppy(p: Pen, t: number, happy: boolean) {
   oval(0, -18, 4, 3, '#ffdaa1')
   oval(0, -19, 2, 1, ink)
   box(0, -18, 1, 2, ink)
+  for (const d of [-1, 1]) {
+    box(d * 8 - 1, -27, 3, 2, cream)
+    box(d * 12 - 1, -21, 2, 4, '#d27e51')
+    box(d * 9 - 1, -17, 2, 3, '#ffcc88')
+    if (happy) {
+      oval(d * 8, -10, 3, 3, ink)
+      oval(d * 8, -10, 2, 2, fur)
+      box(d * 8 - 1, -11, 2, 2, '#ff9385')
+    }
+  }
   if (happy) box(-1, -17, 3, 3, '#fc5476')
   p.c.restore()
   box(-6, -13, 13, 2, '#fd5585')
@@ -140,6 +76,12 @@ export function pack(p: Pen, open: boolean, t: number) {
   frame(-9, -13, 18, 10, '#c15da4')
   box(-8, -12, 16, 1, '#ffac60')
   box(4, -12, 2, 4, cream)
+  for (const x of [-8, 5]) {
+    frame(x, -21, 4, 16, '#be5c3d')
+    frame(x, -14, 4, 5, '#ffca5e')
+    box(x + 1, -12, 2, 1, ink)
+  }
+  box(-8, -22, 14, 1, '#e18aae')
   if (open) {
     oval(0, -18, 10, 4, ink)
     p.heart(0, -28 + sin(t * 6))

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelArt from './PixelArt.vue'
 import {
   PERSONAL_FULL_NAME,
   PERSONAL_ROLE,
@@ -9,7 +10,7 @@ import {
 </script>
 <template>
   <section class="identity">
-    <div class="portrait"><img src="/world/avatar.webp" alt="" /></div>
+    <div class="portrait"><PixelArt art="dusk" /><PixelArt class="avatar" art="portrait" /></div>
     <h2>{{ PERSONAL_FULL_NAME }}</h2>
     <span>{{ PERSONAL_ROLE }} · Hà Nội</span>
     <p>
@@ -35,14 +36,11 @@ import {
 }
 .portrait {
   height: clamp(95px, 19dvh, 160px);
-  background:
-    linear-gradient(transparent 50%, #271938ba),
-    url('/world/dusk.webp') 48% 36% / cover;
   margin: 0 calc(-6% / 0.88) 48px;
   position: relative;
   border-bottom: 2px solid #ffb854;
 }
-img {
+.avatar {
   position: absolute;
   left: 50%;
   bottom: -41px;
@@ -52,7 +50,7 @@ img {
   object-fit: cover;
   border: 3px solid #ffce74;
   box-shadow: 0 0 0 5px #311839;
-  border-radius: 16px;
+  border-radius: 0;
   image-rendering: pixelated;
 }
 h2 {
@@ -83,7 +81,7 @@ a {
   background: #150f2b;
   border: 1px solid #533c69;
   padding: 12px;
-  border-radius: 9px;
+  border-radius: 0;
   font-size: clamp(12px, 3vw, 15px);
   color: #fff3db;
 }
