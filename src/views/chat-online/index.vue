@@ -1,9 +1,9 @@
 ﻿<script setup lang="ts">
+import SiteBrand from '@/components/SiteBrand.vue'
 import RoomMode from '@/components/RoomMode.vue'
 import PixelIcon from '@/components/home/PixelIcon.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useClipboard, useEventListener } from '@vueuse/core'
-import { RouterLink } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { useChatOnlineRoom } from './composables/useChatOnlineRoom'
 import type { ChatMessage, ChatParticipant, YahooEmoticon } from './api/types'
@@ -227,15 +227,10 @@ watch(
   <div class="workbench h-dvh overflow-hidden bg-bg-deep text-text-primary font-body">
     <div class="mx-auto flex h-full max-w-6xl flex-col sm:px-4 sm:py-4">
       <main
-        class="flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-2xl border-y border-border-default bg-bg-surface sm:border"
+        class="relative flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-2xl border-y border-border-default bg-bg-surface sm:border"
       >
         <header class="flex items-center gap-3 border-b border-border-default px-3 py-3 sm:px-5">
-          <RouterLink
-            to="/"
-            aria-label="Trang chủ"
-            class="inline-flex size-10 items-center justify-center border border-border-default bg-bg-elevated text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
-            ><span aria-hidden="true">←</span>
-          </RouterLink>
+          <SiteBrand icon-only />
           <div class="min-w-0 flex-1">
             <h1 class="flex items-center gap-2 text-lg font-semibold">
               <PixelIcon name="chat" style="--size: 24px" /><span class="truncate">{{
@@ -482,7 +477,7 @@ watch(
                       :title="
                         copiedMediaUrl ===
                         (message.attachment.pageUrl || message.attachment.mediaUrl)
-                          ? 'Đã copy link'
+                          ? 'Đã sao chép'
                           : 'Click để copy link'
                       "
                       @click="handleMediaMessageClick(message)"
@@ -501,7 +496,7 @@ watch(
                       :title="
                         copiedMediaUrl ===
                         (message.attachment.pageUrl || message.attachment.mediaUrl)
-                          ? 'Đã copy link'
+                          ? 'Đã sao chép'
                           : 'Click để copy link'
                       "
                       @click="handleMediaMessageClick(message)"
@@ -522,7 +517,7 @@ watch(
                       :title="
                         copiedMediaUrl ===
                         (message.attachment.pageUrl || message.attachment.mediaUrl)
-                          ? 'Đã copy link'
+                          ? 'Đã sao chép'
                           : 'Click để copy link'
                       "
                       @click="handleMediaMessageClick(message)"
@@ -700,15 +695,16 @@ watch(
 
         <aside
           v-if="isSettingsOpen"
-          class="absolute inset-x-0 bottom-0 z-20 max-h-[80vh] border-t border-border-default bg-bg-surface shadow-2xl md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[22rem] md:border-t-0 md:border-l"
+          class="flex flex-col overflow-hidden rounded-t-2xl md:rounded-none absolute inset-x-0 bottom-0 z-20 max-h-[80dvh] border-t border-border-default bg-bg-surface shadow-2xl md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[22rem] md:border-t-0 md:border-l"
         >
           <div class="flex items-center justify-between border-b border-border-default px-4 py-3">
             <div>
-              <div class="text-xs uppercase tracking-[0.22em] text-text-dim">Settings</div>
-              <div class="mt-1 font-display text-xl font-semibold">Chat Info</div>
+              <div class="text-xs uppercase tracking-[0.22em] text-text-dim">Chat Online</div>
+              <div class="mt-1 font-display text-xl font-semibold">Cài đặt</div>
             </div>
             <button
               class="inline-flex size-10 items-center justify-center border border-border-default bg-bg-elevated text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
+              aria-label="Đóng cài đặt"
               @click="isSettingsOpen = false"
             >
               <Icon icon="lucide:x" class="size-4" />
@@ -716,7 +712,7 @@ watch(
           </div>
           <div class="chat-scroll space-y-5 overflow-y-auto p-4">
             <section class="border border-border-default bg-bg-elevated p-4">
-              <div class="text-xs uppercase tracking-[0.2em] text-text-dim">Connection</div>
+              <div class="text-xs uppercase tracking-[0.2em] text-text-dim">Kết nối</div>
               <div class="mt-2 text-sm font-semibold text-text-primary">
                 {{ room.connectionLabel.value }}
               </div>
@@ -728,7 +724,7 @@ watch(
               v-if="room.activeRoom.value"
               class="border border-border-default bg-bg-elevated p-4"
             >
-              <div class="text-xs uppercase tracking-[0.2em] text-text-dim">Room</div>
+              <div class="text-xs uppercase tracking-[0.2em] text-text-dim">Phòng</div>
               <div class="mt-2 font-display text-2xl font-semibold">
                 {{ room.activeRoom.value.roomName }}
               </div>
@@ -743,7 +739,7 @@ watch(
                   <Icon
                     :icon="room.copied.value ? 'lucide:check' : 'lucide:copy'"
                     class="size-3.5"
-                  />{{ room.copied.value ? 'Đã copy link' : 'Copy link mời' }}</button
+                  />{{ room.copied.value ? 'Đã sao chép' : 'Sao chép liên kết mời' }}</button
                 ><button
                   class="inline-flex items-center gap-2 border border-border-default bg-bg-surface px-3 py-2 text-xs text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
                   @click="room.leaveRoom"
@@ -757,15 +753,16 @@ watch(
 
         <aside
           v-if="isParticipantsOpen && room.activeRoom.value"
-          class="absolute inset-x-0 bottom-0 z-20 max-h-[80vh] border-t border-border-default bg-bg-surface shadow-2xl md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[22rem] md:border-t-0 md:border-l"
+          class="flex flex-col overflow-hidden rounded-t-2xl md:rounded-none absolute inset-x-0 bottom-0 z-20 max-h-[80dvh] border-t border-border-default bg-bg-surface shadow-2xl md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[22rem] md:border-t-0 md:border-l"
         >
           <div class="flex items-center justify-between border-b border-border-default px-4 py-3">
             <div>
-              <div class="text-xs uppercase tracking-[0.22em] text-text-dim">Participants</div>
+              <div class="text-xs uppercase tracking-[0.22em] text-text-dim">Thành viên</div>
               <div class="mt-1 font-display text-xl font-semibold">{{ participantLabel }}</div>
             </div>
             <button
               class="inline-flex size-10 items-center justify-center border border-border-default bg-bg-elevated text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
+              aria-label="Đóng thành viên"
               @click="isParticipantsOpen = false"
             >
               <Icon icon="lucide:x" class="size-4" />
@@ -774,19 +771,19 @@ watch(
           <div class="chat-scroll space-y-3 overflow-y-auto p-4">
             <div class="grid grid-cols-3 gap-2">
               <div class="border border-border-default bg-bg-elevated px-3 py-3 text-center">
-                <div class="text-[11px] uppercase tracking-[0.18em] text-text-dim">Total</div>
+                <div class="text-[11px] uppercase tracking-[0.18em] text-text-dim">Tổng số</div>
                 <div class="mt-2 font-display text-2xl font-semibold text-text-primary">
                   {{ room.activeRoom.value.participants.length }}
                 </div>
               </div>
               <div class="border border-border-default bg-bg-elevated px-3 py-3 text-center">
-                <div class="text-[11px] uppercase tracking-[0.18em] text-text-dim">Online</div>
+                <div class="text-[11px] uppercase tracking-[0.18em] text-text-dim">Có mặt</div>
                 <div class="mt-2 font-display text-2xl font-semibold text-accent-sky">
                   {{ room.onlineParticipants.value.length }}
                 </div>
               </div>
               <div class="border border-border-default bg-bg-elevated px-3 py-3 text-center">
-                <div class="text-[11px] uppercase tracking-[0.18em] text-text-dim">Away</div>
+                <div class="text-[11px] uppercase tracking-[0.18em] text-text-dim">Vắng mặt</div>
                 <div class="mt-2 font-display text-2xl font-semibold text-accent-amber">
                   {{
                     Math.max(
@@ -853,5 +850,17 @@ watch(
   background: linear-gradient(180deg, var(--color-border-hover), var(--color-bg-elevated));
   border: 1px solid var(--color-bg-elevated);
   border-radius: 999px;
+}
+aside > div:first-child {
+  background: linear-gradient(110deg, #f1ebff, white);
+  flex: none;
+}
+aside .chat-scroll {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+header button {
+  min-width: 44px;
+  min-height: 44px;
 }
 </style>

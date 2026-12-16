@@ -86,6 +86,8 @@ select {
   align-items: center;
   justify-content: center;
   gap: 10px;
+  background: white;
+  box-shadow: 0 3px 0 #dcd5ed;
   min-height: 96px;
   padding: 10px 4px;
   border: 1px solid var(--color-border-default);
@@ -104,7 +106,8 @@ button[aria-pressed='true'] {
   padding: 16px;
   margin-top: 18px;
   border-radius: 12px;
-  background: var(--color-bg-deep);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-default);
   min-height: 90px;
 }
 strong {
@@ -117,7 +120,8 @@ strong {
   }
   .slots button {
     font-size: 14px;
-    min-height: 82px;
+    min-height: 72px;
+    gap: 6px;
     --size: 25px;
   }
   label {
@@ -125,6 +129,21 @@ strong {
   }
   label span {
     display: none;
+  }
+}
+@media (max-height: 700px) {
+  .slots button {
+    flex-direction: row;
+    min-height: 54px;
+    --size: 22px;
+  }
+  .detail {
+    padding: 10px;
+    margin-top: 12px;
+    min-height: 70px;
+  }
+  label {
+    margin: 12px 0;
   }
 }
 </style>

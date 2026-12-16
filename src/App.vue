@@ -12,7 +12,7 @@ const isCorePage = computed(() => route.name !== 'home' && !route.meta.pagePath)
 
 const SITE_NAME = site.name
 const SITE_URL = site.url
-const DEFAULT_TITLE = site.name + ' · ' + site.tagline
+const DEFAULT_TITLE = site.name
 const DEFAULT_DESCRIPTION = site.description
 const title = computed(() => route.meta.title || DEFAULT_TITLE)
 const description = computed(() => route.meta.description || DEFAULT_DESCRIPTION)

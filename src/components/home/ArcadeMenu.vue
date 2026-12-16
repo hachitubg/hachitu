@@ -24,6 +24,15 @@ const { searchQuery, activeCategory, filteredList, categoryCounts } = useFiltere
 })
 const shown = computed(() => filteredList.value.slice().sort((a, b) => rank(a.path) - rank(b.path)))
 
+const hints: Record<string, string> = {
+  '/werewolf-host': 'Tạo làng hoặc vào phòng',
+  '/hachi-studio': 'Chụp, ghép và chỉnh ảnh',
+  '/chat-online': 'Trò chuyện theo phòng',
+  '/score-board': 'Ghi điểm từng ván',
+  '/tournament': 'Chia bảng và xếp hạng',
+  '/trip-planner': 'Sắp lịch cho cả nhóm',
+  '/bill-splitter': 'Chia chi phí và tính quỹ',
+}
 function random() {
   const page = shown.value[Math.floor(Math.random() * shown.value.length)]
   if (page) router.push(page.path)
@@ -53,8 +62,17 @@ function random() {
     <div class="games">
       <article v-for="page in shown" :key="page.path">
         <RouterLink :to="page.path" :title="page.description" :aria-label="page.label">
-          <PixelIcon :name="apps[page.path]?.[1] ?? 'pad'" />
-          <span>{{ page.label }}</span>
+          <img
+            v-if="apps[page.path]"
+            :src="'/icons' + page.path + '/180.png'"
+            width="40"
+            height="40"
+            alt=""
+          />
+          <PixelIcon v-else name="pad" />
+          <span
+            >{{ page.label }}<small>{{ hints[page.path] }}</small></span
+          >
         </RouterLink>
         <button
           :aria-pressed="favorites.isFavorite(page.path)"
@@ -199,6 +217,45 @@ article button[aria-pressed='true'] {
   }
   .filters input {
     padding-inline: 8px;
+  }
+}
+.games img {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  flex: none;
+}
+.games small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-dim);
+  line-height: 1.4;
+}
+.games article {
+  background: white;
+  box-shadow: 0 2px 0 #2413360b;
+}
+.games article:hover {
+  border-color: var(--color-accent-coral);
+}
+.games a {
+  padding: 10px;
+  gap: 12px;
+}
+.games button {
+  width: 44px;
+}
+@media (max-width: 360px) {
+  .games a {
+    gap: 8px;
+    padding: 8px;
+  }
+  .games small {
+    font-size: 12px;
+  }
+  .games article {
+    padding-right: 0;
   }
 }
 </style>

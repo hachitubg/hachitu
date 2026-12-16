@@ -1,0 +1,25 @@
+{
+  "id": "/hachi-studio",
+  "start_url": "/hachi-studio",
+  "scope": "/hachi-studio",
+  "name": "HACHI Studio · HACHITU",
+  "short_name": "HACHI Studio",
+  "display": "standalone",
+  "theme_color": "#953964",
+  "background_color": "#f5f3fa",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icons/hachi-studio/192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/hachi-studio/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

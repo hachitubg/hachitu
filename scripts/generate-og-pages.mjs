@@ -9,7 +9,7 @@ const VIEWS = join(ROOT, 'src', 'views')
 const site = JSON.parse(readFileSync(join(ROOT, 'src/data/site.json'), 'utf8'))
 const SITE_NAME = site.name
 const SITE_URL = site.url
-const DEFAULT_TITLE = site.name + ' · ' + site.tagline
+const DEFAULT_TITLE = site.name
 const DEFAULT_DESCRIPTION = site.description
 const staticRoutes = [
   {
@@ -71,6 +71,16 @@ function escapeAttr(str) {
 
 function injectMeta(template, route) {
   let html = template
+  const manifest = join(DIST, 'icons', route.path.slice(1), 'app.webmanifest')
+  if (route.path !== '/' && statSync(manifest, { throwIfNoEntry: false })) {
+    const { short_name } = JSON.parse(readFileSync(manifest, 'utf8'))
+    html = html
+      .replaceAll('/icons/home/', '/icons' + route.path + '/')
+      .replace(
+        'name="apple-mobile-web-app-title" content="HACHITU"',
+        'name="apple-mobile-web-app-title" content="' + escapeAttr(short_name) + '"',
+      )
+  }
 
   html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(route.title)}</title>`)
   html = html.replace(

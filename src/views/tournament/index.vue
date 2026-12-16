@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiteBrand from '@/components/SiteBrand.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
 import { onMounted } from 'vue'
 
@@ -143,6 +144,7 @@ function handleSetAdvancePerGroup(count: number) {
         title="Quản lý giải đấu"
         description="Chia bảng, nhập kết quả và theo dõi từng vòng đấu."
       />
+      <SiteBrand v-else compact class="mb-3" />
       <div
         class="tournament-content"
         :class="{

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiteBrand from '@/components/SiteBrand.vue'
 import ToolSheet from '@/components/ToolSheet.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, onMounted } from 'vue'
@@ -370,7 +371,7 @@ async function shareLink() {
       <!-- Empty state -->
       <div
         v-if="trips.length === 0"
-        class="flex flex-col items-center justify-center gap-4 py-10 text-center"
+        class="flex flex-col items-center justify-center gap-4 py-10 px-4 rounded-2xl bg-bg-deep text-center"
       >
         <div>
           <p class="font-display text-lg font-semibold text-text-primary">Chưa có kế hoạch nào</p>
@@ -450,7 +451,7 @@ async function shareLink() {
       <button
         v-if="trips.length > 0"
         aria-label="Tạo kế hoạch mới"
-        class="fixed bottom-4 right-4 lg:right-[calc(50%-16rem)] z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
+        class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 lg:right-[calc(50%-16rem)] z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
         @click="openCreate"
       >
         <Icon icon="lucide:plus" class="size-6" />
@@ -465,7 +466,8 @@ async function shareLink() {
       <header class="shrink-0 border-b border-border-default bg-bg-surface px-4 py-3">
         <div class="flex items-start gap-3 mb-3">
           <button
-            class="size-8 shrink-0 flex items-center justify-center text-text-dim hover:text-accent-coral transition border border-border-default bg-bg-surface mt-0.5"
+            class="size-11 shrink-0 flex items-center justify-center text-text-dim hover:text-accent-coral transition border border-border-default bg-bg-surface mt-0.5"
+            aria-label="Danh sách chuyến đi"
             @click="backToList"
           >
             <Icon icon="lucide:arrow-left" class="size-4" />
@@ -488,6 +490,7 @@ async function shareLink() {
               }}</span>
             </div>
           </div>
+          <SiteBrand icon-only />
         </div>
 
         <!-- Export + Share — nổi bật -->

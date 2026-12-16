@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import SiteBrand from '@/components/SiteBrand.vue'
 import RoomMode from '@/components/RoomMode.vue'
 import PixelIcon from '@/components/home/PixelIcon.vue'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { RouterLink } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import {
   useClipboard,
@@ -505,8 +505,9 @@ function handleDialogClick(event: MouseEvent) {
 <template>
   <div class="ww-app" :class="{ 'ww-night': state?.phase === 'night', 'ww-dark': deathWaiting }">
     <header class="ww-header">
-      <RouterLink to="/" aria-label="Về trang chủ"><span aria-hidden="true">←</span></RouterLink
-      ><span class="ww-brand" :class="{ compact: state }"><PixelIcon name="wolf" />Ma Sói</span>
+      <SiteBrand icon-only /><span class="ww-brand" :class="{ compact: state }"
+        ><PixelIcon name="wolf" />Ma Sói</span
+      >
       <div class="ww-header-actions">
         <span
           class="connection"

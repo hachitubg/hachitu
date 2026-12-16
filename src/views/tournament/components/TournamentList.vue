@@ -25,12 +25,14 @@ function formatDate(ts: number): string {
 
 <template>
   <div>
-    <div class="mb-4 flex flex-wrap gap-3 items-center justify-between">
+    <div
+      class="mb-4 flex flex-wrap gap-3 items-center justify-between max-sm:flex-col max-sm:items-stretch"
+    >
       <div class="flex items-center gap-2">
         <h2 class="font-display text-lg font-semibold text-text-primary">Các giải đấu</h2>
       </div>
       <button
-        class="inline-flex items-center gap-2 border border-accent-coral bg-accent-coral px-4 py-3 text-sm font-semibold text-white transition hover:brightness-95"
+        class="inline-flex justify-center items-center gap-2 border border-accent-coral bg-accent-coral px-4 py-3 text-sm font-semibold text-white transition hover:brightness-95"
         @click="emit('navigate', 'create')"
       >
         <Icon icon="lucide:plus" class="size-4" />
@@ -40,11 +42,11 @@ function formatDate(ts: number): string {
 
     <div
       v-if="tournaments.length === 0"
-      class="border border-border-default bg-bg-surface p-12 text-center"
+      class="border border-border-default bg-bg-surface px-4 py-10 text-center"
     >
       <Icon icon="lucide:trophy" class="mx-auto mb-4 size-12 text-text-dim" />
       <p class="text-text-secondary">Chưa có giải đấu nào</p>
-      <p class="mt-1 text-sm text-text-dim">Nhấn "Tạo giải đấu" để bắt đầu</p>
+      <p class="mt-1 text-sm text-text-dim">Thêm người chơi, chọn thể thức và bắt đầu thi đấu.</p>
     </div>
 
     <div v-else class="grid gap-4">

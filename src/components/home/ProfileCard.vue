@@ -23,7 +23,7 @@ import {
         ><b>Điện thoại</b>{{ PERSONAL_PHONE.replace(/(....)(...)(...)/, '$1 $2 $3') }}</a
       >
       <a :href="PERSONAL_FACEBOOK_URL" target="_blank" rel="noopener noreferrer"
-        ><b>Facebook</b>@tuhachiz ↗</a
+        ><b>Facebook</b>@tuhachiz ↗︎</a
       >
     </address>
   </section>
@@ -42,6 +42,7 @@ import {
   height: 82px;
   border: 4px solid white;
   border-radius: 18px;
+  box-shadow: 0 3px 10px #24153626;
   background: var(--color-bg-elevated);
 }
 .identity > span {
@@ -55,7 +56,8 @@ p {
 }
 address {
   font-style: normal;
-  background: var(--color-bg-deep);
+  border: 1px solid var(--color-border-default);
+  background: white;
   border-radius: 12px;
   padding: 0 14px;
 }

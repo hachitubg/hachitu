@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import SiteBrand from '@/components/SiteBrand.vue'
+import ToolSwitch from '@/components/ToolSwitch.vue'
 import ToolSheet from '@/components/ToolSheet.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, watch } from 'vue'
 import { Icon } from '@iconify/vue'
-import { RouterLink } from 'vue-router'
 import { useLocalStorage } from '@vueuse/core'
 import { toPng } from 'html-to-image'
 
@@ -622,22 +623,9 @@ function isPhoto(avatar?: string) {
 
       <!-- Fund -->
       <div class="mb-6 border border-border-default bg-bg-surface">
-        <div class="flex items-center justify-between px-4 py-3">
-          <div>
-            <p class="font-semibold text-sm text-text-primary">Đóng quỹ chung</p>
-            <p class="text-text-dim text-xs mt-0.5">Mỗi người đóng một khoản vào quỹ trước</p>
-          </div>
-          <div
-            class="w-10 h-5 rounded-full transition-colors relative cursor-pointer shrink-0"
-            :class="setupFundEnabled ? 'bg-accent-coral' : 'bg-border-default'"
-            @click="setupFundEnabled = !setupFundEnabled"
-          >
-            <span
-              class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
-              :class="setupFundEnabled ? 'translate-x-5' : 'translate-x-0.5'"
-            />
-          </div>
-        </div>
+        <ToolSwitch v-model="setupFundEnabled" class="px-4 py-3"
+          >Đóng quỹ chung<small>Mỗi người đóng một khoản vào quỹ trước.</small></ToolSwitch
+        >
         <div v-if="setupFundEnabled" class="border-t border-border-default px-4 py-3">
           <label class="block text-text-dim text-xs mb-1.5">SỐ TIỀN MỖI NGƯỜI ĐÓNG</label>
           <div class="relative">
@@ -832,14 +820,7 @@ function isPhoto(avatar?: string) {
       <header
         class="shrink-0 border-b border-border-default bg-bg-surface px-4 py-3 flex items-center gap-3"
       >
-        <RouterLink
-          to="/"
-          aria-label="Trang chủ"
-          class="inline-flex shrink-0 items-center gap-2 border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
-        >
-          <Icon icon="lucide:home" class="size-4" />
-          <span class="hidden sm:inline">Trang chủ</span>
-        </RouterLink>
+        <SiteBrand icon-only />
         <div class="flex-1 min-w-0">
           <h1 class="font-display font-bold text-text-primary leading-tight truncate">
             {{ session.name }}
@@ -853,7 +834,7 @@ function isPhoto(avatar?: string) {
           </p>
         </div>
         <button
-          class="size-8 shrink-0 flex items-center justify-center text-text-dim hover:text-accent-coral transition border border-border-default bg-bg-surface"
+          class="size-11 shrink-0 flex items-center justify-center text-text-dim hover:text-accent-coral transition border border-border-default bg-bg-surface"
           aria-label="Tạo phiên mới"
           @click="newSession"
         >

@@ -142,3 +142,51 @@ section.links {
     transform: translateY(4px);
   }
 }
+dialog {
+  background: linear-gradient(160deg, #f5efff, #fbfaff 45%, #f3effc);
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 2px #483361,
+    0 5px 0 2px #37214f,
+    0 24px 64px #130c2a66;
+  max-height: min(92dvh, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+}
+dialog::backdrop {
+  backdrop-filter: blur(4px);
+}
+dialog > :deep(section) {
+  max-height: min(90dvh, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px);
+}
+dialog :deep(:is(.arcade, .links, .inventory) > h2) {
+  position: sticky;
+  top: calc(-1 * var(--pad));
+  z-index: 2;
+  background: linear-gradient(95deg, #eee6ff, #f9f7ff);
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 8px;
+  padding: 12px 60px 12px var(--pad);
+  min-height: 68px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+.exit {
+  z-index: 4;
+  width: 44px;
+  height: 44px;
+  background: white;
+  color: var(--color-accent-coral);
+  box-shadow: 0 2px #dcd5ed;
+}
+.links button {
+  background: white;
+  border: 1px solid var(--color-border-default);
+  font-size: 14px;
+}
+.links button:hover {
+  border-color: var(--color-border-hover);
+}
+@media (max-width: 400px) {
+  dialog :deep(h2) {
+    font-size: 17px;
+    gap: 7px;
+    --size: 24px;
+  }
+}

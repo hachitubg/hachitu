@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import site from '@/data/site.json'
-defineProps<{ compact?: boolean }>()
+defineProps<{ compact?: boolean; iconOnly?: boolean }>()
 </script>
 <template>
   <RouterLink
     to="/"
     class="site-brand"
-    :aria-label="site.name + ' · ' + site.tagline + ' · Trang chủ'"
+    :class="{ 'icon-only': iconOnly }"
+    title="Trang chủ HACHITU"
+    :aria-label="site.name + ' · Trang chủ'"
   >
-    <img src="/favicon.svg?v=ct" alt="" :width="compact ? 26 : 36" :height="compact ? 26 : 36" />
-    <span
-      >{{ site.name }}<small v-if="!compact">{{ site.tagline }}</small></span
-    >
+    <img src="/favicon.svg?v=ct" alt="" :width="compact ? 34 : 36" :height="compact ? 34 : 36" />
+    <span v-if="!iconOnly">{{ site.name }}</span>
   </RouterLink>
 </template>
 <style scoped>
@@ -25,14 +25,23 @@ defineProps<{ compact?: boolean }>()
   line-height: 1.25;
   letter-spacing: 0.025em;
 }
-.site-brand small {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--color-text-secondary);
-}
+
 .site-brand:hover {
   color: var(--color-accent-coral);
+}
+.site-brand.icon-only {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+}
+.site-brand img {
+  flex: none;
+  border-radius: 10px;
+}
+.site-brand:hover img {
+  box-shadow: 0 0 0 3px #af93eb66;
 }
 </style>
