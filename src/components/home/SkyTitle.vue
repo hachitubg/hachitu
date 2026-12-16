@@ -39,7 +39,7 @@ defineEmits<{ guide: [] }>()
         <path fill="white" d="M5 4h3v1H6v2H4V5h1Z" />
       </svg>
     </button>
-    <p>Nơi mình làm ứng dụng và trò chơi để dùng cùng bạn bè.</p>
+    <p>Chào mừng đến thế giới của mình!<br />CT đón khách, bạn chọn trò nhé!</p>
   </header>
 </template>
 <style scoped>
