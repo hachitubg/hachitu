@@ -17,6 +17,7 @@
   touch-action: manipulation;
 }
 .capital-app button {
+  border-radius: var(--control-radius);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -196,10 +197,12 @@
   max-width: 390px;
 }
 .capital-form {
-  padding: 32px;
+  min-width: 0;
+  padding: clamp(16px, 4vw, 32px);
   border: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
-  box-shadow: 10px 10px 0 var(--color-bg-elevated);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
 }
 .capital-app .roster-character {
   width: 52px;

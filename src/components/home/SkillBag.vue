@@ -59,157 +59,72 @@ const accents = [
   </section>
 </template>
 <style scoped>
-.inventory {
-  padding: 0 clamp(12px, 3vw, 26px) 18px;
-}
-h2 {
+label,
+.detail {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 48px 11px 16px;
-  margin: 0 clamp(-26px, -3vw, -12px);
-  background: #523052;
-  border-bottom: 3px solid #ce815b;
-  text-shadow: 2px 3px #180f28;
+  color: var(--color-text-secondary);
+  font-size: 14px;
 }
 label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 16px 0;
-  font-size: 21px;
+  flex-wrap: wrap;
+  margin: 18px 0;
 }
 select {
-  font: inherit;
-  color: #ffe9be;
-  border: 2px solid #976166;
-  background: #21152f;
-  padding: 5px 8px;
-  min-width: 0;
-}
-label span {
-  margin-left: auto;
-  color: #ffd375;
-  white-space: nowrap;
+  flex: 1;
+  color: var(--color-text-primary);
 }
 .slots {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 9px;
 }
-button {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 8px;
-  padding: 12px 2px;
-  background: #332443;
-  border: 2px solid #846082;
-  box-shadow:
-    inset 0 0 0 3px #20162f,
-    inset 0 7px #473053,
-    0 3px #110d22;
-  --size: clamp(34px, 5vw, 48px);
-  line-height: 1;
+.slots button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 96px;
+  padding: 10px 4px;
+  border: 1px solid var(--color-border-default);
+  font-weight: 600;
+  line-height: 1.35;
   overflow-wrap: anywhere;
+  --size: 30px;
 }
 button:hover,
 button[aria-pressed='true'] {
-  color: #ffdc86;
-  border-color: #ffd06a;
-  background: #593447;
-}
-button[aria-pressed='true']:after {
-  position: absolute;
-  content: '';
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  background: #ffe691;
-  box-shadow:
-    -3px 0 #fba64a,
-    0 3px #fba64a;
-}
-button[aria-pressed='true'] .glyph {
-  translate: 0 -3px;
+  border-color: var(--color-accent-coral);
+  background: var(--color-bg-elevated);
+  color: var(--color-accent-coral);
 }
 .detail {
-  margin-top: 17px;
-  background: #141029;
-  border: 2px solid #735776;
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  padding: 12px 16px;
-  min-height: 86px;
+  padding: 16px;
+  margin-top: 18px;
+  border-radius: 12px;
+  background: var(--color-bg-deep);
+  min-height: 90px;
 }
 strong {
-  color: #82f5cf;
-  font-weight: 400;
+  color: var(--color-text-primary);
+  font-size: 16px;
 }
-p {
-  font:
-    14px/1.55 'Be Vietnam Pro',
-    sans-serif;
-  color: #fff1d7;
-  margin-top: 3px;
-}
-@media (max-width: 535px) {
-  label {
-    gap: 6px;
-    font-size: 18px;
-  }
-  select {
-    padding: 6px;
-  }
-  .slots {
-    gap: 7px;
-  }
-  button {
-    padding: 6px 2px;
-    font-size: 18px;
-    min-height: 78px;
-  }
-  button span {
-    max-width: 100%;
-    min-width: 0;
-  }
-  .detail {
-    --size: 28px;
-    gap: 10px;
-    padding: 10px;
-  }
-}
-@media (max-width: 467px) {
-  .detail {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    box-shadow: 0 7px 0 #24182e;
-    min-height: 72px;
-  }
-  .slots button {
-    gap: 4px;
-  }
-
+@media (max-width: 480px) {
   .slots {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-@media (max-width: 365px) {
-  label span {
-    display: none;
-  }
   .slots button {
-    --size: 29px;
+    font-size: 14px;
+    min-height: 82px;
+    --size: 25px;
   }
   label {
-    margin: 10px 0;
+    gap: 6px;
   }
-  .detail {
-    margin-top: 12px;
+  label span {
+    display: none;
   }
 }
 </style>

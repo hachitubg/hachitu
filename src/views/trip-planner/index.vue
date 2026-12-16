@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import ToolSheet from '@/components/ToolSheet.vue'
+import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, onMounted } from 'vue'
 import { Icon } from '@iconify/vue'
-import { RouterLink } from 'vue-router'
+
 import { useLocalStorage } from '@vueuse/core'
 import { toPng } from 'html-to-image'
 
@@ -354,32 +356,24 @@ async function shareLink() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-bg-deep text-text-primary font-body">
+  <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
     <!-- ══════════════════════════════════════════════════════════════
          LIST VIEW
     ════════════════════════════════════════════════════════════════ -->
-    <div v-if="view === 'list'" class="max-w-lg mx-auto px-4 py-10">
-      <RouterLink
-        to="/"
-        class="inline-flex items-center gap-1.5 text-text-dim hover:text-accent-coral text-sm mb-8 transition"
-      >
-        <Icon icon="lucide:arrow-left" class="size-4" />Trang chủ
-      </RouterLink>
-
-      <h1 class="font-display text-3xl font-bold text-accent-coral mb-1">Lập Kế Hoạch</h1>
-      <p class="text-text-dim text-sm mb-8">
-        Lịch trình theo ngày, chi phí từng hoạt động, xuất ảnh & chia sẻ link
-      </p>
+    <div v-if="view === 'list'" class="tool-start">
+      <ToolHeading
+        icon="map"
+        title="Lên kế hoạch đi chơi"
+        description="Sắp lịch trình, dự tính chi phí và chia sẻ với cả nhóm."
+      />
 
       <!-- Empty state -->
       <div
         v-if="trips.length === 0"
-        class="flex flex-col items-center justify-center gap-5 py-20 text-center"
+        class="flex flex-col items-center justify-center gap-4 py-10 text-center"
       >
-        <div class="text-6xl">🗺️</div>
         <div>
           <p class="font-display text-lg font-semibold text-text-primary">Chưa có kế hoạch nào</p>
-          <p class="text-text-dim text-sm mt-1">Tạo kế hoạch đầu tiên để bắt đầu</p>
         </div>
         <button
           class="flex items-center gap-2 border border-accent-coral bg-accent-coral px-6 py-3 font-display font-semibold text-bg-surface text-sm transition hover:brightness-95"
@@ -402,10 +396,17 @@ async function shareLink() {
             <div class="flex-1 min-w-0">
               <div class="flex items-start justify-between gap-2">
                 <h2 class="font-display font-bold text-text-primary text-base leading-tight">
-                  {{ trip.title }}
+                  <button
+                    type="button"
+                    class="text-left break-words"
+                    @click.stop="openTrip(trip.id)"
+                  >
+                    {{ trip.title }}
+                  </button>
                 </h2>
                 <button
-                  class="shrink-0 text-text-dim hover:text-accent-coral transition opacity-0 group-hover:opacity-100 p-0.5"
+                  class="shrink-0 text-text-dim hover:text-accent-coral transition inline-grid place-items-center size-10"
+                  :aria-label="'Xóa ' + trip.title"
                   @click.stop="confirmDeleteTrip(trip.id)"
                 >
                   <Icon icon="lucide:trash-2" class="size-3.5" />
@@ -448,7 +449,8 @@ async function shareLink() {
       <!-- FAB -->
       <button
         v-if="trips.length > 0"
-        class="fixed bottom-4 right-4 z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
+        aria-label="Tạo kế hoạch mới"
+        class="fixed bottom-4 right-4 lg:right-[calc(50%-16rem)] z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
         @click="openCreate"
       >
         <Icon icon="lucide:plus" class="size-6" />
@@ -635,7 +637,8 @@ async function shareLink() {
                     </p>
                   </div>
                   <button
-                    class="shrink-0 text-text-dim hover:text-accent-coral transition opacity-0 group-hover:opacity-100 p-0.5"
+                    class="shrink-0 text-text-dim hover:text-accent-coral transition inline-grid place-items-center size-10"
+                    :aria-label="'Xóa hoạt động ' + act.title"
                     @click="removeActivity(act.id)"
                   >
                     <Icon icon="lucide:trash-2" class="size-3.5" />
@@ -663,7 +666,8 @@ async function shareLink() {
 
       <!-- FAB -->
       <button
-        class="fixed bottom-6 right-4 z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
+        aria-label="Thêm hoạt động"
+        class="fixed bottom-6 right-4 lg:right-[calc(50%-20rem)] z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
         @click="openAddActivity"
       >
         <Icon icon="lucide:plus" class="size-6" />
@@ -859,320 +863,299 @@ async function shareLink() {
          CREATE SHEET
     ════════════════════════════════════════════════════════════════ -->
     <Teleport to="body">
-      <Transition name="sheet">
+      <ToolSheet v-if="showCreateSheet" label="Kế hoạch mới" @close="showCreateSheet = false">
         <div
-          v-if="showCreateSheet"
-          class="fixed inset-0 z-50 flex flex-col justify-end"
-          @click.self="showCreateSheet = false"
+          class="bg-bg-deep border-t border-border-default max-h-[92vh] flex flex-col max-w-2xl mx-auto w-full"
         >
           <div
-            class="bg-bg-deep border-t border-border-default max-h-[92vh] flex flex-col max-w-2xl mx-auto w-full"
+            class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
           >
-            <div
-              class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
+            <h2 class="font-display font-bold text-text-primary">Kế hoạch mới</h2>
+            <button
+              class="text-text-dim hover:text-text-primary transition"
+              aria-label="Đóng"
+              @click="showCreateSheet = false"
             >
-              <h2 class="font-display font-bold text-text-primary">Kế hoạch mới</h2>
-              <button
-                class="text-text-dim hover:text-text-primary transition"
-                @click="showCreateSheet = false"
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div class="overflow-y-auto flex-1 px-4 py-4 space-y-5">
+            <!-- Cover emoji -->
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-2"
+                >BIỂU TƯỢNG</label
               >
-                <Icon icon="lucide:x" class="size-5" />
-              </button>
-            </div>
-            <div class="overflow-y-auto flex-1 px-4 py-4 space-y-5">
-              <!-- Cover emoji -->
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-2"
-                  >BIỂU TƯỢNG</label
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="e in COVER_EMOJIS"
+                  :key="e"
+                  class="size-10 flex items-center justify-center text-xl border transition"
+                  :class="
+                    createForm.coverEmoji === e
+                      ? 'border-accent-coral bg-accent-coral/10 scale-110'
+                      : 'border-border-default bg-bg-surface hover:border-accent-coral/50'
+                  "
+                  @click="createForm.coverEmoji = e"
                 >
-                <div class="flex flex-wrap gap-1.5">
-                  <button
-                    v-for="e in COVER_EMOJIS"
-                    :key="e"
-                    class="size-10 flex items-center justify-center text-xl border transition"
-                    :class="
-                      createForm.coverEmoji === e
-                        ? 'border-accent-coral bg-accent-coral/10 scale-110'
-                        : 'border-border-default bg-bg-surface hover:border-accent-coral/50'
-                    "
-                    @click="createForm.coverEmoji = e"
-                  >
-                    {{ e }}
-                  </button>
-                </div>
+                  {{ e }}
+                </button>
               </div>
+            </div>
 
-              <!-- Title -->
+            <!-- Title -->
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >TÊN KẾ HOẠCH *</label
+              >
+              <input
+                v-model="createForm.title"
+                type="text"
+                placeholder="VD: Đà Lạt 4 ngày 3 đêm, Phú Quốc tháng 7..."
+                class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
+              />
+            </div>
+
+            <!-- Description -->
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >MÔ TẢ</label
+              >
+              <textarea
+                v-model="createForm.description"
+                rows="2"
+                placeholder="Ghi chú thêm..."
+                class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition resize-none"
+              />
+            </div>
+
+            <!-- Start date + Number of days -->
+            <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >TÊN KẾ HOẠCH *</label
+                  >NGÀY BẮT ĐẦU *</label
                 >
                 <input
-                  v-model="createForm.title"
-                  type="text"
-                  placeholder="VD: Đà Lạt 4 ngày 3 đêm, Phú Quốc tháng 7..."
-                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
+                  v-model="createForm.date"
+                  type="date"
+                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary focus:border-accent-coral focus:outline-none transition"
                 />
               </div>
-
-              <!-- Description -->
               <div>
                 <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >MÔ TẢ</label
+                  >SỐ NGÀY</label
                 >
-                <textarea
-                  v-model="createForm.description"
-                  rows="2"
-                  placeholder="Ghi chú thêm..."
-                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition resize-none"
-                />
-              </div>
-
-              <!-- Start date + Number of days -->
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                    >NGÀY BẮT ĐẦU *</label
-                  >
-                  <input
-                    v-model="createForm.date"
-                    type="date"
-                    class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary focus:border-accent-coral focus:outline-none transition"
-                  />
-                </div>
-                <div>
-                  <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                    >SỐ NGÀY</label
-                  >
-                  <div class="flex items-center gap-2">
-                    <button
-                      class="size-10 shrink-0 border border-border-default bg-bg-surface flex items-center justify-center text-text-dim hover:text-accent-coral transition"
-                      @click="createForm.days = Math.max(1, createForm.days - 1)"
-                    >
-                      <Icon icon="lucide:minus" class="size-3.5" />
-                    </button>
-                    <span
-                      class="flex-1 text-center font-display font-bold text-text-primary text-lg"
-                      >{{ createForm.days }}</span
-                    >
-                    <button
-                      class="size-10 shrink-0 border border-border-default bg-bg-surface flex items-center justify-center text-text-dim hover:text-accent-coral transition"
-                      @click="createForm.days = Math.min(14, createForm.days + 1)"
-                    >
-                      <Icon icon="lucide:plus" class="size-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Trip type -->
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-2"
-                  >ĐI CÙNG AI?</label
-                >
-                <div class="flex flex-wrap gap-2">
+                <div class="flex items-center gap-2">
                   <button
-                    v-for="t in TRIP_TYPES"
-                    :key="t.id"
-                    class="inline-flex items-center gap-1.5 border px-3 py-2 text-sm transition"
-                    :class="
-                      createForm.type === t.id
-                        ? 'border-accent-coral bg-accent-coral/10 text-accent-coral'
-                        : 'border-border-default text-text-dim hover:bg-bg-elevated'
-                    "
-                    @click="createForm.type = t.id"
+                    class="size-10 shrink-0 border border-border-default bg-bg-surface flex items-center justify-center text-text-dim hover:text-accent-coral transition"
+                    @click="createForm.days = Math.max(1, createForm.days - 1)"
                   >
-                    <Icon :icon="t.icon" class="size-4" />{{ t.label }}
+                    <Icon icon="lucide:minus" class="size-3.5" />
+                  </button>
+                  <span
+                    class="flex-1 text-center font-display font-bold text-text-primary text-lg"
+                    >{{ createForm.days }}</span
+                  >
+                  <button
+                    class="size-10 shrink-0 border border-border-default bg-bg-surface flex items-center justify-center text-text-dim hover:text-accent-coral transition"
+                    @click="createForm.days = Math.min(14, createForm.days + 1)"
+                  >
+                    <Icon icon="lucide:plus" class="size-3.5" />
                   </button>
                 </div>
               </div>
-
-              <p v-if="createError" class="text-xs text-accent-coral">{{ createError }}</p>
             </div>
 
-            <div class="px-4 py-3 border-t border-border-default shrink-0">
-              <button
-                class="w-full flex items-center justify-center gap-2 border border-accent-coral bg-accent-coral py-3 font-display font-semibold text-bg-surface transition hover:brightness-95"
-                @click="submitCreate"
+            <!-- Trip type -->
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-2"
+                >ĐI CÙNG AI?</label
               >
-                <Icon icon="lucide:rocket" class="size-4" />TẠO KẾ HOẠCH
-              </button>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  v-for="t in TRIP_TYPES"
+                  :key="t.id"
+                  class="inline-flex items-center gap-1.5 border px-3 py-2 text-sm transition"
+                  :class="
+                    createForm.type === t.id
+                      ? 'border-accent-coral bg-accent-coral/10 text-accent-coral'
+                      : 'border-border-default text-text-dim hover:bg-bg-elevated'
+                  "
+                  @click="createForm.type = t.id"
+                >
+                  <Icon :icon="t.icon" class="size-4" />{{ t.label }}
+                </button>
+              </div>
             </div>
+
+            <p v-if="createError" class="text-xs text-accent-coral">{{ createError }}</p>
+          </div>
+
+          <div class="px-4 py-3 border-t border-border-default shrink-0">
+            <button
+              class="w-full flex items-center justify-center gap-2 border border-accent-coral bg-accent-coral py-3 font-display font-semibold text-bg-surface transition hover:brightness-95"
+              @click="submitCreate"
+            >
+              <Icon icon="lucide:rocket" class="size-4" />Tạo kế hoạch
+            </button>
           </div>
         </div>
-      </Transition>
+      </ToolSheet>
     </Teleport>
 
     <!-- ══════════════════════════════════════════════════════════════
          ADD ACTIVITY SHEET
     ════════════════════════════════════════════════════════════════ -->
     <Teleport to="body">
-      <Transition name="sheet">
+      <ToolSheet v-if="showActivitySheet" label="Hoạt động" @close="showActivitySheet = false">
         <div
-          v-if="showActivitySheet"
-          class="fixed inset-0 z-50 flex flex-col justify-end"
-          @click.self="showActivitySheet = false"
+          class="bg-bg-deep border-t border-border-default max-h-[90vh] flex flex-col max-w-2xl mx-auto w-full"
         >
           <div
-            class="bg-bg-deep border-t border-border-default max-h-[90vh] flex flex-col max-w-2xl mx-auto w-full"
+            class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
           >
-            <div
-              class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
+            <h2 class="font-display font-bold text-text-primary">Thêm hoạt động</h2>
+            <button
+              class="text-text-dim hover:text-text-primary transition"
+              aria-label="Đóng"
+              @click="showActivitySheet = false"
             >
-              <h2 class="font-display font-bold text-text-primary">Thêm hoạt động</h2>
-              <button
-                class="text-text-dim hover:text-text-primary transition"
-                @click="showActivitySheet = false"
-              >
-                <Icon icon="lucide:x" class="size-5" />
-              </button>
-            </div>
-            <div class="overflow-y-auto flex-1 px-4 py-4 space-y-4">
-              <!-- Day + Time -->
-              <div class="flex gap-3">
-                <div class="flex-1">
-                  <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                    >NGÀY</label
-                  >
-                  <div class="flex flex-wrap gap-1.5">
-                    <button
-                      v-for="d in currentTrip?.days ?? 1"
-                      :key="d"
-                      class="border px-3 py-2 text-xs font-display font-semibold transition"
-                      :class="
-                        actForm.day === d
-                          ? 'border-accent-coral bg-accent-coral/10 text-accent-coral'
-                          : 'border-border-default text-text-dim hover:bg-bg-elevated'
-                      "
-                      @click="actForm.day = d"
-                    >
-                      Ngày {{ d }}
-                    </button>
-                  </div>
-                </div>
-                <div class="w-24 shrink-0">
-                  <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                    >GIỜ</label
-                  >
-                  <input
-                    v-model="actForm.time"
-                    type="time"
-                    class="w-full border border-border-default bg-bg-surface px-2 py-2.5 text-sm text-text-primary focus:border-accent-coral focus:outline-none transition"
-                  />
-                </div>
-              </div>
-
-              <!-- Title -->
-              <div>
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div class="overflow-y-auto flex-1 px-4 py-4 space-y-4">
+            <!-- Day + Time -->
+            <div class="flex gap-3">
+              <div class="flex-1">
                 <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >HOẠT ĐỘNG *</label
-                >
-                <input
-                  v-model="actForm.title"
-                  type="text"
-                  placeholder="VD: Ăn sáng, Check-in khách sạn, Tắm biển..."
-                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
-                />
-              </div>
-
-              <!-- Location + Cost -->
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                    >ĐỊA ĐIỂM</label
-                  >
-                  <input
-                    v-model="actForm.location"
-                    type="text"
-                    placeholder="VD: Hồ Xuân Hương..."
-                    class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
-                  />
-                </div>
-                <div>
-                  <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                    >CHI PHÍ</label
-                  >
-                  <div class="relative">
-                    <input
-                      type="text"
-                      inputmode="numeric"
-                      placeholder="0"
-                      :value="actForm.costDisplay"
-                      class="w-full border border-border-default bg-bg-surface px-3 py-2.5 pr-5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
-                      @input="actForm.costDisplay = handleVNDInput($event)"
-                    />
-                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim text-xs"
-                      >₫</span
-                    >
-                  </div>
-                </div>
-              </div>
-
-              <!-- Note -->
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >GHI CHÚ</label
-                >
-                <input
-                  v-model="actForm.note"
-                  type="text"
-                  placeholder="Nhớ mang kem chống nắng, đặt bàn trước..."
-                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
-                />
-              </div>
-
-              <!-- Icon -->
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-2"
-                  >BIỂU TƯỢNG</label
+                  >NGÀY</label
                 >
                 <div class="flex flex-wrap gap-1.5">
                   <button
-                    v-for="ai in ACTIVITY_ICONS"
-                    :key="ai.icon"
-                    :title="ai.label"
-                    class="size-9 flex items-center justify-center border transition"
+                    v-for="d in currentTrip?.days ?? 1"
+                    :key="d"
+                    class="border px-3 py-2 text-xs font-display font-semibold transition"
                     :class="
-                      actForm.icon === ai.icon
+                      actForm.day === d
                         ? 'border-accent-coral bg-accent-coral/10 text-accent-coral'
                         : 'border-border-default text-text-dim hover:bg-bg-elevated'
                     "
-                    @click="actForm.icon = ai.icon"
+                    @click="actForm.day = d"
                   >
-                    <Icon :icon="ai.icon" class="size-4" />
+                    Ngày {{ d }}
                   </button>
+                </div>
+              </div>
+              <div class="w-24 shrink-0">
+                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                  >GIỜ</label
+                >
+                <input
+                  v-model="actForm.time"
+                  type="time"
+                  class="w-full border border-border-default bg-bg-surface px-2 py-2.5 text-sm text-text-primary focus:border-accent-coral focus:outline-none transition"
+                />
+              </div>
+            </div>
+
+            <!-- Title -->
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >HOẠT ĐỘNG *</label
+              >
+              <input
+                v-model="actForm.title"
+                type="text"
+                placeholder="VD: Ăn sáng, Check-in khách sạn, Tắm biển..."
+                class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
+              />
+            </div>
+
+            <!-- Location + Cost -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                  >ĐỊA ĐIỂM</label
+                >
+                <input
+                  v-model="actForm.location"
+                  type="text"
+                  placeholder="VD: Hồ Xuân Hương..."
+                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
+                />
+              </div>
+              <div>
+                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                  >CHI PHÍ</label
+                >
+                <div class="relative">
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    placeholder="0"
+                    :value="actForm.costDisplay"
+                    class="w-full border border-border-default bg-bg-surface px-3 py-2.5 pr-5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
+                    @input="actForm.costDisplay = handleVNDInput($event)"
+                  />
+                  <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim text-xs"
+                    >₫</span
+                  >
                 </div>
               </div>
             </div>
 
-            <div class="px-4 py-3 border-t border-border-default shrink-0">
-              <button
-                class="w-full flex items-center justify-center gap-2 border py-3 font-display font-semibold transition"
-                :class="
-                  actForm.title.trim()
-                    ? 'border-accent-coral bg-accent-coral text-bg-surface hover:brightness-95'
-                    : 'border-border-default bg-bg-elevated text-text-dim cursor-not-allowed'
-                "
-                :disabled="!actForm.title.trim()"
-                @click="submitActivity"
+            <!-- Note -->
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >GHI CHÚ</label
               >
-                <Icon icon="lucide:plus" class="size-4" />THÊM VÀO LỊCH TRÌNH
-              </button>
+              <input
+                v-model="actForm.note"
+                type="text"
+                placeholder="Nhớ mang kem chống nắng, đặt bàn trước..."
+                class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
+              />
+            </div>
+
+            <!-- Icon -->
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-2"
+                >BIỂU TƯỢNG</label
+              >
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="ai in ACTIVITY_ICONS"
+                  :key="ai.icon"
+                  :title="ai.label"
+                  class="size-9 flex items-center justify-center border transition"
+                  :class="
+                    actForm.icon === ai.icon
+                      ? 'border-accent-coral bg-accent-coral/10 text-accent-coral'
+                      : 'border-border-default text-text-dim hover:bg-bg-elevated'
+                  "
+                  @click="actForm.icon = ai.icon"
+                >
+                  <Icon :icon="ai.icon" class="size-4" />
+                </button>
+              </div>
             </div>
           </div>
+
+          <div class="px-4 py-3 border-t border-border-default shrink-0">
+            <button
+              class="w-full flex items-center justify-center gap-2 border py-3 font-display font-semibold transition"
+              :class="
+                actForm.title.trim()
+                  ? 'border-accent-coral bg-accent-coral text-bg-surface hover:brightness-95'
+                  : 'border-border-default bg-bg-elevated text-text-dim cursor-not-allowed'
+              "
+              :disabled="!actForm.title.trim()"
+              @click="submitActivity"
+            >
+              <Icon icon="lucide:plus" class="size-4" />Thêm vào lịch trình
+            </button>
+          </div>
         </div>
-      </Transition>
+      </ToolSheet>
     </Teleport>
   </div>
 </template>
-
-<style scoped>
-.sheet-enter-active,
-.sheet-leave-active {
-  transition: transform 0.25s ease;
-}
-.sheet-enter-from,
-.sheet-leave-to {
-  transform: translateY(100%);
-}
-</style>

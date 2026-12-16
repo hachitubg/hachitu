@@ -1,4 +1,6 @@
 ﻿<script setup lang="ts">
+import RoomMode from '@/components/RoomMode.vue'
+import PixelIcon from '@/components/home/PixelIcon.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useClipboard, useEventListener } from '@vueuse/core'
 import { RouterLink } from 'vue-router'
@@ -14,6 +16,10 @@ interface TextSegment {
 
 const DISCOVERY_KINDS: Array<'mixed' | 'image' | 'gif'> = ['mixed', 'image', 'gif']
 const room = useChatOnlineRoom()
+const entryMode = ref<'join' | 'create'>(room.currentRoomId.value ? 'join' : 'create')
+watch(room.currentRoomId, (id) => {
+  if (id) entryMode.value = 'join'
+})
 const messagesContainer = ref<HTMLElement | null>(null)
 const discoveriesContainer = ref<HTMLElement | null>(null)
 const avatarInput = ref<HTMLInputElement | null>(null)
@@ -218,37 +224,43 @@ watch(
 </script>
 
 <template>
-  <div class="h-dvh overflow-hidden bg-bg-deep text-text-primary font-body">
+  <div class="workbench h-dvh overflow-hidden bg-bg-deep text-text-primary font-body">
     <div class="mx-auto flex h-full max-w-6xl flex-col sm:px-4 sm:py-4">
       <main
-        class="flex min-h-0 flex-1 flex-col border-y border-border-default bg-bg-surface sm:border"
+        class="flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-2xl border-y border-border-default bg-bg-surface sm:border"
       >
         <header class="flex items-center gap-3 border-b border-border-default px-3 py-3 sm:px-5">
           <RouterLink
             to="/"
+            aria-label="Trang chủ"
             class="inline-flex size-10 items-center justify-center border border-border-default bg-bg-elevated text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
-            ><Icon icon="lucide:arrow-left" class="size-4"
-          /></RouterLink>
+            ><span aria-hidden="true">←</span>
+          </RouterLink>
           <div class="min-w-0 flex-1">
-            <p class="text-[11px] uppercase tracking-[0.28em] text-accent-coral">chat online</p>
-            <h1 class="truncate font-display text-lg font-semibold sm:text-2xl">{{ roomTitle }}</h1>
+            <h1 class="flex items-center gap-2 text-lg font-semibold">
+              <PixelIcon name="chat" style="--size: 24px" /><span class="truncate">{{
+                roomTitle
+              }}</span>
+            </h1>
             <p class="truncate text-xs text-text-secondary sm:text-sm">
               {{
                 room.activeRoom.value
                   ? `${participantLabel} · ${room.connectionLabel.value}`
-                  : 'Nhập tên rồi tạo phòng hoặc vào phòng để chat realtime.'
+                  : 'Trò chuyện cùng bạn bè'
               }}
             </p>
           </div>
           <button
             v-if="room.activeRoom.value"
             class="inline-flex size-10 items-center justify-center border border-border-default bg-bg-elevated text-text-secondary transition hover:border-accent-sky hover:text-accent-sky"
+            aria-label="Thành viên"
             @click="toggleParticipants"
           >
             <Icon icon="lucide:users" class="size-4" />
           </button>
           <button
             class="inline-flex size-10 items-center justify-center border border-border-default bg-bg-elevated text-text-secondary transition hover:border-accent-sky hover:text-accent-sky"
+            aria-label="Cài đặt"
             @click="toggleSettings"
           >
             <Icon icon="lucide:settings-2" class="size-4" />
@@ -260,31 +272,24 @@ watch(
           class="chat-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-5"
         >
           <div
-            class="mx-auto grid max-w-5xl gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]"
+            class="mx-auto grid max-w-4xl grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
           >
-            <div
-              class="space-y-4 border border-border-default bg-[linear-gradient(180deg,rgba(255,250,244,0.3)_0%,rgba(251,231,211,0.5)_100%)] p-4 sm:p-5"
+            <form
+              class="min-w-0 space-y-4 p-1 sm:p-4"
+              @submit.prevent="
+                entryMode === 'create' ? room.createRoom() : room.joinRoomFromInvite()
+              "
             >
-              <div>
-                <p class="text-[11px] uppercase tracking-[0.28em] text-accent-coral">
-                  {{ room.currentRoomId.value ? 'vào phòng' : 'tạo phòng' }}
-                </p>
-                <h2 class="mt-2 font-display text-2xl font-semibold sm:text-4xl">
-                  {{
-                    room.currentRoomId.value
-                      ? 'Điền thông tin để vào phòng'
-                      : 'Room chat cho bạn bè'
-                  }}
-                </h2>
-              </div>
+              <RoomMode v-model="entryMode" :disabled="room.isBusy.value" />
               <div
                 v-if="room.errorMessage.value"
-                class="border border-accent-coral bg-[rgba(231,111,81,0.08)] px-4 py-3 text-sm text-accent-coral"
+                class="border border-accent-coral bg-bg-elevated px-4 py-3 text-sm text-accent-coral"
               >
                 {{ room.errorMessage.value }}
               </div>
-              <div class="grid gap-3 sm:grid-cols-2">
+              <div class="grid grid-cols-1 gap-3">
                 <input
+                  aria-label="Tên của bạn"
                   :value="room.displayNameDraft.value"
                   type="text"
                   maxlength="24"
@@ -293,6 +298,8 @@ watch(
                   @input="room.setProfileDraftName(($event.target as HTMLInputElement).value)"
                 />
                 <input
+                  v-if="entryMode === 'create'"
+                  aria-label="Tên phòng mới"
                   v-model="room.roomNameDraft.value"
                   type="text"
                   maxlength="48"
@@ -300,20 +307,15 @@ watch(
                   class="border border-border-default bg-bg-surface px-3 py-3 text-sm outline-none transition focus:border-accent-coral"
                 />
               </div>
-              <div class="flex gap-3">
+              <div v-if="entryMode === 'join'" class="flex gap-3">
                 <input
+                  aria-label="Mã phòng"
                   v-model="room.inviteCodeDraft.value"
                   type="text"
                   maxlength="32"
                   placeholder="Mã phòng để vào"
                   class="min-w-0 flex-1 border border-border-default bg-bg-surface px-3 py-3 text-sm outline-none transition focus:border-accent-sky"
                 />
-                <button
-                  class="inline-flex size-12 shrink-0 items-center justify-center border border-border-default bg-bg-elevated text-text-secondary transition hover:border-accent-sky hover:text-accent-sky"
-                  @click="openAvatarPicker"
-                >
-                  <Icon icon="lucide:image-plus" class="size-4" />
-                </button>
               </div>
               <input
                 ref="avatarInput"
@@ -322,7 +324,14 @@ watch(
                 class="hidden"
                 @change="handleAvatarFileChange"
               />
-              <div class="space-y-3 border border-border-default bg-bg-elevated p-4">
+              <div class="space-y-3 rounded-xl bg-bg-deep p-3">
+                <button
+                  type="button"
+                  class="text-sm font-semibold text-accent-coral min-h-9"
+                  @click="openAvatarPicker"
+                >
+                  Chọn ảnh từ thiết bị
+                </button>
                 <div class="flex items-center gap-3">
                   <div
                     class="flex size-14 items-center justify-center overflow-hidden border border-border-default bg-bg-surface text-2xl"
@@ -335,14 +344,16 @@ watch(
                     />
                     <span v-else>{{ getPresetEmoji(room.activeAvatarPreset.value) }}</span>
                   </div>
-                  <div class="grid flex-1 grid-cols-4 gap-2 sm:grid-cols-8">
+                  <div class="grid min-w-0 flex-1 grid-cols-4 gap-2">
                     <button
+                      type="button"
                       v-for="preset in room.avatarPresets"
                       :key="preset.id"
                       class="flex aspect-square items-center justify-center border text-xl transition"
+                      :aria-pressed="room.activeAvatarPreset.value === preset.id"
                       :class="
                         room.activeAvatarPreset.value === preset.id
-                          ? 'border-accent-coral bg-[rgba(231,111,81,0.08)]'
+                          ? 'border-accent-coral bg-bg-elevated'
                           : 'border-border-default bg-bg-surface hover:border-accent-coral'
                       "
                       @click="room.setAvatarPreset(preset.id)"
@@ -352,41 +363,38 @@ watch(
                   </div>
                 </div>
                 <button
+                  type="button"
                   v-if="room.avatarImageDataUrl.value"
                   class="inline-flex items-center gap-2 border border-border-default bg-bg-surface px-3 py-2 text-xs text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
                   @click="room.clearAvatarImage"
                 >
-                  <Icon icon="lucide:x" class="size-3.5" />Bỏ ảnh local
+                  <Icon icon="lucide:x" class="size-3.5" />Bỏ ảnh
                 </button>
               </div>
-              <div class="flex flex-col gap-3 sm:flex-row">
-                <button
-                  class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 border border-accent-coral bg-accent-coral px-5 py-3 text-sm font-semibold text-bg-surface transition hover:bg-accent-coral/90 disabled:opacity-60"
-                  :disabled="room.isBusy.value"
-                  @click="room.createRoom"
-                >
-                  <Icon icon="lucide:plus" class="size-4" />Tạo phòng
-                </button>
-                <button
-                  class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 border border-border-default bg-bg-elevated px-5 py-3 text-sm font-semibold text-text-primary transition hover:border-accent-sky hover:text-accent-sky disabled:opacity-60"
-                  :disabled="room.isBusy.value"
-                  @click="room.joinRoomFromInvite"
-                >
-                  <Icon icon="lucide:door-open" class="size-4" />Vào phòng
-                </button>
-              </div>
+              <button
+                type="submit"
+                class="min-h-12 w-full bg-accent-coral font-semibold text-white disabled:opacity-60"
+                :disabled="room.isBusy.value"
+              >
+                {{
+                  room.isBusy.value
+                    ? 'Đang kết nối…'
+                    : entryMode === 'create'
+                      ? 'Tạo phòng'
+                      : 'Vào phòng'
+                }}
+              </button>
               <p v-if="room.environmentHint.value" class="text-sm text-accent-amber">
                 {{ room.environmentHint.value }}
               </p>
-            </div>
-
-            <div class="space-y-4 border border-border-default bg-bg-elevated p-4 sm:p-5">
+            </form>
+            <aside class="space-y-4 rounded-xl bg-bg-deep p-4 self-start">
               <div
-                v-if="room.roomPreview.value"
+                v-if="entryMode === 'join' && room.roomPreview.value"
                 class="border border-border-default bg-bg-surface p-4"
               >
                 <div class="text-[11px] uppercase tracking-[0.22em] text-text-dim">
-                  Preview room
+                  Phòng được mời
                 </div>
                 <div class="mt-2 font-display text-2xl font-semibold">
                   {{ room.roomPreview.value.roomName }}
@@ -396,32 +404,20 @@ watch(
                 </div>
               </div>
               <div class="border border-border-default bg-bg-surface p-4">
-                <div class="text-[11px] uppercase tracking-[0.22em] text-text-dim">Test nhanh</div>
-                <ul class="mt-3 space-y-3 text-sm leading-6 text-text-secondary">
-                  <li>
-                    Không lưu database, không ghi nhớ phòng sau khi bạn rời đi hoặc server restart.
-                  </li>
-                  <li>
-                    Tạo phòng ở một tab, copy link mời rồi mở tab hoặc thiết bị khác để vào test
-                    realtime.
-                  </li>
-                  <li>Avatar ảnh chỉ dùng tạm ở máy hiện tại, không upload lên server.</li>
-                </ul>
+                <h2 class="font-semibold">Mời bạn bè</h2>
+                <p class="mt-2 text-sm leading-6 text-text-secondary">
+                  Sau khi tạo phòng, gửi liên kết mời hoặc mã phòng cho bạn bè.
+                </p>
+                <p class="mt-3 text-sm leading-6 text-text-secondary">
+                  Tin nhắn chỉ được lưu tạm thời trong phiên trò chuyện.
+                </p>
               </div>
-              <div
-                class="border border-dashed border-border-default bg-[rgba(251,231,211,0.24)] px-4 py-5 text-sm text-text-secondary"
-              >
-                Mục tiêu của app này là chat realtime nhẹ để bạn test cùng bạn bè, không có lịch sử
-                lưu trữ.
-              </div>
-            </div>
+            </aside>
           </div>
         </section>
 
         <template v-else>
-          <div
-            class="relative flex min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,rgba(255,250,244,0.35)_0%,rgba(251,231,211,0.48)_100%)]"
-          >
+          <div class="relative flex min-h-0 flex-1 flex-col bg-bg-deep">
             <div
               ref="messagesContainer"
               class="chat-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5"
@@ -459,7 +455,7 @@ watch(
                     class="border px-3 py-2.5 sm:px-4"
                     :class="
                       isMine(message)
-                        ? 'border-accent-coral bg-[rgba(231,111,81,0.1)]'
+                        ? 'border-accent-coral bg-bg-elevated'
                         : 'border-border-default bg-bg-surface'
                     "
                   >
@@ -571,7 +567,7 @@ watch(
             <div class="border-t border-border-default bg-bg-surface p-3 sm:p-4">
               <div
                 v-if="room.errorMessage.value"
-                class="mb-3 border border-accent-coral bg-[rgba(231,111,81,0.08)] px-4 py-3 text-sm text-accent-coral"
+                class="mb-3 border border-accent-coral bg-bg-elevated px-4 py-3 text-sm text-accent-coral"
               >
                 {{ room.errorMessage.value }}
               </div>
@@ -661,7 +657,7 @@ watch(
                   class="inline-flex size-11 items-center justify-center border transition"
                   :class="
                     room.composerPanel.value === 'yahoo'
-                      ? 'border-accent-coral bg-[rgba(231,111,81,0.1)] text-accent-coral'
+                      ? 'border-accent-coral bg-bg-elevated text-accent-coral'
                       : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
                   "
                   @click="room.openComposerPanel('yahoo')"
@@ -682,6 +678,7 @@ watch(
                 <textarea
                   v-model="room.messageDraft.value"
                   rows="1"
+                  aria-label="Tin nhắn"
                   placeholder="Nhắn tin..."
                   class="min-h-12 flex-1 resize-none border border-border-default bg-bg-elevated px-4 py-3 text-sm leading-6 outline-none transition focus:border-accent-coral disabled:cursor-not-allowed disabled:opacity-60"
                   :disabled="!room.socketConnected.value"
@@ -691,6 +688,7 @@ watch(
                 <button
                   class="inline-flex size-12 shrink-0 items-center justify-center border border-accent-coral bg-accent-coral text-bg-surface transition hover:bg-accent-coral/90 disabled:opacity-60"
                   :disabled="!room.socketConnected.value || !room.messageDraft.value.trim()"
+                  aria-label="Gửi tin nhắn"
                   @click="room.sendTextMessage"
                 >
                   <Icon icon="lucide:send" class="size-4" />
@@ -839,7 +837,7 @@ watch(
 <style scoped>
 .chat-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(231, 111, 81, 0.78) rgba(251, 231, 211, 0.78);
+  scrollbar-color: var(--color-border-hover) var(--color-bg-elevated);
 }
 
 .chat-scroll::-webkit-scrollbar {
@@ -848,12 +846,12 @@ watch(
 }
 
 .chat-scroll::-webkit-scrollbar-track {
-  background: linear-gradient(180deg, rgba(255, 250, 244, 0.96), rgba(251, 231, 211, 0.82));
+  background: linear-gradient(180deg, var(--color-bg-elevated), var(--color-bg-elevated));
 }
 
 .chat-scroll::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(231, 111, 81, 0.95), rgba(216, 155, 29, 0.92));
-  border: 1px solid rgba(255, 250, 244, 0.96);
+  background: linear-gradient(180deg, var(--color-border-hover), var(--color-bg-elevated));
+  border: 1px solid var(--color-bg-elevated);
   border-radius: 999px;
 }
 </style>

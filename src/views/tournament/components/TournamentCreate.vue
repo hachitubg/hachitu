@@ -56,18 +56,17 @@ function handleSubmit() {
     </button>
 
     <div class="mb-8">
-      <span class="font-display text-sm tracking-widest text-accent-coral">//</span>
       <h2 class="font-display text-2xl font-semibold text-text-primary">Tạo giải đấu mới</h2>
     </div>
 
-    <form class="max-w-xl space-y-6" @submit.prevent="handleSubmit">
+    <form class="w-full space-y-6" @submit.prevent="handleSubmit">
       <div>
         <label class="mb-2 block text-sm font-semibold text-text-primary">Tên giải đấu *</label>
         <input
           v-model="name"
           type="text"
           placeholder="VD: Giải Bóng Đá Mùa Xuân 2026"
-          class="w-full border border-border-default bg-bg-deep px-4 py-3 text-sm text-text-primary placeholder-text-dim outline-none transition focus:border-accent-coral"
+          class="w-full border border-border-default bg-bg-surface px-4 py-3 text-sm text-text-primary placeholder-text-dim outline-none transition focus:border-accent-coral"
         />
       </div>
 
@@ -77,7 +76,7 @@ function handleSubmit() {
           v-model="sport"
           type="text"
           placeholder="VD: Bóng đá, Cầu lông, Liên Minh Huyền Thoại..."
-          class="w-full border border-border-default bg-bg-deep px-4 py-3 text-sm text-text-primary placeholder-text-dim outline-none transition focus:border-accent-coral"
+          class="w-full border border-border-default bg-bg-surface px-4 py-3 text-sm text-text-primary placeholder-text-dim outline-none transition focus:border-accent-coral"
         />
       </div>
 
@@ -115,7 +114,7 @@ function handleSubmit() {
 
       <button
         type="submit"
-        class="inline-flex items-center gap-2 border border-accent-coral bg-accent-coral px-6 py-3 text-sm font-semibold text-bg-deep transition hover:bg-accent-coral/90"
+        class="inline-flex items-center gap-2 border border-accent-coral bg-accent-coral px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-coral/90"
       >
         <Icon icon="lucide:plus" class="size-4" />
         Tạo giải đấu

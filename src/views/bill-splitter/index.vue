@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ToolSheet from '@/components/ToolSheet.vue'
+import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, watch } from 'vue'
 import { Icon } from '@iconify/vue'
 import { RouterLink } from 'vue-router'
@@ -591,28 +593,26 @@ function isPhoto(avatar?: string) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-bg-deep text-text-primary font-body">
+  <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
     <!-- ══════════════════════════════════════════════════════════════
          SETUP SCREEN
     ════════════════════════════════════════════════════════════════ -->
-    <div v-if="session.phase === 'setup'" class="max-w-lg mx-auto px-4 py-10">
-      <RouterLink
-        to="/"
-        class="mb-6 inline-flex items-center gap-2 border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
-      >
-        <Icon icon="lucide:arrow-left" class="size-4" />
-        Quay lại trang chủ
-      </RouterLink>
-
-      <h1 class="font-display text-3xl font-bold text-accent-coral mb-1">Tính Tiền Nhóm</h1>
-      <p class="text-text-dim text-sm mb-8">Chia chi phí chuyến đi, du lịch, tiệc tùng</p>
+    <div v-if="session.phase === 'setup'" class="tool-start">
+      <ToolHeading
+        icon="wallet"
+        title="Chia tiền nhóm"
+        description="Thêm thành viên và các khoản chi để tính phần của mỗi người."
+      />
 
       <!-- Session name -->
       <div class="mb-6">
-        <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-          >TÊN CHUYẾN / SỰ KIỆN</label
+        <label
+          for="session-name"
+          class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+          >Tên chuyến đi hoặc sự kiện (tùy chọn)</label
         >
         <input
+          id="session-name"
           v-model="setupName"
           type="text"
           placeholder="VD: Du lịch Đà Lạt tháng 5..."
@@ -672,10 +672,11 @@ function isPhoto(avatar?: string) {
       <div class="mb-8">
         <div class="flex items-center justify-between mb-3">
           <label class="text-text-dim text-xs font-display tracking-wide"
-            >THÀNH VIÊN ({{ setupMembers.length }}/20)</label
+            >Thành viên ({{ setupMembers.length }}/20)</label
           >
           <button
-            class="flex items-center gap-1 text-xs text-accent-sky hover:text-text-primary transition"
+            class="flex items-center gap-1 min-h-10 px-3 bg-bg-elevated text-sm font-semibold text-accent-coral"
+            v-if="setupMembers.length < 20"
             @click="addSetupMember"
           >
             <Icon icon="lucide:plus" class="size-3.5" />Thêm
@@ -684,7 +685,7 @@ function isPhoto(avatar?: string) {
 
         <div class="space-y-2">
           <div
-            v-for="m in setupMembers"
+            v-for="(m, index) in setupMembers"
             :key="m.id"
             class="border border-border-default bg-bg-surface"
             :class="
@@ -698,6 +699,7 @@ function isPhoto(avatar?: string) {
                 class="size-9 rounded-full shrink-0 overflow-hidden border-2 border-white shadow-sm transition hover:scale-110 ring-offset-1 relative"
                 :class="avatarPickerOpen === m.id ? 'ring-2 ring-accent-coral' : ''"
                 :style="!m.avatar || !isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
+                :aria-label="'Chọn ảnh thành viên ' + (index + 1)"
                 @click="toggleSetupAvatarPicker(m.id)"
               >
                 <img
@@ -714,21 +716,24 @@ function isPhoto(avatar?: string) {
 
               <!-- Color dot -->
               <button
-                class="size-4 rounded-full shrink-0 border border-white shadow-sm transition hover:scale-110 ring-offset-1"
+                class="size-6 rounded-full shrink-0 border border-white shadow-sm transition hover:scale-110 ring-offset-1"
                 :class="colorPickerOpen === m.id ? 'ring-2 ring-accent-coral' : ''"
+                :aria-label="'Chọn màu thành viên ' + (index + 1)"
                 :style="{ backgroundColor: m.color }"
                 @click="toggleSetupColorPicker(m.id)"
               />
 
               <input
                 v-model="m.name"
+                :aria-label="'Thành viên ' + (index + 1)"
                 type="text"
-                placeholder="Hãy điền tên người chơi"
-                class="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-dim focus:outline-none"
+                :placeholder="`Thành viên ${index + 1}`"
+                class="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-dim focus:outline-none"
               />
               <button
                 v-if="setupMembers.length > 2"
-                class="text-text-dim hover:text-accent-coral transition shrink-0"
+                class="grid place-items-center size-9 text-text-dim hover:text-accent-coral transition shrink-0"
+                :aria-label="'Xóa thành viên ' + (index + 1)"
                 @click="removeSetupMember(m.id)"
               >
                 <Icon icon="lucide:x" class="size-4" />
@@ -790,6 +795,7 @@ function isPhoto(avatar?: string) {
             >
               <button
                 v-for="hex in PALETTE"
+                :aria-label="`Màu ${hex}`"
                 :key="hex"
                 class="size-7 rounded-full border-2 transition focus:outline-none"
                 :class="
@@ -814,7 +820,7 @@ function isPhoto(avatar?: string) {
         :disabled="!canStart"
         @click="startSession"
       >
-        BẮT ĐẦU TÍNH TIỀN
+        Bắt đầu tính tiền
       </button>
     </div>
 
@@ -828,6 +834,7 @@ function isPhoto(avatar?: string) {
       >
         <RouterLink
           to="/"
+          aria-label="Trang chủ"
           class="inline-flex shrink-0 items-center gap-2 border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-secondary transition hover:border-accent-coral hover:text-accent-coral"
         >
           <Icon icon="lucide:home" class="size-4" />
@@ -847,6 +854,7 @@ function isPhoto(avatar?: string) {
         </div>
         <button
           class="size-8 shrink-0 flex items-center justify-center text-text-dim hover:text-accent-coral transition border border-border-default bg-bg-surface"
+          aria-label="Tạo phiên mới"
           @click="newSession"
         >
           <Icon icon="lucide:refresh-cw" class="size-4" />
@@ -1412,14 +1420,17 @@ function isPhoto(avatar?: string) {
       <!-- FAB -->
       <button
         v-if="activeTab !== 'settlement'"
-        class="fixed bottom-20 right-4 z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
+        class="fixed bottom-20 right-4 lg:right-[calc(50%-20rem)] z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
+        :aria-label="activeTab === 'expenses' ? 'Thêm khoản chi' : 'Thêm khoản vay'"
         @click="activeTab === 'expenses' ? openAddExpense() : openAddLoan()"
       >
         <Icon icon="lucide:plus" class="size-6" />
       </button>
 
       <!-- Bottom tabs -->
-      <nav class="shrink-0 border-t border-border-default bg-bg-surface flex">
+      <nav
+        class="shrink-0 border-t border-border-default bg-bg-surface flex pb-[env(safe-area-inset-bottom)]"
+      >
         <button
           v-for="tab in [
             {
@@ -1592,340 +1603,306 @@ function isPhoto(avatar?: string) {
          EXPENSE SHEET
     ════════════════════════════════════════════════════════════════ -->
     <Teleport to="body">
-      <Transition name="sheet">
+      <ToolSheet v-if="showExpenseSheet" label="Khoản chi" @close="showExpenseSheet = false">
         <div
-          v-if="showExpenseSheet"
-          class="fixed inset-0 z-50 flex flex-col justify-end"
-          @click.self="showExpenseSheet = false"
+          class="bg-bg-deep border-t border-border-default max-h-[92vh] flex flex-col max-w-2xl mx-auto w-full"
         >
           <div
-            class="bg-bg-deep border-t border-border-default max-h-[92vh] flex flex-col max-w-2xl mx-auto w-full"
+            class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
           >
-            <div
-              class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
+            <h2 class="font-display font-bold text-text-primary">
+              {{ editingExpense ? 'Sửa khoản chi' : 'Thêm khoản chi' }}
+            </h2>
+            <button
+              class="text-text-dim hover:text-text-primary transition"
+              aria-label="Đóng"
+              @click="showExpenseSheet = false"
             >
-              <h2 class="font-display font-bold text-text-primary">
-                {{ editingExpense ? 'Sửa khoản chi' : 'Thêm khoản chi' }}
-              </h2>
-              <button
-                class="text-text-dim hover:text-text-primary transition"
-                @click="showExpenseSheet = false"
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div class="overflow-y-auto flex-1 px-4 py-4 space-y-4">
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >TÊN KHOẢN CHI</label
               >
-                <Icon icon="lucide:x" class="size-5" />
-              </button>
+              <input
+                v-model="expForm.title"
+                type="text"
+                placeholder="VD: Ăn tối nhà hàng, Vé vui chơi..."
+                class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm focus:border-accent-coral focus:outline-none transition"
+              />
             </div>
-            <div class="overflow-y-auto flex-1 px-4 py-4 space-y-4">
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >TÊN KHOẢN CHI</label
-                >
+
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >SỐ TIỀN</label
+              >
+              <div class="relative">
                 <input
-                  v-model="expForm.title"
                   type="text"
-                  placeholder="VD: Ăn tối nhà hàng, Vé vui chơi..."
-                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm focus:border-accent-coral focus:outline-none transition"
+                  inputmode="numeric"
+                  placeholder="0"
+                  :value="expForm.amountDisplay"
+                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 pr-6 text-sm focus:border-accent-coral focus:outline-none transition"
+                  @input="expForm.amountDisplay = handleVNDInput($event)"
                 />
-              </div>
-
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >SỐ TIỀN</label
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-text-dim text-xs"
+                  >₫</span
                 >
-                <div class="relative">
-                  <input
-                    type="text"
-                    inputmode="numeric"
-                    placeholder="0"
-                    :value="expForm.amountDisplay"
-                    class="w-full border border-border-default bg-bg-surface px-3 py-2.5 pr-6 text-sm focus:border-accent-coral focus:outline-none transition"
-                    @input="expForm.amountDisplay = handleVNDInput($event)"
-                  />
-                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-text-dim text-xs"
-                    >₫</span
-                  >
-                </div>
-                <p v-if="expSharePerPerson > 0" class="text-text-dim text-xs mt-1">
-                  Mỗi người:
-                  <span class="text-accent-amber font-semibold">{{
-                    fmtVND(expSharePerPerson)
-                  }}</span>
-                </p>
               </div>
+              <p v-if="expSharePerPerson > 0" class="text-text-dim text-xs mt-1">
+                Mỗi người:
+                <span class="text-accent-amber font-semibold">{{ fmtVND(expSharePerPerson) }}</span>
+              </p>
+            </div>
 
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >AI TRẢ?</label
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >AI TRẢ?</label
+              >
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <button
+                  v-for="m in session.members"
+                  :key="m.id"
+                  class="flex items-center gap-2 px-3 py-2 border text-sm font-display font-semibold transition"
+                  :class="
+                    expForm.paidBy === m.id
+                      ? 'text-white'
+                      : 'border-border-default text-text-secondary bg-bg-surface hover:bg-bg-elevated'
+                  "
+                  :style="
+                    expForm.paidBy === m.id
+                      ? { backgroundColor: m.color, borderColor: m.color }
+                      : {}
+                  "
+                  @click="expForm.paidBy = m.id"
                 >
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  <button
-                    v-for="m in session.members"
-                    :key="m.id"
-                    class="flex items-center gap-2 px-3 py-2 border text-sm font-display font-semibold transition"
-                    :class="
-                      expForm.paidBy === m.id
-                        ? 'text-white'
-                        : 'border-border-default text-text-secondary bg-bg-surface hover:bg-bg-elevated'
-                    "
-                    :style="
-                      expForm.paidBy === m.id
-                        ? { backgroundColor: m.color, borderColor: m.color }
-                        : {}
-                    "
-                    @click="expForm.paidBy = m.id"
+                  <span
+                    class="size-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/30"
+                    :style="!isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
                   >
-                    <span
-                      class="size-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/30"
-                      :style="!isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
-                    >
-                      <img
-                        v-if="isPhoto(m.avatar)"
-                        :src="m.avatar"
-                        alt=""
-                        class="size-full object-cover"
-                      />
-                      <span v-else-if="m.avatar" class="text-sm leading-none">{{ m.avatar }}</span>
-                      <span v-else class="text-xs font-bold text-white">{{
-                        m.name.charAt(0)
-                      }}</span>
-                    </span>
-                    {{ m.name }}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <div class="flex items-center justify-between mb-1.5">
-                  <label class="text-text-dim text-xs font-display tracking-wide"
-                    >CHIA CHO AI?</label
-                  >
-                  <span class="text-text-dim text-xs">{{ expForm.splitAmong.length }} người</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  <button
-                    v-for="m in session.members"
-                    :key="m.id"
-                    class="flex items-center gap-2 px-3 py-2 border text-sm font-display font-semibold transition"
-                    :class="
-                      expForm.splitAmong.includes(m.id)
-                        ? 'text-white'
-                        : 'border-border-default text-text-secondary bg-bg-surface hover:bg-bg-elevated'
-                    "
-                    :style="
-                      expForm.splitAmong.includes(m.id)
-                        ? { backgroundColor: m.color, borderColor: m.color }
-                        : {}
-                    "
-                    @click="toggleSplitMember(m.id)"
-                  >
-                    <span
-                      class="size-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/30"
-                      :style="!isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
-                    >
-                      <img
-                        v-if="isPhoto(m.avatar)"
-                        :src="m.avatar"
-                        alt=""
-                        class="size-full object-cover"
-                      />
-                      <span v-else-if="m.avatar" class="text-sm leading-none">{{ m.avatar }}</span>
-                      <span v-else class="text-xs font-bold text-white">{{
-                        m.name.charAt(0)
-                      }}</span>
-                    </span>
-                    {{ m.name }}
-                  </button>
-                </div>
+                    <img
+                      v-if="isPhoto(m.avatar)"
+                      :src="m.avatar"
+                      alt=""
+                      class="size-full object-cover"
+                    />
+                    <span v-else-if="m.avatar" class="text-sm leading-none">{{ m.avatar }}</span>
+                    <span v-else class="text-xs font-bold text-white">{{ m.name.charAt(0) }}</span>
+                  </span>
+                  {{ m.name }}
+                </button>
               </div>
             </div>
-            <div class="px-4 py-3 border-t border-border-default shrink-0">
-              <button
-                class="w-full border py-3 font-display font-semibold transition"
-                :class="
-                  canSaveExpense
-                    ? 'border-accent-coral bg-accent-coral text-bg-surface hover:brightness-95'
-                    : 'border-border-default bg-bg-elevated text-text-dim cursor-not-allowed'
-                "
-                :disabled="!canSaveExpense"
-                @click="saveExpense"
-              >
-                {{ editingExpense ? 'LƯU THAY ĐỔI' : 'THÊM KHOẢN CHI' }}
-              </button>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-text-dim text-xs font-display tracking-wide">CHIA CHO AI?</label>
+                <span class="text-text-dim text-xs">{{ expForm.splitAmong.length }} người</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <button
+                  v-for="m in session.members"
+                  :key="m.id"
+                  class="flex items-center gap-2 px-3 py-2 border text-sm font-display font-semibold transition"
+                  :class="
+                    expForm.splitAmong.includes(m.id)
+                      ? 'text-white'
+                      : 'border-border-default text-text-secondary bg-bg-surface hover:bg-bg-elevated'
+                  "
+                  :style="
+                    expForm.splitAmong.includes(m.id)
+                      ? { backgroundColor: m.color, borderColor: m.color }
+                      : {}
+                  "
+                  @click="toggleSplitMember(m.id)"
+                >
+                  <span
+                    class="size-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/30"
+                    :style="!isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
+                  >
+                    <img
+                      v-if="isPhoto(m.avatar)"
+                      :src="m.avatar"
+                      alt=""
+                      class="size-full object-cover"
+                    />
+                    <span v-else-if="m.avatar" class="text-sm leading-none">{{ m.avatar }}</span>
+                    <span v-else class="text-xs font-bold text-white">{{ m.name.charAt(0) }}</span>
+                  </span>
+                  {{ m.name }}
+                </button>
+              </div>
             </div>
           </div>
+          <div class="px-4 py-3 border-t border-border-default shrink-0">
+            <button
+              class="w-full border py-3 font-display font-semibold transition"
+              :class="
+                canSaveExpense
+                  ? 'border-accent-coral bg-accent-coral text-bg-surface hover:brightness-95'
+                  : 'border-border-default bg-bg-elevated text-text-dim cursor-not-allowed'
+              "
+              :disabled="!canSaveExpense"
+              @click="saveExpense"
+            >
+              {{ editingExpense ? 'LƯU THAY ĐỔI' : 'Thêm khoản chi' }}
+            </button>
+          </div>
         </div>
-      </Transition>
+      </ToolSheet>
     </Teleport>
 
     <!-- ══════════════════════════════════════════════════════════════
          LOAN SHEET
     ════════════════════════════════════════════════════════════════ -->
     <Teleport to="body">
-      <Transition name="sheet">
+      <ToolSheet v-if="showLoanSheet" label="Khoản vay" @close="showLoanSheet = false">
         <div
-          v-if="showLoanSheet"
-          class="fixed inset-0 z-50 flex flex-col justify-end"
-          @click.self="showLoanSheet = false"
+          class="bg-bg-deep border-t border-border-default max-h-[85vh] flex flex-col max-w-2xl mx-auto w-full"
         >
           <div
-            class="bg-bg-deep border-t border-border-default max-h-[85vh] flex flex-col max-w-2xl mx-auto w-full"
+            class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
           >
-            <div
-              class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
+            <h2 class="font-display font-bold text-text-primary">
+              {{ editingLoan ? 'Sửa khoản vay' : 'Thêm khoản vay' }}
+            </h2>
+            <button
+              class="text-text-dim hover:text-text-primary transition"
+              aria-label="Đóng"
+              @click="showLoanSheet = false"
             >
-              <h2 class="font-display font-bold text-text-primary">
-                {{ editingLoan ? 'Sửa khoản vay' : 'Thêm khoản vay' }}
-              </h2>
-              <button
-                class="text-text-dim hover:text-text-primary transition"
-                @click="showLoanSheet = false"
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div class="overflow-y-auto flex-1 px-4 py-4 space-y-4">
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >SỐ TIỀN</label
               >
-                <Icon icon="lucide:x" class="size-5" />
-              </button>
-            </div>
-            <div class="overflow-y-auto flex-1 px-4 py-4 space-y-4">
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >SỐ TIỀN</label
-                >
-                <div class="relative">
-                  <input
-                    type="text"
-                    inputmode="numeric"
-                    placeholder="0"
-                    :value="loanForm.amountDisplay"
-                    class="w-full border border-border-default bg-bg-surface px-3 py-2.5 pr-6 text-sm focus:border-accent-coral focus:outline-none transition"
-                    @input="loanForm.amountDisplay = handleVNDInput($event)"
-                  />
-                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-text-dim text-xs"
-                    >₫</span
-                  >
-                </div>
-              </div>
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >NGƯỜI CHO VAY</label
-                >
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  <button
-                    v-for="m in session.members"
-                    :key="m.id"
-                    class="flex items-center gap-2 px-3 py-2 border text-sm font-display font-semibold transition"
-                    :class="[
-                      loanForm.lender === m.id
-                        ? 'text-white'
-                        : 'border-border-default text-text-secondary bg-bg-surface hover:bg-bg-elevated',
-                      loanForm.borrower === m.id ? 'opacity-30 cursor-not-allowed' : '',
-                    ]"
-                    :style="
-                      loanForm.lender === m.id
-                        ? { backgroundColor: m.color, borderColor: m.color }
-                        : {}
-                    "
-                    :disabled="loanForm.borrower === m.id"
-                    @click="loanForm.lender = m.id"
-                  >
-                    <span
-                      class="size-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/30"
-                      :style="!isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
-                    >
-                      <img
-                        v-if="isPhoto(m.avatar)"
-                        :src="m.avatar"
-                        alt=""
-                        class="size-full object-cover"
-                      />
-                      <span v-else-if="m.avatar" class="text-sm leading-none">{{ m.avatar }}</span>
-                      <span v-else class="text-xs font-bold text-white">{{
-                        m.name.charAt(0)
-                      }}</span>
-                    </span>
-                    {{ m.name }}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >NGƯỜI VAY</label
-                >
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  <button
-                    v-for="m in session.members"
-                    :key="m.id"
-                    class="flex items-center gap-2 px-3 py-2 border text-sm font-display font-semibold transition"
-                    :class="[
-                      loanForm.borrower === m.id
-                        ? 'text-white'
-                        : 'border-border-default text-text-secondary bg-bg-surface hover:bg-bg-elevated',
-                      loanForm.lender === m.id ? 'opacity-30 cursor-not-allowed' : '',
-                    ]"
-                    :style="
-                      loanForm.borrower === m.id
-                        ? { backgroundColor: m.color, borderColor: m.color }
-                        : {}
-                    "
-                    :disabled="loanForm.lender === m.id"
-                    @click="loanForm.borrower = m.id"
-                  >
-                    <span
-                      class="size-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/30"
-                      :style="!isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
-                    >
-                      <img
-                        v-if="isPhoto(m.avatar)"
-                        :src="m.avatar"
-                        alt=""
-                        class="size-full object-cover"
-                      />
-                      <span v-else-if="m.avatar" class="text-sm leading-none">{{ m.avatar }}</span>
-                      <span v-else class="text-xs font-bold text-white">{{
-                        m.name.charAt(0)
-                      }}</span>
-                    </span>
-                    {{ m.name }}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
-                  >GHI CHÚ (tùy chọn)</label
-                >
+              <div class="relative">
                 <input
-                  v-model="loanForm.note"
                   type="text"
-                  placeholder="VD: Mượn mua nước trên đường..."
-                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm focus:border-accent-coral focus:outline-none transition"
+                  inputmode="numeric"
+                  placeholder="0"
+                  :value="loanForm.amountDisplay"
+                  class="w-full border border-border-default bg-bg-surface px-3 py-2.5 pr-6 text-sm focus:border-accent-coral focus:outline-none transition"
+                  @input="loanForm.amountDisplay = handleVNDInput($event)"
                 />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-text-dim text-xs"
+                  >₫</span
+                >
               </div>
             </div>
-            <div class="px-4 py-3 border-t border-border-default shrink-0">
-              <button
-                class="w-full border py-3 font-display font-semibold transition"
-                :class="
-                  canSaveLoan
-                    ? 'border-accent-sky bg-accent-sky text-white hover:brightness-95'
-                    : 'border-border-default bg-bg-elevated text-text-dim cursor-not-allowed'
-                "
-                :disabled="!canSaveLoan"
-                @click="saveLoan"
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >NGƯỜI CHO VAY</label
               >
-                {{ editingLoan ? 'LƯU THAY ĐỔI' : 'THÊM KHOẢN VAY' }}
-              </button>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <button
+                  v-for="m in session.members"
+                  :key="m.id"
+                  class="flex items-center gap-2 px-3 py-2 border text-sm font-display font-semibold transition"
+                  :class="[
+                    loanForm.lender === m.id
+                      ? 'text-white'
+                      : 'border-border-default text-text-secondary bg-bg-surface hover:bg-bg-elevated',
+                    loanForm.borrower === m.id ? 'opacity-30 cursor-not-allowed' : '',
+                  ]"
+                  :style="
+                    loanForm.lender === m.id
+                      ? { backgroundColor: m.color, borderColor: m.color }
+                      : {}
+                  "
+                  :disabled="loanForm.borrower === m.id"
+                  @click="loanForm.lender = m.id"
+                >
+                  <span
+                    class="size-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/30"
+                    :style="!isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
+                  >
+                    <img
+                      v-if="isPhoto(m.avatar)"
+                      :src="m.avatar"
+                      alt=""
+                      class="size-full object-cover"
+                    />
+                    <span v-else-if="m.avatar" class="text-sm leading-none">{{ m.avatar }}</span>
+                    <span v-else class="text-xs font-bold text-white">{{ m.name.charAt(0) }}</span>
+                  </span>
+                  {{ m.name }}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >NGƯỜI VAY</label
+              >
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <button
+                  v-for="m in session.members"
+                  :key="m.id"
+                  class="flex items-center gap-2 px-3 py-2 border text-sm font-display font-semibold transition"
+                  :class="[
+                    loanForm.borrower === m.id
+                      ? 'text-white'
+                      : 'border-border-default text-text-secondary bg-bg-surface hover:bg-bg-elevated',
+                    loanForm.lender === m.id ? 'opacity-30 cursor-not-allowed' : '',
+                  ]"
+                  :style="
+                    loanForm.borrower === m.id
+                      ? { backgroundColor: m.color, borderColor: m.color }
+                      : {}
+                  "
+                  :disabled="loanForm.lender === m.id"
+                  @click="loanForm.borrower = m.id"
+                >
+                  <span
+                    class="size-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/30"
+                    :style="!isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
+                  >
+                    <img
+                      v-if="isPhoto(m.avatar)"
+                      :src="m.avatar"
+                      alt=""
+                      class="size-full object-cover"
+                    />
+                    <span v-else-if="m.avatar" class="text-sm leading-none">{{ m.avatar }}</span>
+                    <span v-else class="text-xs font-bold text-white">{{ m.name.charAt(0) }}</span>
+                  </span>
+                  {{ m.name }}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
+                >GHI CHÚ (tùy chọn)</label
+              >
+              <input
+                v-model="loanForm.note"
+                type="text"
+                placeholder="VD: Mượn mua nước trên đường..."
+                class="w-full border border-border-default bg-bg-surface px-3 py-2.5 text-sm focus:border-accent-coral focus:outline-none transition"
+              />
             </div>
           </div>
+          <div class="px-4 py-3 border-t border-border-default shrink-0">
+            <button
+              class="w-full border py-3 font-display font-semibold transition"
+              :class="
+                canSaveLoan
+                  ? 'border-accent-sky bg-accent-sky text-white hover:brightness-95'
+                  : 'border-border-default bg-bg-elevated text-text-dim cursor-not-allowed'
+              "
+              :disabled="!canSaveLoan"
+              @click="saveLoan"
+            >
+              {{ editingLoan ? 'LƯU THAY ĐỔI' : 'Thêm khoản vay' }}
+            </button>
+          </div>
         </div>
-      </Transition>
+      </ToolSheet>
     </Teleport>
   </div>
 </template>
-
-<style scoped>
-.sheet-enter-active,
-.sheet-leave-active {
-  transition: all 0.25s ease;
-}
-.sheet-enter-from,
-.sheet-leave-to {
-  opacity: 0;
-  transform: translateY(100%);
-}
-</style>

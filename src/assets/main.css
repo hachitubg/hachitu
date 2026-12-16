@@ -7,20 +7,21 @@ html {
 }
 
 @theme {
-  --color-bg-deep: #f6efe6;
-  --color-bg-surface: #fffaf4;
-  --color-bg-elevated: #f3e2cf;
-  --color-accent-coral: #d9654f;
-  --color-accent-amber: #c88b18;
-  --color-accent-sky: #3f7ea6;
-  --color-text-primary: #2f241f;
-  --color-text-secondary: #6d5a4c;
-  --color-text-dim: #9b8472;
-  --color-border-default: #e2d1c2;
-  --color-border-hover: #d9654f;
-
-  --font-display: 'Anybody', sans-serif;
-  --font-body: 'Be Vietnam Pro', sans-serif;
+  --color-bg-deep: #f5f3fa;
+  --color-bg-surface: #fff;
+  --color-bg-elevated: #ece6fa;
+  --color-accent-coral: #6240ae;
+  --color-accent-amber: #94550e;
+  --color-accent-sky: #116875;
+  --color-text-primary: #261e39;
+  --color-text-secondary: #504861;
+  --color-text-dim: #665e75;
+  --color-border-default: #d9d3e6;
+  --color-border-hover: #8564c6;
+  --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
 }
 
 body {
@@ -69,16 +70,84 @@ textarea {
   }
 }
 
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  opacity: 0.018;
-  pointer-events: none;
-  z-index: 50;
-  background-image: url('/shared/noise.webp');
-  background-repeat: repeat;
-  background-size: 256px 256px;
+@layer base {
+  :root {
+    --panel-shadow: 0 4px 0 #3823540a, 0 12px 38px #3823540a;
+    --panel-radius: 18px;
+    --control-radius: 10px;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid #8864dc;
+    outline-offset: 3px;
+  }
+  button,
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select,
+  a.border {
+    border-radius: var(--control-radius);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-text-dim);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+@layer components {
+  .workbench,
+  .studio-app,
+  .ww-app:not(.ww-dark, .ww-night),
+  .capital-app {
+    background-image: radial-gradient(#6240ae0d 0.95px, transparent 1px);
+    background-size: 18px 18px;
+    background-color: var(--color-bg-deep);
+  }
+  .tool-start {
+    padding: clamp(14px, 4vw, 30px);
+    margin: clamp(8px, 3vh, 36px) auto;
+    background: var(--color-bg-surface);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--panel-radius);
+    box-shadow: var(--panel-shadow);
+  }
+  .workbench :is(div, section, article, main, form).border.bg-bg-surface {
+    border-radius: 14px;
+  }
+  .workbench :is(button, a).bg-accent-coral {
+    color: white;
+    font-weight: 600;
+  }
+  .workbench :is(input, textarea, select):focus {
+    outline: 2px solid var(--color-accent-coral);
+    outline-offset: 1px;
+  }
+  .workbench button:disabled {
+    cursor: not-allowed;
+  }
+
+  .workbench {
+    display: flow-root;
+  }
+  .workbench .tool-start {
+    width: min(100% - 20px, 560px);
+  }
+  @media (max-width: 480px) {
+    .workbench .tool-start {
+      width: 100%;
+      margin: 0;
+      min-height: 100svh;
+      border: none;
+      border-radius: 0;
+    }
+  }
 }
 
 @keyframes fade-up {
@@ -216,4 +285,40 @@ body::after {
 
 .icon-filled path {
   fill: currentColor;
+}
+
+.workbench input,
+.workbench textarea,
+.workbench select {
+  min-width: 0;
+}
+.tool-start label,
+.tool-start .font-display.tracking-wide {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--color-text-secondary);
+}
+.tool-start :is(input, textarea):focus-visible {
+  outline: 2px solid var(--color-accent-coral);
+  outline-offset: 2px;
+}
+.tool-start .bg-accent-coral.w-full {
+  font-size: 16px;
+  letter-spacing: 0;
+}
+.workbench
+  :is(input, select, textarea):not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='color']
+  ) {
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workbench * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

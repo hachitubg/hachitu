@@ -37,7 +37,7 @@ function random() {
         type="search"
         v-model="searchQuery"
         aria-label="Tìm ứng dụng"
-        placeholder="Tìm game, ứng dụng…"
+        placeholder="Tìm nhanh…"
       />
       <select v-model="activeCategory" aria-label="Danh mục">
         <option :value="null">Tất cả</option>
@@ -80,134 +80,97 @@ function random() {
   </section>
 </template>
 <style scoped>
-.arcade {
-  padding: 0 clamp(12px, 3vw, 26px) 20px;
-  --accent: #7ff5dc;
-}
-h2 {
-  margin: 0 clamp(-26px, -3vw, -12px);
-  background: #322054;
-  border-bottom: 3px solid #9566cd;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 11px 46px 11px 16px;
-  text-shadow: 2px 3px #140b2c;
-  --size: 34px;
-}
 .filters,
 .tools,
-.recent {
+.recent,
+.games article,
+.games a,
+.tools > * {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: 10px;
 }
 .filters {
-  margin: 18px 0;
-}
-input,
-select {
-  font: inherit;
-  min-width: 0;
-  height: 42px;
-  color: #fff8dc;
-  background: #120f2b;
-  border: 2px solid #71569b;
-  padding: 4px 10px;
+  margin: 18px 0 14px;
 }
 input {
   flex: 1;
 }
-input::placeholder {
-  color: #bcb2db;
-}
 select {
-  max-width: 39%;
+  max-width: 42%;
 }
 .games {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
-article {
-  position: relative;
-  display: flex;
-  align-items: center;
-  background: #312655;
-  border: 2px solid #6e569d;
-  box-shadow:
-    inset 0 3px #463769,
-    0 4px #0e0a24;
+.games article {
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  padding-right: 6px;
+  gap: 0;
 }
-article a {
-  display: flex;
-  gap: 14px;
-  align-items: center;
+article:hover,
+article:focus-within {
+  background: var(--color-bg-deep);
+  border-color: var(--color-border-hover);
+}
+.games a {
   flex: 1;
   min-width: 0;
-  padding: 12px 0 12px 14px;
-  text-shadow: 2px 2px #16112e;
-  line-height: 1;
-  overflow-wrap: anywhere;
+  min-height: 65px;
+  padding: 10px 4px 10px 14px;
+  font-weight: 600;
+  --size: 32px;
 }
 article button {
   flex: none;
-  width: 44px;
-  align-self: stretch;
-  font: 25px monospace;
-  color: #ab94d7;
+  width: 40px;
+  height: 44px;
+  font: 24px system-ui;
+  color: var(--color-text-dim);
 }
-article button[aria-pressed='true'],
-article button:hover,
-.tools span {
-  color: #ffcf66;
-}
-article:is(:hover, :focus-within) {
-  color: var(--accent);
-  background: #1f394d;
-  border-color: var(--accent);
-  box-shadow: 0 4px #115264;
-}
-article:is(:hover, :focus-within) .glyph {
-  translate: 0 -2px;
+article button[aria-pressed='true'] {
+  color: var(--color-accent-amber);
 }
 .tools {
-  margin-top: 20px;
-  justify-content: center;
-  --size: 23px;
+  margin-top: 16px;
 }
 .tools > * {
-  display: flex;
-  align-items: center;
+  flex: 1;
   justify-content: center;
-  gap: 9px;
-  background: #46316a;
-  color: #fff2ce;
-  box-shadow: 0 4px #251333;
-  padding: 9px 16px;
-  line-height: 1;
+  background: var(--color-bg-elevated);
+  font-weight: 600;
+  min-height: 45px;
+  border-radius: var(--control-radius);
+  color: var(--color-accent-coral);
+  --size: 21px;
 }
 .tools button {
-  background: var(--accent);
-  color: #121632;
-  box-shadow: 0 4px #318d93;
+  color: white;
+  background: var(--color-accent-coral);
 }
 .tools button:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
 }
 .tools > *:hover {
-  filter: brightness(1.15);
+  filter: brightness(0.95);
+}
+.tools span {
+  color: var(--color-accent-amber);
+  font-size: 18px;
 }
 .recent {
-  border-top: 2px dashed #695382;
-  padding-top: 12px;
-  margin-top: 21px;
-  color: #ccb0fd;
   flex-wrap: wrap;
-  font-size: 20px;
+  border-top: 1px solid var(--color-border-default);
+  margin-top: 16px;
+  padding-top: 12px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
 }
 .recent a {
-  color: var(--accent);
+  font-weight: 600;
+  color: var(--color-accent-coral);
 }
 .recent button {
   margin-left: auto;
@@ -216,58 +179,26 @@ article:is(:hover, :focus-within) .glyph {
 .games p {
   grid-column: 1/-1;
   text-align: center;
-  padding: 14px;
+  padding: 20px;
 }
-@media (max-width: 595px) {
-  .arcade {
-    padding-bottom: 16px;
-  }
+@media (max-width: 540px) {
   .games {
     grid-template-columns: 1fr;
-    gap: 7px;
-  }
-  article a {
-    --size: 29px;
-    padding: 7px 0 7px 12px;
-  }
-  .filters {
     gap: 6px;
-    margin: 12px 0;
   }
-  input,
-  select {
-    font-size: 19px;
-    padding: 4px 6px;
-  }
-  .tools {
-    margin-top: 15px;
-    gap: 8px;
+  .games a {
+    min-height: 51px;
+    --size: 27px;
   }
   .tools > * {
-    font-size: 20px;
-    gap: 5px;
-    padding: 9px 6px;
-    flex: 1;
+    gap: 6px;
+    font-size: 14px;
   }
-  h2 {
-    gap: 7px;
-    --size: 28px;
-    padding-left: 10px;
-  }
-}
-@media (max-height: 620px) and (max-width: 595px) {
   .filters {
-    margin: 8px 0;
+    margin: 12px 0;
   }
-  .games {
-    gap: 5px;
-  }
-  article a {
-    --size: 24px;
-    padding: 6px 0 6px 10px;
-  }
-  .tools {
-    margin-top: 12px;
+  .filters input {
+    padding-inline: 8px;
   }
 }
 </style>

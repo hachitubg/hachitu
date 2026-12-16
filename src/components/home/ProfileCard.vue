@@ -29,66 +29,55 @@ import {
   </section>
 </template>
 <style scoped>
-.identity {
-  padding: 0 6% 6%;
-  text-align: center;
-  background: linear-gradient(#452554, #1f1535 65%);
-}
 .portrait {
-  height: clamp(95px, 19dvh, 160px);
-  margin: 0 calc(-6% / 0.88) 48px;
   position: relative;
-  border-bottom: 2px solid #ffb854;
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 45px;
+  height: 104px;
 }
-.avatar {
+.portrait .avatar {
   position: absolute;
-  left: 50%;
-  bottom: -41px;
-  translate: -50%;
-  width: 88px;
-  height: 88px;
-  object-fit: cover;
-  border: 3px solid #ffce74;
-  box-shadow: 0 0 0 5px #311839;
-  border-radius: 0;
-  image-rendering: pixelated;
+  bottom: -36px;
+  left: var(--pad);
+  width: 82px;
+  height: 82px;
+  border: 4px solid white;
+  border-radius: 18px;
+  background: var(--color-bg-elevated);
 }
-h2 {
-  font-size: 28px;
-  line-height: 1.35;
-}
-span {
+.identity > span {
+  color: var(--color-accent-coral);
   font-weight: 600;
-  font-size: 14px;
-  color: #92ead2;
 }
 p {
-  font-size: 15px;
-  line-height: 1.65;
   margin: 16px 0;
+  color: var(--color-text-secondary);
+  line-height: 1.65;
 }
 address {
   font-style: normal;
-  display: grid;
-  gap: 7px;
+  background: var(--color-bg-deep);
+  border-radius: 12px;
+  padding: 0 14px;
 }
 a {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 6px;
+  justify-content: space-between;
   flex-wrap: wrap;
-  background: #150f2b;
-  border: 1px solid #533c69;
-  padding: 12px;
-  border-radius: 0;
-  font-size: clamp(12px, 3vw, 15px);
-  color: #fff3db;
+  align-items: center;
+  padding: 12px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--color-accent-coral);
 }
-b {
-  color: #ffce74;
+a + a {
+  border-top: 1px solid var(--color-border-default);
 }
 a:hover {
-  border-color: #ffce74;
+  text-decoration: underline;
+}
+b {
+  font-weight: 600;
+  color: var(--color-text-secondary);
 }
 </style>

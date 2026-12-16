@@ -1,3 +1,4 @@
+import { addCollection } from '@iconify/vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { pageComponents } from '@/data/pages-loader'
@@ -85,9 +86,15 @@ const router = createRouter({
   ],
 })
 
+// Load the Lucide subset only on routes that use it. See public/lucide-LICENSE.txt.
+let iconsReady = false
 let pagesInitialized = false
 
 router.beforeEach(async (to) => {
+  if (!iconsReady && to.path !== '/') {
+    const { default: collection } = await import('@/assets/lucide.json')
+    iconsReady = addCollection(collection)
+  }
   if (!pagesInitialized) {
     const store = usePagesStore()
     await store.init()

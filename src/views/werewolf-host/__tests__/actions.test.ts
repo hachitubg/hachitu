@@ -67,15 +67,18 @@ function entryPage(query = '') {
   wrappers.push(wrapper)
   return { wrapper, send }
 }
-it('opens join by default and puts room creation under options', async () => {
+it('defaults to joining and exposes both room modes directly', async () => {
   const { wrapper, send } = entryPage()
   expect(wrapper.find('#ww-code').exists()).toBe(true)
-  expect(wrapper.find('.entry-options').text()).toContain('Tạo phòng')
+  const modes = wrapper.findAll('.room-mode button')
+  expect(modes.map((item) => item.text())).toEqual(['Vào phòng', 'Tạo phòng'])
+  expect(modes[0]!.attributes('aria-pressed')).toBe('true')
   await wrapper.get('#ww-name').setValue('Tú')
   await wrapper.get('#ww-code').setValue('abc123')
   await wrapper.get('.entry-form').trigger('submit')
   expect(send).toHaveBeenCalledWith('join', expect.objectContaining({ name: 'Tú', code: 'ABC123' }))
-  await wrapper.get('.entry-options button').trigger('click')
+  await modes[1]!.trigger('click')
+  expect(modes[1]!.attributes('aria-pressed')).toBe('true')
   expect(wrapper.find('#ww-code').exists()).toBe(false)
   await wrapper.get('.entry-form').trigger('submit')
   expect(send).toHaveBeenLastCalledWith('create', expect.objectContaining({ cardsOnly: true }))

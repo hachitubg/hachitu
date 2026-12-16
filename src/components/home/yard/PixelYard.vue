@@ -8,8 +8,7 @@ import {
 } from '@vueuse/core'
 import { layout, pixels, round, sin, PI, abs, cream, type Actor, type Period } from './pixels'
 import { landscape, breeze, cottage, cabinet, pack, butterfly } from './illustration'
-import { approach } from './hero'
-import { bench, puppy, tu, sprite } from './friends'
+import { bench, puppy, tu } from './friends'
 const props = defineProps<{ period: Period; paused: boolean; speech: string }>()
 const emit = defineEmits<{ quiet: []; activate: [key: Exclude<Actor, 'lamp'>] }>()
 const stage = ref<HTMLDivElement>(),
@@ -21,7 +20,6 @@ const { state: sunset } = useImage({ src: '/world/sunset.webp' })
 const { state: objects } = useImage({ src: '/world/village.webp' })
 const { state: friends } = useImage({ src: '/world/actors.webp' })
 const background = computed(() => (props.period === 'dusk' ? sunset.value : sky.value))
-const focus = ref('')
 let mx = 0,
   my = 0,
   dx = 0,
@@ -37,7 +35,8 @@ const visible = useDocumentVisibility(),
 const reduced = computed(() => motion.value === 'reduce')
 const lit = ref(true)
 let struck = -10
-let hover: Actor | undefined, active: Exclude<Actor, 'lamp'> | undefined
+let hover: Actor | undefined
+let petting = false
 let elapsed = 0,
   start = 0,
   frame = 0,
@@ -49,23 +48,18 @@ function point(key?: Actor) {
   if (reduced.value) paint()
 }
 function activate(key: Actor) {
-  if (active && active !== 'dog') return
   if (key === 'lamp') {
     lit.value = !lit.value
     struck = elapsed
     if (reduced.value) paint()
     return
   }
-  if (key === 'sky' || reduced.value) {
-    emit('activate', key)
-    return
-  }
-  active = key
-  start = elapsed
   if (key === 'dog') {
     toss = undefined
-    emit('activate', key)
+    petting = !reduced.value
+    start = elapsed
   }
+  emit('activate', key)
 }
 function fetchBall(event: MouseEvent) {
   if (!stage.value) return
@@ -73,7 +67,7 @@ function fetchBall(event: MouseEvent) {
     s = scene.value
   const x = ((event.clientX - bounds.left) * s.w) / bounds.width,
     y = ((event.clientY - bounds.top) * s.h) / bounds.height
-  if (y > s.h * 0.6 && !reduced.value && !active && !toss) {
+  if (y > s.h * 0.6 && !reduced.value && !toss) {
     emit('quiet')
     toss = { x: Math.min(s.w - 15, Math.max(15, x)), y: Math.min(s.h - 6, y), time: elapsed }
   } else if (y < s.h * 0.38) activate('sky')
@@ -83,7 +77,10 @@ function paint(step = 0) {
   if (!c) return
   const s = scene.value,
     { w, h, actors } = s
-  const density = Math.min(5, Math.max(2, Math.ceil((width.value * window.devicePixelRatio) / w)))
+  const density = Math.min(
+    5,
+    Math.max(2, Math.ceil((width.value * Math.min(2, window.devicePixelRatio)) / w)),
+  )
   if (c.canvas.width !== w * density || c.canvas.height !== h * density) {
     c.canvas.width = w * density
     c.canvas.height = h * density
@@ -103,16 +100,9 @@ function paint(step = 0) {
     c.restore()
   }
   function hot(id: Actor) {
-    return hover === id || active === id
+    return hover === id || (id === 'dog' && petting)
   }
   const age = elapsed - start
-  const trip = active === 'machine' || active === 'house' ? approach(s, active, age) : undefined
-  if (trip && age > 0.48 && !focus.value) {
-    const a = trip.arcade ? actors.machine : actors.house
-    // Compensate for the 4x zoom, keeping the frame inside the scene.
-    const origin = (n: number) => Math.min(100, Math.max(0, ((4 * n - 0.5) * 100) / 3)) + '%'
-    focus.value = origin(a.x / w) + ' ' + origin((a.y - (trip.arcade ? 48 : a.height * 0.34)) / h)
-  }
   const { house, machine, sign, bag } = actors
   if (objects.value) {
     const img = objects.value
@@ -131,7 +121,7 @@ function paint(step = 0) {
   })
   at(s.seat, s.base, () => {
     bench(p)
-    if (!trip && friends.value) tu(p, friends.value, t, hot('human'))
+    if (friends.value) tu(p, friends.value, t, hot('human'))
   })
   if (objects.value) {
     const img = objects.value
@@ -178,7 +168,7 @@ function paint(step = 0) {
   }
   at(x, y, () => {
     p.oval(0, 0, 20, 3, '#170e3855')
-    const leap = active === 'dog' ? abs(sin(age * PI * 2)) * 8 : 0
+    const leap = petting ? abs(sin(age * PI * 2)) * 8 : 0
     c.translate(0, -round(leap))
     const back = toss && t - toss.time >= 1.3
     if (friends.value)
@@ -192,19 +182,6 @@ function paint(step = 0) {
     if (back) p.oval(toss && toss.x < actors.dog.x + offset ? 20 : -20, -19, 3, 3, '#fb495f')
     if (hot('dog') && !props.speech) p.heart(0, -44 + sin(t * 5) * 2)
   })
-  if (trip && friends.value) {
-    const img = friends.value
-    at(trip.x, trip.y, () => {
-      p.oval(0, 0, 15, 3, '#1c11267f')
-      sprite(
-        p,
-        img,
-        trip.progress === 1 ? 5 : 4 + (Math.floor(age * 12) % 4),
-        0.55 - trip.progress * 0.12,
-        trip.arcade,
-      )
-    })
-  }
   breeze(p, s, t, props.period === 'night')
   for (const [id, u, v, i] of [
     ['machine', machine.x + 13, machine.y - 72, 0],
@@ -219,14 +196,7 @@ function paint(step = 0) {
       p.glow(u, v, 7, '#fff68895')
     }
   }
-  if (active && age >= (trip ? 1.06 : active === 'dog' ? 1 : active === 'human' ? 0.55 : 0.36)) {
-    const key = active
-    active = undefined
-    if (key !== 'dog') {
-      hover = undefined
-      emit('activate', key)
-    }
-  }
+  if (age >= 1) petting = false
 }
 function tick(now: number) {
   if (now - last >= 1000 / 24) {
@@ -240,15 +210,13 @@ function tick(now: number) {
 function refresh() {
   cancelAnimationFrame(frame)
   if (props.paused || visible.value === 'hidden') {
-    active = undefined
+    petting = false
     hover = undefined
-    if (!props.paused) focus.value = ''
     return
   }
-  focus.value = ''
   if (reduced.value) {
     toss = undefined
-    active = undefined
+    petting = false
   }
   last = performance.now()
   paint()
@@ -269,14 +237,7 @@ onMounted(refresh)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 </script>
 <template>
-  <div
-    ref="stage"
-    class="stage"
-    :class="{ zoom: focus }"
-    :style="{ transformOrigin: focus || undefined }"
-    @pointermove="look"
-    @click.self="fetchBall"
-  >
+  <div ref="stage" class="stage" @pointermove="look" @click.self="fetchBall">
     <canvas ref="surface" aria-hidden="true" />
     <button
       v-for="(a, id) in scene.actors"
@@ -347,15 +308,11 @@ button:focus-visible {
   width: max-content;
   max-width: min(195px, 52vw);
   padding: 8px 12px;
-  background: #fff3cf;
-  color: #421c32;
-  font-weight: 800;
-  font:
-    400 clamp(18px, 1.7vw, 23px) VT323,
-    monospace;
-  line-height: 1.05;
-  border: 3px solid #35182e;
-  border-radius: 0;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: 600 clamp(14px, 1.15vw, 16px)/1.45 var(--font-body);
+  border: 2px solid var(--color-accent-coral);
+  border-radius: 12px;
   box-shadow: 0 3px 0 #30152f66;
 }
 .speech span:after {
@@ -363,12 +320,12 @@ button:focus-visible {
   position: absolute;
   left: min(calc(100% - 21px), 50% + var(--shift, 0px));
   bottom: -8px;
-  background: #fff3cf;
+  background: var(--color-bg-surface);
   width: 13px;
   height: 13px;
   transform: translateX(-50%) rotate(45deg);
-  border-right: 3px solid #35182e;
-  border-bottom: 3px solid #35182e;
+  border-right: 2px solid var(--color-accent-coral);
+  border-bottom: 2px solid var(--color-accent-coral);
 }
 @media (prefers-reduced-motion: no-preference) {
   .speech span {
@@ -380,18 +337,6 @@ button:focus-visible {
   from {
     opacity: 0;
     scale: 0.75;
-  }
-}
-.stage {
-  transition: transform 0.48s ease-out;
-}
-.zoom {
-  transform: scale(4);
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .stage {
-    transition: none;
   }
 }
 </style>

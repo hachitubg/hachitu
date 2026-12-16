@@ -2,6 +2,7 @@
 import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn, useEventListener } from '@vueuse/core'
+import PixelIcon from '@/components/home/PixelIcon.vue'
 import PixelYard from '@/components/home/yard/PixelYard.vue'
 import type { Actor } from '@/components/home/yard/pixels'
 import ArcadeMenu from '@/components/home/ArcadeMenu.vue'
@@ -120,8 +121,11 @@ function close() {
   else void router.replace({ query: { ...route.query, room: undefined } })
 }
 function sync() {
-  if (dialog.value) dialog.value.scrollTop = 0
-  if (panel.value && !dialog.value?.open) dialog.value?.showModal()
+  dialog.value?.querySelector('section')?.scrollTo(0, 0)
+  if (panel.value) {
+    if (!dialog.value?.open) dialog.value?.showModal()
+    else dialog.value.querySelector<HTMLButtonElement>('.exit')?.focus({ preventScroll: true })
+  }
   if (!panel.value) dialog.value?.close()
 }
 onMounted(sync)
@@ -153,13 +157,17 @@ onBeforeUnmount(() => {
       <ArcadeMenu v-if="panel === 'arcade'" />
       <section v-else-if="panel === 'links'" class="links">
         <h2>Nhà của Tú và CT</h2>
-        <button @click="open('arcade')">Máy game · Trò chơi & ứng dụng</button>
-        <button @click="open('profile')">Tú · Hồ sơ cá nhân</button>
-        <button @click="open('skills')">Balo · Kho kỹ năng</button>
-        <button @click="open('projects')">Ngôi nhà · Dự án</button>
-        <button @click="previewTime">Bầu trời · Đổi buổi trong ngày</button>
-        <button v-if="override" @click="override = undefined">Giờ thực</button>
-        <button :aria-pressed="sound" @click="toggle">{{ sound ? 'Tắt' : 'Bật' }} âm thanh</button>
+        <button @click="open('arcade')"><PixelIcon name="pad" />Trò chơi & ứng dụng</button>
+        <button @click="open('profile')"><PixelIcon name="gem" />Hồ sơ của Tú</button>
+        <button @click="open('skills')"><PixelIcon name="bag" />Túi kỹ năng</button>
+        <button @click="open('projects')"><PixelIcon name="map" />Dự án của Tú</button>
+        <button @click="previewTime"><PixelIcon name="clock" />Đổi buổi trong ngày</button>
+        <button v-if="override" @click="override = undefined">
+          <PixelIcon name="clock" />Theo giờ hiện tại
+        </button>
+        <button :aria-pressed="sound" @click="toggle">
+          <PixelIcon name="music" />{{ sound ? 'Tắt' : 'Bật' }} âm thanh
+        </button>
         <p>
           Chạm vào sân để ném bóng cho CT, chạm vào CT để gãi tai. Chạm vào đèn trước hiên để bật
           hoặc tắt đèn.
