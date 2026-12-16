@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { wholeDong } from './settlement'
 import SiteBrand from '@/components/SiteBrand.vue'
 import ToolSwitch from '@/components/ToolSwitch.vue'
 import ToolSheet from '@/components/ToolSheet.vue'
@@ -329,7 +330,7 @@ const balances = computed(() => {
     bal[loan.borrower] = (bal[loan.borrower] ?? 0) - loan.amount
   })
 
-  return bal
+  return wholeDong(bal)
 })
 
 // ─── Settlement algorithm (minimize transactions — greedy) ────────────────────
@@ -345,8 +346,8 @@ const transfers = computed((): Transfer[] => {
   const creditors: { id: string; amount: number }[] = []
 
   Object.entries(balances.value).forEach(([id, bal]) => {
-    if (bal < -1) debtors.push({ id, amount: -bal })
-    else if (bal > 1) creditors.push({ id, amount: bal })
+    if (bal < 0) debtors.push({ id, amount: -bal })
+    else if (bal > 0) creditors.push({ id, amount: bal })
   })
 
   const result: Transfer[] = []
@@ -356,7 +357,7 @@ const transfers = computed((): Transfer[] => {
     const debtor = debtors[0]!
     const creditor = creditors[0]!
     const amount = Math.min(debtor.amount, creditor.amount)
-    result.push({ from: debtor.id, to: creditor.id, amount: Math.round(amount) })
+    result.push({ from: debtor.id, to: creditor.id, amount })
     debtor.amount -= amount
     creditor.amount -= amount
     if (debtor.amount < 1) debtors.shift()
@@ -443,6 +444,7 @@ function saveExpense() {
 }
 
 function deleteExpense(id: string) {
+  if (!confirm('Xóa khoản chi này?')) return
   session.value.expenses = session.value.expenses.filter((e) => e.id !== id)
 }
 
@@ -509,6 +511,7 @@ function saveLoan() {
 }
 
 function deleteLoan(id: string) {
+  if (!confirm('Xóa khoản vay này?')) return
   session.value.loans = session.value.loans.filter((l) => l.id !== id)
 }
 
@@ -565,6 +568,7 @@ async function exportImage() {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function newSession() {
+  if (!confirm('Tạo phiên mới sẽ xóa dữ liệu phiên hiện tại. Tiếp tục?')) return
   session.value = structuredClone(DEFAULT_SESSION)
   setupName.value = ''
   setupFundEnabled.value = false
@@ -977,7 +981,7 @@ function isPhoto(avatar?: string) {
                   <span class="text-text-dim text-xs">· {{ fmtDate(exp.createdAt) }}</span>
                 </div>
                 <p class="text-text-dim text-xs mt-0.5">
-                  Mỗi người:
+                  {{ exp.amount % exp.splitAmong.length ? 'Trung bình mỗi người' : 'Mỗi người' }}:
                   <span class="text-text-secondary font-semibold">{{
                     fmtVND(exp.amount / exp.splitAmong.length)
                   }}</span>
@@ -989,13 +993,15 @@ function isPhoto(avatar?: string) {
                 </p>
                 <div class="flex items-center gap-1 mt-1 justify-end">
                   <button
-                    class="text-text-dim hover:text-accent-amber transition"
+                    class="size-10 inline-grid place-items-center text-text-dim hover:text-accent-amber transition"
+                    aria-label="Sửa khoản chi"
                     @click="openEditExpense(exp)"
                   >
                     <Icon icon="lucide:pencil" class="size-3.5" />
                   </button>
                   <button
-                    class="text-text-dim hover:text-accent-coral transition"
+                    class="size-10 inline-grid place-items-center text-text-dim hover:text-accent-coral transition"
+                    aria-label="Xóa khoản chi"
                     @click="deleteExpense(exp.id)"
                   >
                     <Icon icon="lucide:trash-2" class="size-3.5" />
@@ -1107,13 +1113,15 @@ function isPhoto(avatar?: string) {
                 </p>
                 <div class="flex items-center gap-1 mt-1 justify-end">
                   <button
-                    class="text-text-dim hover:text-accent-amber transition"
+                    class="size-10 inline-grid place-items-center text-text-dim hover:text-accent-amber transition"
+                    aria-label="Sửa khoản vay"
                     @click="openEditLoan(loan)"
                   >
                     <Icon icon="lucide:pencil" class="size-3.5" />
                   </button>
                   <button
-                    class="text-text-dim hover:text-accent-coral transition"
+                    class="size-10 inline-grid place-items-center text-text-dim hover:text-accent-coral transition"
+                    aria-label="Xóa khoản vay"
                     @click="deleteLoan(loan.id)"
                   >
                     <Icon icon="lucide:trash-2" class="size-3.5" />
@@ -1173,7 +1181,7 @@ function isPhoto(avatar?: string) {
           <!-- Transfers -->
           <div>
             <h2 class="font-display text-xs font-semibold text-text-dim tracking-wide mb-2">
-              CHUYỂN TIỀN TỐI ƯU
+              CÁC KHOẢN CẦN CHUYỂN
             </h2>
             <div
               v-if="transfers.length === 0"
@@ -1262,7 +1270,7 @@ function isPhoto(avatar?: string) {
               </div>
               <button
                 v-if="session.qrDataUrl"
-                class="text-text-dim hover:text-accent-coral transition"
+                class="size-10 inline-grid place-items-center text-text-dim hover:text-accent-coral transition"
                 @click="removeQR"
               >
                 <Icon icon="lucide:trash-2" class="size-4" />
@@ -1575,7 +1583,7 @@ function isPhoto(avatar?: string) {
           </div>
         </div>
         <p class="text-right text-text-dim text-[10px] mt-4 font-display tracking-wide">
-          HACHITU · Tính Tiền Nhóm
+          HACHITU · Tính tiền
         </p>
       </div>
     </div>
@@ -1633,7 +1641,7 @@ function isPhoto(avatar?: string) {
                 >
               </div>
               <p v-if="expSharePerPerson > 0" class="text-text-dim text-xs mt-1">
-                Mỗi người:
+                {{ Number.isInteger(expSharePerPerson) ? 'Mỗi người' : 'Trung bình mỗi người' }}:
                 <span class="text-accent-amber font-semibold">{{ fmtVND(expSharePerPerson) }}</span>
               </p>
             </div>

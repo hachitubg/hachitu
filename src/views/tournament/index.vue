@@ -38,7 +38,13 @@ onMounted(async () => {
 
   const existing = tournaments.value.find((t) => t.id === shared.id)
   if (existing) {
-    Object.assign(existing, shared)
+    if (
+      JSON.stringify(existing) !== JSON.stringify(shared) &&
+      confirm(
+        'Đã có giải đấu này trên thiết bị. Thay bằng bản được chia sẻ? Chọn Hủy để giữ kết quả hiện tại.',
+      )
+    )
+      Object.assign(existing, shared)
   } else {
     tournaments.value.push(shared)
   }

@@ -128,7 +128,7 @@ async function scrollToBottom(behavior: ScrollBehavior = 'auto') {
 }
 
 function handleMessageKeydown(event: KeyboardEvent) {
-  if (event.key === 'Enter' && !event.shiftKey) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault()
     room.sendTextMessage()
   }
@@ -655,6 +655,7 @@ watch(
                       ? 'border-accent-coral bg-bg-elevated text-accent-coral'
                       : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
                   "
+                  aria-label="Biểu tượng cảm xúc"
                   @click="room.openComposerPanel('yahoo')"
                 >
                   <Icon icon="lucide:smile-plus" class="size-4" />
@@ -666,20 +667,24 @@ watch(
                       ? 'border-accent-amber bg-[rgba(216,155,29,0.1)] text-accent-amber'
                       : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
                   "
+                  aria-label="Ảnh và GIF"
                   @click="room.openComposerPanel('discoveries')"
                 >
                   <Icon icon="lucide:gallery-horizontal" class="size-4" />
                 </button>
-                <textarea
-                  v-model="room.messageDraft.value"
-                  rows="1"
-                  aria-label="Tin nhắn"
-                  placeholder="Nhắn tin..."
-                  class="min-h-12 flex-1 resize-none border border-border-default bg-bg-elevated px-4 py-3 text-sm leading-6 outline-none transition focus:border-accent-coral disabled:cursor-not-allowed disabled:opacity-60"
-                  :disabled="!room.socketConnected.value"
-                  @input="room.markTyping"
-                  @keydown="handleMessageKeydown"
-                />
+                <div
+                  class="flex min-w-0 flex-1 items-center rounded-xl border border-border-default bg-bg-elevated px-3 py-3 focus-within:border-accent-coral"
+                >
+                  <textarea
+                    v-model="room.messageDraft.value"
+                    rows="1"
+                    aria-label="Tin nhắn"
+                    placeholder="Nhắn tin..."
+                    class="block w-full min-w-0 resize-none bg-transparent p-0 leading-6 outline-none"
+                    @input="room.markTyping"
+                    @keydown="handleMessageKeydown"
+                  />
+                </div>
                 <button
                   class="inline-flex size-12 shrink-0 items-center justify-center border border-accent-coral bg-accent-coral text-bg-surface transition hover:bg-accent-coral/90 disabled:opacity-60"
                   :disabled="!room.socketConnected.value || !room.messageDraft.value.trim()"
