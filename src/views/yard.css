@@ -621,6 +621,14 @@ dialog::backdrop {
 .window-light {
   inset: 40% -5% 23% 73%;
 }
+/* Keep the floating marker and the gap below it tappable throughout its bounce. */
+.machine:before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: max(48px, 55%);
+  height: max(50px, 32%);
+}
 .beacon {
   width: clamp(22px, 2.25vw, 38px);
   height: auto;
