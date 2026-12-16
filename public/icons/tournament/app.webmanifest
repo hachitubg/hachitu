@@ -1,0 +1,25 @@
+{
+  "id": "/tournament",
+  "start_url": "/tournament",
+  "scope": "/tournament",
+  "name": "Giải đấu · HACHITU",
+  "short_name": "Giải đấu",
+  "display": "standalone",
+  "theme_color": "#9a4120",
+  "background_color": "#f5f3fa",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icons/tournament/192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/tournament/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SiteBrand from '@/components/SiteBrand.vue'
+import ToolSwitch from '@/components/ToolSwitch.vue'
 import ToolSheet from '@/components/ToolSheet.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, watch, watchEffect } from 'vue'
@@ -553,32 +555,14 @@ const MEDAL = ['🥇', '🥈', '🥉']
       <!-- Config -->
       <div class="mb-8 border border-border-default bg-bg-surface p-4">
         <p class="text-text-dim text-xs font-display tracking-wide mb-3">Cài đặt</p>
-        <label class="flex items-center gap-3 cursor-pointer mb-2.5">
-          <div
-            class="w-10 h-5 rounded-full transition-colors relative"
-            :class="setupConfig.autoSort ? 'bg-accent-coral' : 'bg-border-default'"
-            @click="setupConfig.autoSort = !setupConfig.autoSort"
-          >
-            <span
-              class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
-              :class="setupConfig.autoSort ? 'translate-x-5' : 'translate-x-0.5'"
-            />
-          </div>
-          <span class="text-sm text-text-secondary">Tự động sắp xếp theo hạng</span>
-        </label>
-        <label class="flex items-center gap-3 cursor-pointer">
-          <div
-            class="w-10 h-5 rounded-full transition-colors relative"
-            :class="setupConfig.balanceCheck ? 'bg-accent-coral' : 'bg-border-default'"
-            @click="setupConfig.balanceCheck = !setupConfig.balanceCheck"
-          >
-            <span
-              class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
-              :class="setupConfig.balanceCheck ? 'translate-x-5' : 'translate-x-0.5'"
-            />
-          </div>
-          <span class="text-sm text-text-secondary">Tự điền điểm người còn lại (tổng = 0)</span>
-        </label>
+        <ToolSwitch v-model="setupConfig.autoSort"
+          >Tự động sắp xếp theo hạng<small>Người dẫn đầu luôn ở trên cùng.</small></ToolSwitch
+        >
+        <ToolSwitch v-model="setupConfig.balanceCheck"
+          >Tự điền điểm cân bằng<small
+            >Tự tính điểm người cuối để tổng bằng 0. Bạn vẫn có thể sửa.</small
+          ></ToolSwitch
+        >
       </div>
 
       <button
@@ -602,13 +586,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
         class="flex items-center justify-between px-4 py-3 border-b border-border-default bg-bg-surface shrink-0"
       >
         <div class="flex items-center gap-2 min-w-0">
-          <RouterLink
-            to="/"
-            class="size-8 shrink-0 flex items-center justify-center text-text-dim hover:text-accent-coral transition border border-border-default bg-bg-surface"
-            title="Về trang chủ"
-          >
-            <Icon icon="lucide:home" class="size-4" />
-          </RouterLink>
+          <SiteBrand icon-only />
           <div class="min-w-0">
             <h1 class="font-display font-bold text-text-primary leading-tight truncate">
               {{ session.name }}
@@ -646,13 +624,13 @@ const MEDAL = ['🥇', '🥈', '🥉']
         <div
           v-for="p in displayPlayers"
           :key="p.id"
-          class="flex flex-col border-b border-border-default"
+          class="player-row flex flex-col border-b border-border-default"
           :style="{
             borderLeftColor: p.color,
             borderLeftWidth: '4px',
             backgroundColor: colorHex(p.color, 0.05),
             flex: '1 1 0',
-            minHeight: '122px',
+            minHeight: '132px',
           }"
         >
           <!-- Hàng trên: tên | điểm | [-/input/+] -->
@@ -819,7 +797,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
         <Icon icon="lucide:arrow-left" class="size-4" />
         Quay lại chơi
       </button>
-      <!-- Exportable card -->
+      <SiteBrand icon-only class="float-right" /><!-- Exportable card -->
       <div ref="endCardRef" class="bg-bg-surface border border-border-default p-6 mb-6">
         <div class="flex items-center justify-between mb-6">
           <div>
@@ -1056,7 +1034,9 @@ const MEDAL = ['🥇', '🥈', '🥉']
       <ToolSheet v-if="showConfigSheet" label="Cài đặt" @close="showConfigSheet = false">
         <div class="bg-bg-deep border-t border-border-default max-w-lg mx-auto w-full">
           <div class="flex items-center justify-between px-4 py-3 border-b border-border-default">
-            <h2 class="font-display font-bold text-text-primary">Cài đặt</h2>
+            <h2 class="flex items-center gap-2 font-bold">
+              <Icon icon="lucide:settings" class="text-accent-coral size-5" /> Cài đặt
+            </h2>
             <button
               class="text-text-dim hover:text-text-primary transition"
               aria-label="Đóng"
@@ -1065,44 +1045,18 @@ const MEDAL = ['🥇', '🥈', '🥉']
               <span aria-hidden="true">×</span>
             </button>
           </div>
-          <div class="px-4 py-4 space-y-4">
-            <label class="flex items-center justify-between cursor-pointer">
-              <div>
-                <p class="text-sm font-semibold text-text-primary">Tự động sắp xếp theo hạng</p>
-                <p class="text-xs text-text-dim mt-0.5">Người dẫn đầu sẽ luôn ở trên cùng</p>
-              </div>
-              <div
-                class="w-10 h-5 rounded-full transition-colors relative shrink-0"
-                :class="session.config.autoSort ? 'bg-accent-coral' : 'bg-border-default'"
-                @click="session.config.autoSort = !session.config.autoSort"
-              >
-                <span
-                  class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
-                  :class="session.config.autoSort ? 'translate-x-5' : 'translate-x-0.5'"
-                />
-              </div>
-            </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <div>
-                <p class="text-sm font-semibold text-text-primary">Tự điền điểm cân bằng</p>
-                <p class="text-xs text-text-dim mt-0.5">
-                  Nhập theo thứ tự bất kỳ. Người còn lại được tự điền điểm và vẫn có thể sửa.
-                </p>
-              </div>
-              <div
-                class="w-10 h-5 rounded-full transition-colors relative shrink-0"
-                :class="session.config.balanceCheck ? 'bg-accent-coral' : 'bg-border-default'"
-                @click="session.config.balanceCheck = !session.config.balanceCheck"
-              >
-                <span
-                  class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
-                  :class="session.config.balanceCheck ? 'translate-x-5' : 'translate-x-0.5'"
-                />
-              </div>
-            </label>
-            <div class="pt-2 border-t border-border-default">
+          <div class="px-4 py-3 score-settings">
+            <ToolSwitch v-model="session.config.autoSort"
+              >Tự động sắp xếp theo hạng<small>Người dẫn đầu luôn ở trên cùng.</small></ToolSwitch
+            >
+            <ToolSwitch v-model="session.config.balanceCheck"
+              >Tự điền điểm cân bằng<small
+                >Tự tính điểm người cuối để tổng bằng 0. Bạn vẫn có thể sửa.</small
+              ></ToolSwitch
+            >
+            <div class="py-3">
               <button
-                class="w-full border border-border-default py-2.5 text-sm text-text-secondary font-display hover:border-accent-coral hover:text-accent-coral transition"
+                class="w-full min-h-12 text-sm font-semibold text-rose-800 bg-rose-50 hover:bg-rose-100"
                 @click="closeConfigAndEndGame"
               >
                 Kết thúc phiên chơi
@@ -1318,8 +1272,8 @@ const MEDAL = ['🥇', '🥈', '🥉']
     padding-inline: 8px;
   }
   .score-session header :is(button, a) {
-    width: 36px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
   }
 }
 input[type='number']::-webkit-inner-spin-button,
@@ -1329,5 +1283,80 @@ input[type='number']::-webkit-outer-spin-button {
 }
 input[type='number'] {
   appearance: textfield;
+}
+.score-session header {
+  gap: 6px;
+  padding-block: 8px;
+}
+.score-session header > div:last-child {
+  gap: 4px;
+  flex: none;
+}
+.score-session header button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: var(--color-bg-deep);
+  color: var(--color-accent-coral);
+}
+.score-session header button svg {
+  width: 20px;
+  height: 20px;
+}
+.score-session header button:hover {
+  background: var(--color-bg-elevated);
+}
+.score-settings .setting,
+.tool-start .setting {
+  padding-block: 13px;
+}
+.setting + .setting {
+  border-top: 1px solid var(--color-border-default);
+}
+.player-row button,
+.player-row input {
+  min-height: 40px;
+}
+.player-row button {
+  min-width: 36px;
+}
+.player-row .grid button {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.player-row .grid button:nth-child(n + 4) {
+  background: #effbfa;
+  border-color: #b6dfdb;
+}
+@media (max-width: 400px) {
+  .player-row > div:first-child > div {
+    padding-inline: 5px;
+  }
+  .player-row .grid {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .player-row > div:first-child > div:nth-child(2) {
+    flex: 0.8;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .player-row input {
+    max-width: 46px;
+  }
+}
+@media (max-height: 500px) and (max-width: 480px) {
+  .round-actions {
+    display: flex;
+    padding: 5px;
+    gap: 4px;
+  }
+  .round-actions button {
+    padding: 4px;
+    font-size: 13px;
+  }
+  .round-actions svg {
+    display: none;
+  }
 }
 </style>

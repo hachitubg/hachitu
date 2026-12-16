@@ -29,7 +29,9 @@ a {
 }
 nav {
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border-default);
 }
 a {
   --size: 21px;
@@ -37,7 +39,7 @@ a {
   font-size: 14px;
   font-weight: 600;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
 }
 a:hover {
   text-decoration: underline;
@@ -53,5 +55,29 @@ p {
   color: var(--color-text-secondary);
   font-size: 15px;
   line-height: 1.6;
+}
+nav > a:last-child {
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--color-bg-deep);
+}
+.heading-line {
+  --size: 32px;
+}
+@media (max-width: 360px) {
+  nav {
+    gap: 4px;
+  }
+  nav > a:last-child {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .heading-line {
+    gap: 8px;
+    --size: 26px;
+  }
+  h1 {
+    font-size: 21px;
+  }
 }
 </style>

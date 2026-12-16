@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiteBrand from '@/components/SiteBrand.vue'
 import PixelIcon from '@/components/home/PixelIcon.vue'
 import {
   computed,
@@ -12,7 +13,6 @@ import {
   watch,
 } from 'vue'
 import { Icon } from '@iconify/vue'
-import { RouterLink } from 'vue-router'
 import {
   useUserMedia,
   useRafFn,
@@ -1314,9 +1314,7 @@ onScopeDispose(() => {
     <CollageStudio v-if="collageVisited" v-show="collageOpen" @close="closeCollage" />
     <div v-if="!collageOpen" class="camera-phone" :class="{ 'inline-editing': inlineEditor }">
       <header class="app-top">
-        <RouterLink to="/" class="chrome-button" aria-label="Về trang chủ"
-          ><span aria-hidden="true">←</span></RouterLink
-        >
+        <SiteBrand icon-only />
         <div class="app-brand"><PixelIcon name="camera" /> HACHI Studio</div>
         <button
           v-if="mode === 'photo' || mode === 'video'"
@@ -2578,6 +2576,7 @@ onScopeDispose(() => {
   box-shadow: 0 12px 60px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
 }
 .app-top {
+  background: linear-gradient(105deg, #f1ebff, white);
   height: 64px;
   flex-shrink: 0;
   display: flex;
@@ -3395,6 +3394,9 @@ a:focus-visible {
     padding-inline: 6px;
   }
   .app-brand {
+    gap: 4px;
+    --size: 22px;
+    white-space: nowrap;
     font-size: 14px;
   }
 }

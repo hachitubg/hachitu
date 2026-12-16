@@ -1,3 +1,4 @@
+import { apps } from '@/components/home/world'
 import { addCollection } from '@iconify/vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
@@ -61,7 +62,7 @@ const router = createRouter({
       name: 'home',
       component: HomePage,
       meta: {
-        title: site.name + ' · ' + site.tagline,
+        title: site.name,
         description: site.description,
       },
     },
@@ -134,8 +135,16 @@ export function handleChunkError(error: Error, to: { fullPath: string }) {
   window.location.href = to.fullPath
 }
 
-router.afterEach((to) => {
+router.afterEach((to, _from, failure) => {
+  if (failure) return
   const pagePath = to.meta.pagePath
+  const app = typeof pagePath === 'string' && apps[pagePath]
+  const folder = '/icons' + (app ? pagePath : '/home')
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', folder + '/app.webmanifest')
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', folder + '/180.png')
+  document
+    .querySelector('meta[name="apple-mobile-web-app-title"]')
+    ?.setAttribute('content', app ? app[0] : 'HACHITU')
   if (typeof pagePath !== 'string') return
   useRecentlyViewedStore().addVisit(pagePath)
 })

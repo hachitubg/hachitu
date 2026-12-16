@@ -130,3 +130,14 @@ describe('Automatic last-unentered score', () => {
     expect(board.text()).toContain('Chưa cân bằng')
   })
 })
+
+it('toggles the live settings by label and persists the changes', async () => {
+  board = createBoard(false)
+  await board.get('[title="Cài đặt"]').trigger('click')
+  const toggles = document.querySelectorAll<HTMLInputElement>('dialog input[role="switch"]')
+  expect(Array.from(toggles, (input) => input.checked)).toEqual([true, false])
+  toggles[1]?.closest('label')?.click()
+  await board.vm.$nextTick()
+  expect(toggles[1]?.checked).toBe(true)
+  expect(JSON.parse(localStorage.getItem('hachitu-score-board')!).config.balanceCheck).toBe(true)
+})

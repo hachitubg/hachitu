@@ -30,10 +30,14 @@ onBeforeUnmount(() => dialog.value?.close?.())
   border: none;
 }
 .tool-sheet::backdrop {
-  background: #160e3280;
+  background: #160e3299;
+  backdrop-filter: blur(3px);
 }
-.tool-sheet :slotted(div) {
-  max-height: 94dvh;
+.tool-sheet > :slotted(div) {
+  max-height: min(94dvh, 100dvh - env(safe-area-inset-top));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
   border-radius: 18px 18px 0 0;
   background: var(--color-bg-surface);
   padding-bottom: env(safe-area-inset-bottom);
@@ -54,11 +58,30 @@ onBeforeUnmount(() => dialog.value?.close?.())
   background: var(--color-bg-deep);
   font-size: 22px;
 }
+.tool-sheet > :deep(div > div:first-child.border-b) {
+  background: linear-gradient(100deg, #f1ebff, white);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-block: 10px;
+}
+.tool-sheet :deep(h2) {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.tool-sheet :deep(button[aria-label='Đóng']) {
+  width: 44px;
+  height: 44px;
+  line-height: 1;
+  background: white;
+  border: 1px solid var(--color-border-default);
+  color: var(--color-accent-coral);
+}
 @media (min-width: 700px) {
   .tool-sheet {
     margin: auto;
   }
-  .tool-sheet :slotted(div) {
+  .tool-sheet > :slotted(div) {
     border-radius: var(--panel-radius);
     max-height: 90dvh;
   }

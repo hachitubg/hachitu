@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelIcon from './PixelIcon.vue'
 import PixelArt from './PixelArt.vue'
 import { homepageProjectLinks } from '@/data/homepage'
 </script>
@@ -6,7 +7,7 @@ import { homepageProjectLinks } from '@/data/homepage'
   <section class="projects">
     <div class="studio"><PixelArt art="room" /></div>
     <div class="shelf">
-      <h2>Dự án của Tú</h2>
+      <h2><PixelIcon name="map" />Dự án của Tú</h2>
       <a
         v-for="(project, i) in homepageProjectLinks"
         :key="project.url"
@@ -15,7 +16,7 @@ import { homepageProjectLinks } from '@/data/homepage'
         rel="noopener noreferrer"
       >
         <span>{{ String(i + 1).padStart(2, '0') }}</span
-        >{{ project.name }}<b aria-hidden="true">↗</b>
+        >{{ project.name }}<b aria-hidden="true">↗︎</b>
       </a>
     </div>
   </section>
@@ -46,8 +47,11 @@ a {
   display: flex;
   align-items: center;
   gap: 12px;
-  border-top: 1px solid var(--color-border-default);
-  padding: 13px 4px;
+  background: white;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  margin-top: 8px;
+  padding: 12px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -69,7 +73,7 @@ b {
     grid-template-columns: 1fr;
   }
   .studio {
-    height: 106px;
+    height: 94px;
   }
 }
 </style>

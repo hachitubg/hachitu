@@ -2,7 +2,7 @@
 import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn, useEventListener } from '@vueuse/core'
-import site from '@/data/site.json'
+import SkyTitle from '@/components/home/SkyTitle.vue'
 import PixelIcon from '@/components/home/PixelIcon.vue'
 import PixelYard from '@/components/home/yard/PixelYard.vue'
 import type { Actor } from '@/components/home/yard/pixels'
@@ -146,6 +146,7 @@ onBeforeUnmount(() => {
       :paused="!!panel"
       @activate="interact"
     />
+    <SkyTitle @guide="open('links')" />
     <output v-show="bubble" class="hint">{{ bubble }}</output>
     <dialog
       ref="dialog"
@@ -157,12 +158,17 @@ onBeforeUnmount(() => {
       <button class="exit" aria-label="Đóng" @click="close">×</button>
       <ArcadeMenu v-if="panel === 'arcade'" />
       <section v-else-if="panel === 'links'" class="links">
-        <h2><img src="/favicon.svg?v=ct" width="34" height="34" alt="" />{{ site.tagline }}</h2>
-        <button @click="open('arcade')"><PixelIcon name="pad" />Trò chơi & ứng dụng</button>
-        <button @click="open('profile')"><PixelIcon name="gem" />Hồ sơ của Tú</button>
-        <button @click="open('skills')"><PixelIcon name="bag" />Túi kỹ năng</button>
-        <button @click="open('projects')"><PixelIcon name="map" />Dự án của Tú</button>
-        <button @click="previewTime"><PixelIcon name="clock" />Đổi buổi trong ngày</button>
+        <h2><img src="/favicon.svg?v=ct" width="34" height="34" alt="" />Hướng dẫn khám phá</h2>
+        <p>Chạm vào đồ vật trong sân hoặc chọn ngay bên dưới.</p>
+        <button @click="open('arcade')">
+          <PixelIcon name="pad" />Máy game · Trò chơi và ứng dụng
+        </button>
+        <button @click="open('profile')"><PixelIcon name="gem" />Nhân vật · Hồ sơ của Tú</button>
+        <button @click="open('skills')"><PixelIcon name="bag" />Balo · Kỹ năng</button>
+        <button @click="open('projects')"><PixelIcon name="map" />Ngôi nhà · Dự án của Tú</button>
+        <button @click="previewTime">
+          <PixelIcon name="clock" />Bầu trời · Đổi buổi trong ngày
+        </button>
         <button v-if="override" @click="override = undefined">
           <PixelIcon name="clock" />Theo giờ hiện tại
         </button>

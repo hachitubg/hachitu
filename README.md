@@ -1,6 +1,6 @@
 <p align="center"><img src="./public/favicon.svg" alt="CT, chú cún pixel của Tú" width="86" height="86"></p>
 
-# HACHITU · Nhà của Tú và CT
+# HACHITU
 
 [**Ghé sân pixel**](https://hachitu.io.vn/) · [Trò chơi và ứng dụng](https://hachitu.io.vn/?room=arcade) · [Dự án của Tú](https://hachitu.io.vn/?room=projects)
 

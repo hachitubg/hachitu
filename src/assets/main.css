@@ -322,3 +322,31 @@ textarea {
     transition: none !important;
   }
 }
+
+/* Keep app controls clear of the status bar and home indicator in standalone mode. */
+@media (display-mode: standalone) {
+  .workbench header:not(.tool-heading),
+  .ww-app .ww-header,
+  .studio-app .app-top {
+    margin-top: env(safe-area-inset-top);
+  }
+  .workbench .tool-heading {
+    padding-top: env(safe-area-inset-top);
+  }
+  .workbench.h-dvh {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .workbench .tool-start,
+  .ww-app {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.workbench .tool-start button:not(.rounded-full) {
+  min-height: 42px;
+}
+.workbench input[type='text']:not([inputmode]) {
+  min-height: 44px;
+}
