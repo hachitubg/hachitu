@@ -12,6 +12,7 @@ export const periods = {
 }
 export const apps: Record<string, [string, string]> = {
   '/werewolf-host': ['Quản trò Ma Sói', 'wolf'],
+  '/truth-or-dare': ['Thật hay Thách', 'cards'],
   '/hachi-studio': ['Chỉnh sửa ảnh', 'camera'],
   '/chat-online': ['Chat Online', 'chat'],
   '/score-board': ['Tính điểm', 'score'],

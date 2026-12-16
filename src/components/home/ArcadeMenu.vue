@@ -24,6 +24,7 @@ const tab = computed(() =>
 )
 const hints: Record<string, string> = {
   '/werewolf-host': 'Chia vai và dẫn ván chơi',
+  '/truth-or-dare': 'Rút thẻ vui cùng hội bạn',
   '/hachi-studio': 'Chụp, ghép và chỉnh màu',
   '/score-board': 'Ghi điểm từng ván',
   '/tournament': 'Chia bảng và xếp hạng',
@@ -31,6 +32,7 @@ const hints: Record<string, string> = {
   '/bill-splitter': 'Chia chi phí và tính quỹ',
 }
 const aliases: Record<string, string> = {
+  '/truth-or-dare': 'truth or dare thật hay thử thách',
   '/score-board': 'bảng điểm tiến lên',
   '/bill-splitter': 'chia tiền',
   '/hachi-studio': 'hachi studio camera',
