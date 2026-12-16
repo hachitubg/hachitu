@@ -106,8 +106,15 @@ dialog {
 dialog[open] {
   animation: arrive 0.28s ease-out;
 }
-dialog.inside {
-  width: min(1170px, 96vw);
+dialog.profile {
+  width: min(480px, 94vw);
+  border-color: #ffcd7d;
+}
+dialog.skills {
+  width: min(640px, 95vw);
+}
+dialog.projects {
+  width: min(820px, 96vw);
   border-color: #fdcc6d;
 }
 dialog:has(.links) {

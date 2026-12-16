@@ -310,22 +310,31 @@ export function air(
   const u = hookX + round(sin(t * 1.7) * 2 + swing),
     v = hookY + round(h * 0.12)
   line(hookX, hookY, u, v, ink)
+  line(5, hookY, hookX, hookY, '#975139')
+  for (let i = 0; i < 4; i++) box(u - i - 2, v - 4 + i, 5 + 2 * i, 1, i % 2 ? '#a85327' : ink)
   p.frame(u - 5, v, 11, 15, '#e7852e')
   box(u - 3, v + 2, 7, 11, lit ? cream : '#562e45')
+  box(u - 4, v + 2, 1, 10, '#ff942c')
+  box(u - 2, v + 15, 5, 2, ink)
+  box(u - 1, v + 17, 3, 2, '#b95a27')
   box(u, v, 1, 15, '#a35232')
   box(u - 6, v, 13, 2, ink)
   box(u - 6, v + 13, 13, 2, ink)
   if (lit) glow(u, v + 7, 23 + sin(t * 3) * 2, '#ffb532aa')
   const r = active ? 16 : 13
   glow(x, y, r * 2.8, night ? '#aacbffab' : '#ffd454ed')
-  oval(x, y, r, r, color)
   if (night) {
-    oval(x + 5, y - 3, r - 2, r - 1, '#352f7e')
+    for (let j = -r; j <= r; j++) {
+      const half = round(Math.sqrt(r * r - j * j))
+      const edge = 5 - round(Math.sqrt(Math.max(0, (r - 1) ** 2 - (j + 3) ** 2)))
+      box(x - half, y + j, Math.max(0, Math.min(half, edge) + half), 1, color)
+    }
     const m = t % 9
     if (m < 1.2)
       for (let i = 0; i < 16; i++)
         box(w * 0.73 - m * 96 + i * 2, 6 + m * 48 - i, 2, 1, i > 6 ? '#ffd9fc66' : cream)
   } else {
+    oval(x, y, r, r, color)
     for (let i = 0; i < 5; i++) {
       const u = round(((t * 8 + w * 0.22 + i * 9) % (w + 70)) - 35),
         v = round(y + 11 + abs(i - 2) * 3 + sin(t + i))
@@ -335,9 +344,9 @@ export function air(
     }
   }
   for (let i = 0; i < 34; i++) {
-    const dx = sin(i * 17) * i * 0.51,
+    const dx = sin(i * 17) * i * 0.33,
       dy = h * 0.45 + ((i * 23) % 31) * h * (s.portrait ? 0.0017 : 0.004)
-    if (sin(t * 3 + i * 2) > 0.17) box(x + dx + sin(t + i) * 2, dy, 1 + (i % 6), 1, color)
+    if (sin(t * 3 + i * 2) > 0.17) box(x + dx + sin(t + i) * 2, dy, 1 + (i % 3), 1, color + '96')
   }
   if (active)
     for (let i = 0; i < 8; i++) star(x + cos(i * 0.785 + t) * 21, y + sin(i * 0.785 + t) * 21, 1)
