@@ -3,6 +3,12 @@ import { computed } from 'vue'
 const props = defineProps<{ name: string; color?: string }>()
 // Each glyph uses a 16×16 grid with a base, shadow and highlight layer.
 const tiles: Record<string, [string, string, string, string]> = {
+  cards: [
+    '#ff93ab',
+    'M1 3h4V1h10v12h-4v2H1Z',
+    'M3 5h2v8h5v1H2V5zm4 0h2v1h1V5h2v3h-1v1h-1v1H9V9H8V8H7Z',
+    'M6 2h8v1H6Z',
+  ],
   clock: [
     '#ffcb76',
     'M5 1h6v1h2v2h2v8h-2v2h-2v1H5v-1H3v-2H1V4h2V2h2Z',
