@@ -39,7 +39,14 @@ function look(e: PointerEvent) {
 const visible = useDocumentVisibility(),
   motion = usePreferredReducedMotion()
 const reduced = computed(() => motion.value === 'reduce')
-const lit = ref(true)
+const lit = ref(false)
+watch(
+  () => props.period,
+  (period) => {
+    lit.value = period === 'dusk' || period === 'night'
+  },
+  { immediate: true },
+)
 let struck = -10
 let hover: Actor | undefined
 let petting = false
@@ -112,8 +119,10 @@ function paint(step = 0) {
   const { house, machine, sign, bag } = actors
   if (objects.value) {
     const img = objects.value
-    at(house.x, house.y, () => cottage(p, img, house.width, t, hot('house'), lit.value))
-    at(machine.x, machine.y, () => cabinet(p, img, t, hot('machine')))
+    at(house.x, house.y, () =>
+      cottage(p, img, house.width, t, hot('house'), lit.value, props.period),
+    )
+    at(machine.x, machine.y, () => cabinet(p, img, t, hot('machine'), props.period))
   }
   if (!reduced.value && elapsed - struck < 0.5)
     p.glow(actors.lamp.x, actors.lamp.y - 10, 30, '#ffec9b88')

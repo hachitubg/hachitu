@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { likeness } from './yard/likeness'
 import { ref, onMounted } from 'vue'
 const props = defineProps<{ art: 'portrait' | 'room' | 'dusk' }>()
 const surface = ref<HTMLCanvasElement>()
@@ -12,7 +13,7 @@ onMounted(() => {
       canvas.width = canvas.height = 144
       c.fillStyle = '#5e387a'
       c.fillRect(0, 0, 144, 144)
-      c.drawImage(source, 1208, 5, 212, 212, 0, 0, 144, 144)
+      c.drawImage(likeness(source), 1208, 5, 212, 212, 0, 0, 144, 144)
       return
     }
     canvas.width = props.art === 'room' ? 128 : 192

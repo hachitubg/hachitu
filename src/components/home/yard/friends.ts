@@ -1,3 +1,4 @@
+import { likeness } from './likeness'
 import { sin, abs, round, type Pen } from './pixels'
 
 // Atlas bounds measured in the 670px design preview, bottom-centred at the feet.
@@ -25,7 +26,7 @@ export function sprite(p: Pen, img: HTMLImageElement, index: number, scale: numb
   const c = p.c
   c.save()
   if (flip) c.scale(-1, 1)
-  c.drawImage(img, x * k, y * k, (r - x) * k, (b - y) * k, -w / 2, -h, w, h)
+  c.drawImage(likeness(img), x * k, y * k, (r - x) * k, (b - y) * k, -w / 2, -h, w, h)
   c.restore()
 }
 export function tu(p: Pen, img: HTMLImageElement, t: number, hot: boolean) {

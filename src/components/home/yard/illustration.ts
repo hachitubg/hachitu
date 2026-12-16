@@ -1,3 +1,4 @@
+import { daylight } from './daylight'
 import { sin, cos, round, abs, type Pen, type Scene, type Period } from './pixels'
 
 // Coordinates in the original 1672 × 941 scene. Clip each object independently.
@@ -10,13 +11,25 @@ const machine = new Path2D(
 const bag = new Path2D(
   'M413 771 L413 722 420 702 438 699 438 683 446 674 465 674 475 696 490 700 506 739 505 769 445 779Z',
 )
-function cut(p: Pen, img: HTMLImageElement, path: Path2D, x: number, y: number, scale: number) {
+function cut(
+  p: Pen,
+  img: HTMLImageElement,
+  path: Path2D,
+  x: number,
+  y: number,
+  scale: number,
+  period: Period = 'dusk',
+) {
   const { c } = p
   c.save()
   c.scale(scale, scale)
   c.translate(-x, -y)
   c.clip(path)
-  c.drawImage(img, 0, 0)
+  if (period === 'dusk') c.drawImage(img, 0, 0)
+  else {
+    const part = daylight(img, path === house ? 'house' : 'machine', period)
+    c.drawImage(part.image, part.x, part.y)
+  }
   c.restore()
 }
 export function cottage(
@@ -26,6 +39,7 @@ export function cottage(
   t: number,
   hot: boolean,
   lit: boolean,
+  period: Period,
 ) {
   const { c, glow, oval } = p
   c.save()
@@ -41,23 +55,26 @@ export function cottage(
       'rgba(255,226,213,' + (0.28 - v / 155) + ')',
     )
   }
-  cut(p, img, house, 1359, 665, 0.26)
-  glow(4, -48, hot ? 50 : 30, hot ? '#ffcc6eaf' : '#ffb13145')
-  glow(4, -6, 36, '#ffbf4344')
-  if (lit) glow(-17, -70, 22 + sin(t * 4) * 3, '#ffdb72be')
-  else oval(-17, -70, 3, 5, '#3c2040e8')
-  for (const x of [-34, 63]) glow(x, -60, 22, '#ffae4144')
+  cut(p, img, house, 1359, 665, 0.26, period)
+  const dark = period === 'night' || period === 'dusk'
+  glow(4, -48, hot ? 50 : 30, hot ? '#ffcc6eaf' : dark ? '#ffb13145' : '#ffe7bd18')
+  if (dark) glow(4, -6, 36, '#ffbf4344')
+  if (lit) glow(-17, -72, 22 + sin(t * 4) * 3, '#ffdb72be')
+  else oval(-17, -72, 3, 5, '#3c2040e8')
+  if (dark)
+    for (const x of [-36, 61]) glow(x, -60, 22, period === 'night' ? '#ffaf4266' : '#ffae4144')
   c.restore()
 }
-export function cabinet(p: Pen, img: HTMLImageElement, t: number, hot: boolean) {
+export function cabinet(p: Pen, img: HTMLImageElement, t: number, hot: boolean, period: Period) {
   const { c, glow, oval, line } = p
   const pulse = sin(t * 4)
   oval(2, 0, 32, 4, '#2e102977')
-  glow(4, -3, 42, '#ff1ae7ab')
+  const neon = { morning: '#ffaf56', day: '#32dfff', dusk: '#ff1ae7', night: '#846bff' }[period]
+  glow(4, -3, 42, neon + (period === 'night' ? 'ce' : period === 'dusk' ? '95' : '3a'))
   if (hot) c.translate(0, -2)
-  cut(p, img, machine, 190, 700, 0.26)
-  glow(2, -48, hot ? 29 : 17 + pulse * 4, '#22ffffbb')
-  glow(10, -70, 18 + pulse * 4, '#f402de82')
+  cut(p, img, machine, 190, 700, 0.26, period)
+  glow(2, -48, hot ? 29 : 14 + pulse * 3, '#22ffff7b')
+  glow(10, -70, 18 + pulse * 4, neon + '82')
   line(-9, -34, 14, -36, '#fff4fe99')
   if (hot) {
     line(4, -30, 7, -37, '#27122a', 2)
