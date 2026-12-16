@@ -8,17 +8,10 @@ import {
 } from '@vueuse/core'
 import { layout, pixels, round, sin, PI, abs, cream, type Actor, type Period } from './pixels'
 import { valley, air, breeze } from './valley'
-import {
-  density,
-  landscape,
-  cottage,
-  cabinet,
-  developer,
-  companion,
-  backpack,
-} from './illustration'
+import { landscape, cottage, cabinet } from './illustration'
+import { tu, walk, approach } from './hero'
 import { cabin, arcade } from './buildings'
-import { tu, puppy, run, bench, pack, board } from './friends'
+import { puppy, run, bench, pack, board } from './friends'
 
 const props = defineProps<{ period: Period; paused: boolean; speech: string }>()
 const emit = defineEmits<{ quiet: []; activate: [key: Exclude<Actor, 'lamp'>] }>()
@@ -27,7 +20,6 @@ const stage = ref<HTMLDivElement>(),
 const { width, height } = useElementSize(stage)
 const scene = computed(() => layout(width.value || 960, height.value || 600))
 const { state: trees } = useImage({ src: '/world/valleys.webp' })
-const { state: friends } = useImage({ src: '/world/friends.webp' })
 const { state: objects } = useImage({ src: '/world/props.webp' })
 const background = computed(() =>
   trees.value
@@ -86,13 +78,13 @@ function paint() {
   if (!c) return
   const s = scene.value,
     { w, h, actors } = s
-  if (c.canvas.width !== w * density || c.canvas.height !== h * density) {
-    c.canvas.width = w * density
-    c.canvas.height = h * density
+  if (c.canvas.width !== w || c.canvas.height !== h) {
+    c.canvas.width = w
+    c.canvas.height = h
   }
   const p = pixels(c),
     t = reduced.value ? 2 : elapsed
-  c.setTransform(density, 0, 0, density, 0, 0)
+
   c.drawImage(background.value, 0, 0, w, h)
   const at = (x: number, y: number, draw: () => void) => {
     c.save()
@@ -107,7 +99,8 @@ function paint() {
   const since = elapsed - struck
   const swing = reduced.value ? 0 : sin(since * 9) * Math.exp(-since * 1.7) * 12
   air(p, s, props.period, t, hot('sky'), lit.value, swing)
-  const target = active === 'house' ? 1 : hover === 'house' ? 0.42 : 0
+  const trip = active === 'machine' || active === 'house' ? approach(s, active, age) : undefined
+  const target = active === 'house' && age > 0.46 ? 1 : hover === 'house' ? 0.42 : 0
   door = reduced.value
     ? target
     : door + Math.sign(target - door) * Math.min(0.16, abs(target - door))
@@ -127,12 +120,9 @@ function paint() {
   })
   at(s.seat, s.base, () => {
     bench(p)
-    if (friends.value) developer(p, friends.value, t, hot('human'))
-    else tu(p, t, hot('human'))
+    if (!trip) tu(p, t, hot('human'))
   })
-  at(actors.bag.x, actors.bag.y, () =>
-    friends.value ? backpack(p, friends.value, t, hot('bag')) : pack(p, hot('bag'), t),
-  )
+  at(actors.bag.x, actors.bag.y, () => pack(p, hot('bag'), t))
   let x = actors.dog.x,
     y = actors.dog.y
   const dog = dogButton.value
@@ -166,10 +156,18 @@ function paint() {
       const back = t - toss.time >= 1.3
       if (toss.x < actors.dog.x !== back) c.scale(-1, 1)
       run(p, t, back)
-    } else if (friends.value) companion(p, friends.value, t, hot('dog'))
-    else puppy(p, t, hot('dog'))
+    } else puppy(p, t, hot('dog'))
     if (hot('dog') && !props.speech) p.heart(1, -43 + sin(t * 5) * 2)
   })
+  if (trip)
+    at(trip.x, trip.y, () => {
+      if (trip.progress < 1) walk(p, age, trip.arcade)
+      else if (trip.arcade) walk(p, 0, true)
+      else {
+        p.glow(0, -21, 25, '#ffe180cc')
+        for (let i = 0; i < 6; i++) p.star(sin(i * 7) * 9, -10 - i * 5, 1)
+      }
+    })
   breeze(p, s, props.period, t)
   // Brief glints at the interactive parts, never permanent captions.
   for (const [id, u, v, i] of [
@@ -184,7 +182,7 @@ function paint() {
       p.glow(u, v, 7, '#fff68895')
     }
   }
-  if (active && age >= (active === 'dog' ? 1 : active === 'human' ? 0.55 : 0.36)) {
+  if (active && age >= (trip ? 0.94 : active === 'dog' ? 1 : active === 'human' ? 0.55 : 0.36)) {
     const key = active
     active = undefined
     if (key !== 'dog') {
@@ -225,7 +223,7 @@ watch(
   },
   { flush: 'post' },
 )
-watch([trees, friends, objects, () => props.speech], () => {
+watch([trees, objects, () => props.speech], () => {
   if (!props.paused && reduced.value) paint()
 })
 onMounted(refresh)
@@ -278,7 +276,7 @@ canvas {
 }
 button {
   position: absolute;
-  border-radius: 12px;
+  border-radius: 0;
   -webkit-tap-highlight-color: transparent;
 }
 button:focus-visible {
@@ -301,10 +299,12 @@ button:focus-visible {
   background: #fff3cf;
   color: #421c32;
   font-weight: 800;
-  font-size: clamp(12px, 1.2vw, 16px);
-  line-height: 1.45;
+  font:
+    400 clamp(18px, 1.7vw, 23px) VT323,
+    monospace;
+  line-height: 1.05;
   border: 3px solid #35182e;
-  border-radius: 12px;
+  border-radius: 0;
   box-shadow: 0 3px 0 #30152f66;
 }
 .speech span:after {

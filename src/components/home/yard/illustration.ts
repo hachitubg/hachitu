@@ -12,21 +12,20 @@ import {
   type Pen,
 } from './pixels'
 
-export const density = 3
 const frames = { morning: [0, 0], day: [768, 0], dusk: [0, 512], night: [768, 512] } as const
 
-// Cache static scenery at a higher density than the logical grid for the actors.
+// Sample scenery once at the same pixel scale as the actors.
 export function landscape(s: Scene, period: Period, atlas: HTMLImageElement) {
   const { w, h, actors, portrait } = s
   const layer = document.createElement('canvas')
-  layer.width = w * density
-  layer.height = h * density
+  layer.width = w
+  layer.height = h
   const c = layer.getContext('2d')!
   const [sx, sy] = frames[period]
   const horizon = portrait ? 0.53 : 0.63
   const ground = round(h * horizon)
   // Keep the skyline clear of the mobile cabin and reserve extra meadow below it.
-  c.scale(density, density)
+
   const inset = portrait ? 88 : 0
   c.drawImage(atlas, sx + 2 + inset * 0.55, sy + 2, 764 - inset * 2, 322, 0, 0, w, ground)
   c.drawImage(
@@ -71,6 +70,12 @@ export function landscape(s: Scene, period: Period, atlas: HTMLImageElement) {
     glow(actors.house.x - 15, actors.house.y, 38, '#ff9a39a6')
     glow(actors.machine.x, actors.machine.y - 9, 40, '#fe43c558')
   }
+  // Quantize the painted backdrop once per resize or time change.
+  const image = c.getImageData(0, 0, w, h)
+  for (let i = 0; i < image.data.length; i += 4) {
+    for (let j = i; j < i + 3; j++) image.data[j] = round((image.data[j] ?? 0) / 17) * 17
+  }
+  c.putImageData(image, 0, 0)
   return layer
 }
 
@@ -160,41 +165,4 @@ export function cabinet(
   oval(-10 + tilt, -44, 2, 2, '#ff2543')
   box(-11 + tilt, -45, 1, 1, cream)
   glow(floor(phase * 4) % 2 ? 2 : 5, -39, 6, '#ffe846aa')
-}
-
-// The top row contains typing, greeting and coffee poses. The lower row contains
-// CT at rest, CT begging, and the bag. Positions are in logical yard coordinates.
-export function developer(p: Pen, atlas: HTMLImageElement, t: number, greet: boolean) {
-  const coffee = !greet && t % 10 > 7.5
-  const column = greet ? 1 : coffee ? 2 : 0
-  const y = round(sin(t * 2) * 0.65)
-  p.c.drawImage(atlas, column * 512, 0, 512, 512, -33, -62 + y, 66, 64)
-  if (greet) {
-    p.heart(-19, -54 + sin(t * 6))
-    p.star(-23, -44 + sin(t * 6), 1)
-  } else if (coffee) {
-    for (let i = 0; i < 4; i++)
-      p.box(-15 + sin(t * 4 + i), -41 - ((t * 8 + i * 3) % 12), 2, 1, '#fff4d89c')
-  } else {
-    const key = round(sin(t * 15))
-    p.box(3, -20 + key, 3, 1, '#ffbd89')
-    p.glow(-7, -23, 12 + sin(t * 4) * 3, '#8bffff40')
-  }
-}
-export function companion(p: Pen, atlas: HTMLImageElement, t: number, happy: boolean) {
-  const x = happy ? 512 : 0
-  const lift = happy ? 1 : round(sin(t * 3) * 0.7)
-  p.c.drawImage(atlas, x + 70, 560, 390, 430, -17, -39 + lift, 34, 37)
-  if (!happy) p.glow(2, -12, 3 + sin(t * 6), '#47daff70')
-}
-export function backpack(p: Pen, atlas: HTMLImageElement, t: number, opened: boolean) {
-  const y = opened ? -3 : 0
-  p.c.drawImage(atlas, 1080, 560, 400, 420, -15, -36 + y, 30, 32)
-  if (opened) {
-    p.oval(0, -32, 10, 3, '#371435')
-    p.oval(0, -32, 8, 2, '#ffbb5a')
-    p.glow(0, -36, 17, '#ffb63b99')
-    p.heart(0, -46 + sin(t * 6))
-    p.star(-8, -41, 1)
-  }
 }

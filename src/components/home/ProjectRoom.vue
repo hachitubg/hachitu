@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import PixelArt from './PixelArt.vue'
 import { homepageProjectLinks } from '@/data/homepage'
 </script>
 <template>
   <section class="projects">
-    <div class="studio" aria-hidden="true" />
+    <div class="studio"><PixelArt art="room" /></div>
     <div class="shelf">
       <h2>Dự án của Tú</h2>
       <a
@@ -26,9 +27,11 @@ import { homepageProjectLinks } from '@/data/homepage'
   background: linear-gradient(135deg, #472439, #22152e);
 }
 .studio {
-  background:
-    linear-gradient(90deg, transparent 90%, #30182a77),
-    url(/world/room.webp) center/cover;
+  position: relative;
+}
+.studio canvas {
+  position: absolute;
+  inset: 0;
 }
 .shelf {
   display: grid;
@@ -43,11 +46,13 @@ a {
   display: flex;
   align-items: center;
   gap: 14px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid #855043;
   background: #20132d;
   box-shadow: 0 3px #170e22;
-  font-weight: 700;
+  font:
+    22px/1 VT323,
+    monospace;
   padding: 11px 14px;
 }
 a:hover {

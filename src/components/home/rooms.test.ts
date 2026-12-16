@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, shallowMount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { homepageProjectLinks } from '@/data/homepage'
 import { PERSONAL_EMAIL, PERSONAL_PHONE, PERSONAL_FACEBOOK_URL } from '@/data/constants'
@@ -9,7 +9,7 @@ import { inventory } from './world'
 
 describe('yard destinations', () => {
   it('shows only public contact channels on the character card', () => {
-    const card = mount(ProfileCard)
+    const card = shallowMount(ProfileCard)
     expect(card.findAll('a').map((link) => link.attributes('href'))).toEqual([
       'mailto:' + PERSONAL_EMAIL,
       'tel:' + PERSONAL_PHONE,
@@ -18,7 +18,7 @@ describe('yard destinations', () => {
     expect(card.find('nav,select').exists()).toBe(false)
   })
   it('keeps the house focused on portfolio links', () => {
-    const room = mount(ProjectRoom)
+    const room = shallowMount(ProjectRoom)
     expect(room.findAll('a').map((link) => link.attributes('href'))).toEqual(
       homepageProjectLinks.map((project) => project.url),
     )

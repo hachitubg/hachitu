@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { approach } from './hero'
 import { layout } from './pixels'
 
 it.each([
@@ -27,3 +28,27 @@ it.each([
     }
   }
 })
+
+it.each(['machine', 'house'] as const)(
+  'walks from the bench to %s and stops there',
+  (destination) => {
+    for (const [w, h] of [
+      [390, 844],
+      [1440, 900],
+      [844, 390],
+    ] as const) {
+      const stage = layout(w, h)
+      const start = approach(stage, destination, 0)
+      const end = approach(stage, destination, 1)
+      expect([start.x, start.y]).toEqual([stage.seat, stage.base])
+      expect(end.x).toBe(stage.actors[destination].x + (destination === 'house' ? -15 : 34))
+      expect(end.y).toBe(stage.actors[destination].y + 6)
+      expect(approach(stage, destination, 2)).toEqual(end)
+      for (let i = 0; i <= 10; i++) {
+        const step = approach(stage, destination, i / 10)
+        expect(step.y).toBeLessThan(stage.h)
+        expect(step.y).toBeGreaterThan(60)
+      }
+    }
+  },
+)
