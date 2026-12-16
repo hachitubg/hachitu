@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelIcon from '@/components/home/PixelIcon.vue'
 import {
   computed,
   defineAsyncComponent,
@@ -1314,11 +1315,9 @@ onScopeDispose(() => {
     <div v-if="!collageOpen" class="camera-phone" :class="{ 'inline-editing': inlineEditor }">
       <header class="app-top">
         <RouterLink to="/" class="chrome-button" aria-label="Về trang chủ"
-          ><Icon icon="lucide:arrow-left" class="size-5"
-        /></RouterLink>
-        <div class="app-brand">
-          HACHI<span>{{ area === 'camera' ? 'CAMERA' : 'STUDIO' }}</span>
-        </div>
+          ><span aria-hidden="true">←</span></RouterLink
+        >
+        <div class="app-brand"><PixelIcon name="camera" /> HACHI Studio</div>
         <button
           v-if="mode === 'photo' || mode === 'video'"
           class="top-save"
@@ -1423,41 +1422,7 @@ onScopeDispose(() => {
           <div v-if="grid || cropEditing" class="composition-grid" aria-hidden="true">
             <i /><i /><i /><i />
           </div>
-          <div v-if="mode === 'demo'" class="camera-start">
-            <span class="start-mark"><Icon icon="lucide:aperture" class="size-10" /></span>
-            <h1>
-              {{ area === 'camera' ? 'Mỗi khoảnh khắc.' : 'Một tấm ảnh.' }}<br />{{
-                area === 'camera' ? 'Một màu riêng.' : 'Câu chuyện của bạn.'
-              }}
-            </h1>
-            <p>
-              {{
-                area === 'camera'
-                  ? looks.length + ' màu. Chọn, ngắm và chụp.'
-                  : 'Màu, chữ và khung hình trong một studio.'
-              }}
-            </p>
-            <button
-              v-if="area === 'camera'"
-              class="start-camera"
-              :disabled="busy"
-              @click="openCamera"
-            >
-              <Icon icon="lucide:camera" class="size-5" />{{ busy ? 'Đang mở…' : 'Mở camera' }}
-            </button>
-            <button v-else class="start-camera" :disabled="busy" @click="chooseImage">
-              <Icon icon="lucide:image-plus" class="size-5" />Chọn ảnh hoặc video
-            </button>
-            <button
-              v-if="area === 'camera'"
-              class="start-import"
-              :disabled="busy"
-              @click="switchArea('studio')"
-            >
-              Chỉnh ảnh trong Studio <Icon icon="lucide:arrow-up-right" class="size-4" />
-            </button>
-            <small>Khung minh họa màu</small>
-          </div>
+
           <div v-if="mode !== 'demo'" class="frame-badges">
             <span
               ><i v-if="mode === 'camera'" />{{
@@ -1482,6 +1447,36 @@ onScopeDispose(() => {
           <Icon icon="lucide:loader-circle" class="size-7 animate-spin" />{{
             lutLoading ? 'Đang tải màu film…' : 'Đang chuẩn bị…'
           }}
+        </div>
+        <div v-if="mode === 'demo'" class="camera-start">
+          <h1>{{ area === 'camera' ? 'Chụp ảnh' : 'Chỉnh ảnh và video' }}</h1>
+          <p>
+            {{
+              area === 'camera'
+                ? 'Chọn màu trước khi chụp hoặc tải ảnh có sẵn.'
+                : 'Chọn tệp để chỉnh màu, cắt ảnh và thêm chữ.'
+            }}
+          </p>
+          <button
+            v-if="area === 'camera'"
+            class="start-camera"
+            :disabled="busy"
+            @click="openCamera"
+          >
+            <Icon icon="lucide:camera" class="size-5" />{{ busy ? 'Đang mở…' : 'Mở camera' }}
+          </button>
+          <button v-else class="start-camera" :disabled="busy" @click="chooseImage">
+            <Icon icon="lucide:image-plus" class="size-5" />Chọn ảnh hoặc video
+          </button>
+          <button
+            v-if="area === 'camera'"
+            class="start-import"
+            :disabled="busy"
+            @click="switchArea('studio')"
+          >
+            Chỉnh ảnh trong Studio <Icon icon="lucide:arrow-up-right" class="size-4" />
+          </button>
+          <small>Khung minh họa màu</small>
         </div>
       </main>
 
@@ -2213,7 +2208,7 @@ onScopeDispose(() => {
 <style scoped>
 .studio-app {
   min-height: 100svh;
-  background: var(--color-bg-deep);
+  background-color: var(--color-bg-deep);
   color: var(--color-text-primary);
   display: grid;
   place-items: center;
@@ -2232,7 +2227,7 @@ onScopeDispose(() => {
   gap: 6px;
   min-height: 36px;
   color: var(--color-accent-coral);
-  font-size: 11px;
+  font-size: 12px;
 }
 .crop-dock .ratio-choices {
   gap: 5px;
@@ -2297,7 +2292,7 @@ onScopeDispose(() => {
   gap: 7px;
   min-height: 42px;
   padding: 10px 12px;
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid var(--color-border-default);
   color: var(--color-accent-coral);
   background: var(--color-bg-elevated);
@@ -2306,13 +2301,13 @@ onScopeDispose(() => {
   background: transparent;
 }
 .auto-color-note {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--color-text-secondary);
   margin-bottom: 12px;
 }
 .lut-credits {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--color-text-dim);
   margin-top: 16px;
@@ -2351,7 +2346,7 @@ onScopeDispose(() => {
   font-size: 12px;
 }
 .studio-tools-grid span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--color-text-secondary);
   line-height: 1.5;
 }
@@ -2405,7 +2400,7 @@ onScopeDispose(() => {
   border: 1px solid var(--color-border-default);
   padding: 12px 8px;
   min-height: 44px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .background-options button[aria-pressed='true'] {
   color: var(--color-accent-coral);
@@ -2435,7 +2430,7 @@ onScopeDispose(() => {
   gap: 4px;
   min-height: 44px;
   padding: 8px 6px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .erase-dock .erase-apply {
   color: var(--color-bg-surface);
@@ -2459,7 +2454,7 @@ onScopeDispose(() => {
   margin-left: auto;
 }
 .custom-grade p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--color-text-dim);
   margin-top: 10px;
@@ -2481,7 +2476,7 @@ onScopeDispose(() => {
   padding: 10px 12px;
   background: var(--color-accent-coral);
   color: var(--color-bg-surface);
-  font-size: 11px;
+  font-size: 12px;
 }
 .saved-recipes {
   display: flex;
@@ -2499,7 +2494,7 @@ onScopeDispose(() => {
 .saved-recipes button {
   min-height: 38px;
   padding: 8px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .makeup-loading {
   display: flex;
@@ -2514,7 +2509,7 @@ onScopeDispose(() => {
   font-size: 13px;
 }
 .makeup-loading span {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   max-width: 300px;
 }
@@ -2525,7 +2520,7 @@ onScopeDispose(() => {
   justify-content: space-between;
   gap: 12px;
   margin: 8px 0 12px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .makeup-actions > span,
 .makeup-presets > button:first-child {
@@ -2566,7 +2561,7 @@ onScopeDispose(() => {
   outline-offset: 2px;
 }
 .makeup-note {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--color-text-dim);
   margin: 12px 0 0;
@@ -2592,19 +2587,12 @@ onScopeDispose(() => {
   padding: 8px 16px;
 }
 .app-brand {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  --size: 26px;
   display: flex;
-  align-items: baseline;
-  gap: 7px;
-}
-.app-brand span {
-  font-size: 9px;
-  font-weight: 500;
-  color: var(--color-accent-coral);
-  letter-spacing: 0.2em;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
 }
 .chrome-button,
 .dock-button {
@@ -2666,7 +2654,7 @@ onScopeDispose(() => {
   justify-content: space-between;
   gap: 12px;
   padding: 0 10px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--color-text-dim);
 }
 .camera-color-bar button {
@@ -2690,7 +2678,7 @@ onScopeDispose(() => {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   min-height: 44px;
   padding: 8px;
   color: var(--color-accent-coral);
@@ -2798,7 +2786,7 @@ onScopeDispose(() => {
   justify-content: space-between;
   color: var(--color-bg-surface);
   pointer-events: none;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.1em;
 }
 .frame-badges span {
@@ -2822,13 +2810,11 @@ onScopeDispose(() => {
   justify-content: center;
   flex-direction: column;
   padding: 32px;
-  background: color-mix(in srgb, var(--color-text-primary) 25%, transparent);
+  background: linear-gradient(145deg, #261e39b8, #342755e3);
   color: var(--color-bg-surface);
   text-align: center;
 }
-.start-mark {
-  margin-bottom: 24px;
-}
+
 .camera-start h1 {
   font-family: var(--font-display);
   font-size: clamp(24px, 5vw, 34px);
@@ -2837,7 +2823,8 @@ onScopeDispose(() => {
   line-height: 1.15;
 }
 .camera-start p {
-  font-size: 12px;
+  font-size: 15px;
+  max-width: 290px;
   margin: 14px 0 28px;
   opacity: 0.85;
 }
@@ -2851,19 +2838,19 @@ onScopeDispose(() => {
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 15px;
 }
 .start-import {
   display: flex;
   gap: 6px;
   align-items: center;
   padding: 14px;
-  font-size: 11px;
+  font-size: 15px;
 }
 .camera-start small {
   position: absolute;
   bottom: 16px;
-  font-size: 9px;
+  font-size: 12px;
   opacity: 0.65;
 }
 .camera-dock {
@@ -2889,7 +2876,7 @@ onScopeDispose(() => {
   color: var(--color-text-secondary);
 }
 .tool-shortcuts button > span:last-of-type {
-  font-size: 9px;
+  font-size: 12px;
 }
 .type-icon {
   font-family: Georgia, serif;
@@ -2946,14 +2933,14 @@ onScopeDispose(() => {
 }
 .dock-hint {
   color: var(--color-text-dim);
-  font-size: 9px;
+  font-size: 12px;
   text-align: center;
   margin: 10px 0 0;
 }
 .app-feedback {
   flex-shrink: 0;
   padding: 8px 16px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   background: var(--color-bg-elevated);
   color: var(--color-accent-sky);
@@ -2972,7 +2959,7 @@ onScopeDispose(() => {
   padding: 10px 14px;
   color: var(--color-bg-surface);
   background: color-mix(in srgb, var(--color-text-primary) 70%, transparent);
-  font-size: 11px;
+  font-size: 12px;
   min-height: 44px;
 }
 .loading-mask {
@@ -3096,7 +3083,7 @@ onScopeDispose(() => {
   white-space: nowrap;
   min-height: 36px;
   padding: 8px 10px;
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid var(--color-border-default);
 }
 .collection-tabs button.active {
@@ -3120,7 +3107,7 @@ onScopeDispose(() => {
 }
 .film-look > span {
   display: block;
-  font-size: 9px;
+  font-size: 12px;
   margin-top: 6px;
 }
 .film-look.active > div {
@@ -3140,7 +3127,7 @@ onScopeDispose(() => {
   flex-direction: column;
   gap: 4px;
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   margin: 6px 0 14px;
 }
 .look-description strong {
@@ -3151,7 +3138,7 @@ onScopeDispose(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
   margin: 10px 0 0;
 }
 .slider-label span {
@@ -3204,7 +3191,7 @@ input[type='range'] {
   min-height: 38px;
   min-width: 34px;
   padding: 8px;
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid var(--color-border-default);
 }
 .align-choices button {
@@ -3265,7 +3252,7 @@ input[type='range'] {
   align-items: center;
   gap: 10px;
   margin-top: 8px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--color-text-dim);
 }
 .delete-text,
@@ -3277,7 +3264,7 @@ input[type='range'] {
   min-height: 40px;
   padding: 8px;
   color: var(--color-accent-coral);
-  font-size: 11px;
+  font-size: 12px;
 }
 .ratio-choices {
   display: flex;
@@ -3292,7 +3279,7 @@ input[type='range'] {
   gap: 7px;
   padding: 12px 6px;
   min-height: 44px;
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid var(--color-border-default);
 }
 .ratio-choices button.active {
@@ -3372,6 +3359,125 @@ a:focus-visible {
   .editor-sheet[open],
   .animate-spin {
     animation: none;
+  }
+}
+@media (min-width: 540px) and (min-height: 720px) {
+  .camera-phone {
+    height: min(94dvh, 920px);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--panel-radius);
+    box-shadow: var(--panel-shadow);
+  }
+}
+@media (max-height: 650px) {
+  .camera-start small,
+  .camera-start p {
+    display: none;
+  }
+  .camera-start {
+    padding: 8px;
+    overflow: auto;
+    justify-content: safe center;
+  }
+  .camera-start h1 {
+    font-size: 20px;
+    margin-bottom: 12px;
+  }
+  .start-import {
+    padding: 9px;
+  }
+  .app-top {
+    height: 50px;
+  }
+}
+@media (max-width: 360px) {
+  .app-top {
+    padding-inline: 6px;
+  }
+  .app-brand {
+    font-size: 14px;
+  }
+}
+
+.workspace-switch button {
+  font-size: 14px;
+  white-space: nowrap;
+  padding-inline: 12px;
+  min-height: 42px;
+}
+@media (max-width: 420px) {
+  .workspace-switch {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  .workspace-switch button {
+    flex: 1;
+    padding-inline: 2px;
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (min-width: 920px) and (min-height: 650px) {
+  .camera-phone:not(.inline-editing) {
+    width: min(860px, 95vw);
+  }
+  .camera-phone:not(.inline-editing) .camera-dock {
+    width: min(540px, 100%);
+    margin-inline: auto;
+  }
+}
+@media (max-height: 500px) and (min-width: 540px) {
+  .studio-app {
+    padding: 0;
+  }
+  .camera-phone:not(.inline-editing) {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(40vw, 320px);
+    grid-template-rows: 50px minmax(0, 1fr);
+    border: 0;
+  }
+  .camera-phone:not(.inline-editing) .app-top {
+    grid-area: 1/1;
+  }
+  .camera-phone:not(.inline-editing) .workspace-switch {
+    grid-area: 1/2;
+    gap: 2px;
+    padding: 4px;
+  }
+  .workspace-switch button {
+    padding: 4px;
+    font-size: 13px;
+    flex: 1;
+  }
+  .workspace-switch svg {
+    display: none;
+  }
+  .camera-phone:not(.inline-editing) .camera-stage {
+    grid-area: 2/1;
+  }
+  .camera-dock {
+    grid-area: 2/2;
+    overflow: auto;
+    align-self: center;
+    max-height: 100%;
+    padding: 10px;
+  }
+  .tool-shortcuts {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .app-feedback {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    max-width: 55%;
+    z-index: 1;
+  }
+  .editor-sheet {
+    bottom: 0;
   }
 }
 </style>

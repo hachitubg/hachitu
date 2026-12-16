@@ -25,13 +25,12 @@ function formatDate(ts: number): string {
 
 <template>
   <div>
-    <div class="mb-8 flex items-center justify-between">
+    <div class="mb-4 flex flex-wrap gap-3 items-center justify-between">
       <div class="flex items-center gap-2">
-        <span class="font-display text-sm tracking-widest text-accent-coral">//</span>
-        <h2 class="font-display text-2xl font-semibold text-text-primary">Danh sách giải đấu</h2>
+        <h2 class="font-display text-lg font-semibold text-text-primary">Các giải đấu</h2>
       </div>
       <button
-        class="inline-flex items-center gap-2 border border-accent-coral bg-accent-coral/10 px-5 py-2.5 text-sm font-semibold text-accent-coral transition hover:bg-accent-coral/20"
+        class="inline-flex items-center gap-2 border border-accent-coral bg-accent-coral px-4 py-3 text-sm font-semibold text-white transition hover:brightness-95"
         @click="emit('navigate', 'create')"
       >
         <Icon icon="lucide:plus" class="size-4" />

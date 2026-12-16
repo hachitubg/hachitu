@@ -87,14 +87,14 @@ function randomize() {
 }
 .avatar-current small {
   display: block;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--color-text-dim);
   margin-top: 4px;
 }
 .avatar-current > button {
   padding: 8px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .avatar-style-tabs {
   display: flex;
@@ -104,7 +104,7 @@ function randomize() {
 }
 .avatar-style-tabs button {
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 12px;
   min-height: 36px;
   padding: 6px 10px;
 }
@@ -135,19 +135,20 @@ function randomize() {
 }
 .avatar-picker-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-top: 10px;
 }
 .avatar-picker-footer a {
-  font-size: 9px;
+  font-size: 12px;
   color: var(--color-text-dim);
   line-height: 1.6;
-  max-width: 145px;
+  max-width: 100%;
   text-align: right;
 }
 .avatar-picker-footer > button {
-  font-size: 10px;
+  font-size: 12px;
 }
 </style>

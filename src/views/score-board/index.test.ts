@@ -96,7 +96,7 @@ describe('Automatic last-unentered score', () => {
     await score('An').setValue('10')
     await score('Bình').setValue('-3')
     await score('Chi').setValue('5')
-    await click('XÁC NHẬN VÁN')
+    await click('Xác nhận ván')
     expect(board.text()).not.toContain('Đã tự điền')
     expect(score('Dũng').element.value).toBe('0')
     await score('Dũng').setValue('4')

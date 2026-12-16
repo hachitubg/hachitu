@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Icon } from '@iconify/vue'
+import ToolHeading from '@/components/ToolHeading.vue'
 import { onMounted } from 'vue'
-import { RouterLink } from 'vue-router'
+
 import type { TournamentFormat } from './types'
 import TournamentCreate from './components/TournamentCreate.vue'
 import TournamentDetail from './components/TournamentDetail.vue'
@@ -135,28 +135,20 @@ function handleSetAdvancePerGroup(count: number) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-bg-deep">
-    <div class="mx-auto max-w-5xl px-6 py-8">
-      <!-- Back to home -->
-      <RouterLink
-        to="/"
-        class="mb-8 inline-flex items-center gap-2 border border-border-default bg-bg-surface px-5 py-2.5 text-sm text-text-secondary transition hover:border-accent-coral hover:text-text-primary"
+  <div class="workbench min-h-screen bg-bg-deep">
+    <div class="mx-auto max-w-5xl px-4 py-5">
+      <ToolHeading
+        v-if="currentView === 'list'"
+        icon="cup"
+        title="Quản lý giải đấu"
+        description="Chia bảng, nhập kết quả và theo dõi từng vòng đấu."
+      />
+      <div
+        class="tournament-content"
+        :class="{
+          'mx-auto max-w-2xl rounded-2xl bg-bg-surface p-4 sm:p-7': currentView === 'create',
+        }"
       >
-        ← Về trang chủ
-      </RouterLink>
-
-      <!-- Title -->
-      <div class="mb-10 animate-fade-up">
-        <h1 class="font-display text-4xl font-bold tracking-tight text-text-primary md:text-5xl">
-          Quản Lý <span class="text-accent-coral">Giải Đấu</span>
-        </h1>
-        <p class="mt-3 text-text-secondary">
-          Tạo giải, chia bảng tự động, nhập kết quả và theo dõi tiến trình thi đấu.
-        </p>
-      </div>
-
-      <!-- Views -->
-      <div class="animate-fade-up animate-delay-2">
         <TournamentList
           v-if="currentView === 'list'"
           :tournaments="tournaments"
@@ -190,39 +182,6 @@ function handleSetAdvancePerGroup(count: number) {
           :mosconi-score="currentTournament ? getMosconiScore(currentTournament) : { A: 0, B: 0 }"
         />
       </div>
-
-      <!-- ── Footer signature ────────────────────────────────── -->
-      <footer class="mt-auto border-t border-border-default/50 bg-bg-surface/30">
-        <div class="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div class="flex items-center gap-3">
-            <span class="font-display text-xs tracking-widest text-text-dim">//</span>
-            <div>
-              <p class="font-display text-sm font-semibold text-text-secondary">Hachi Tu</p>
-              <p class="text-xs text-text-dim">Tác giả</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <a
-              href="https://github.com/hachitubg"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="flex items-center gap-1.5 border border-border-default px-3 py-1.5 text-xs text-text-dim transition hover:border-text-secondary hover:text-text-secondary"
-            >
-              <Icon icon="lucide:github" class="size-3.5" />
-              GitHub
-            </a>
-            <a
-              href="https://www.facebook.com/tuhachiz/"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="flex items-center gap-1.5 border border-border-default px-3 py-1.5 text-xs text-text-dim transition hover:border-accent-sky hover:text-accent-sky"
-            >
-              <Icon icon="lucide:facebook" class="size-3.5" />
-              Facebook
-            </a>
-          </div>
-        </div>
-      </footer>
     </div>
   </div>
 </template>

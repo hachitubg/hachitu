@@ -139,7 +139,7 @@ function copyIconName(prefix: string, icon: string) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-bg-deep text-text-primary font-body">
+  <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
       <!-- Hero -->
       <header class="mb-16 text-center">

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RoomMode from '@/components/RoomMode.vue'
+import PixelIcon from '@/components/home/PixelIcon.vue'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -40,12 +42,6 @@ const mode = ref<'create' | 'join'>('join')
 const invitedCode = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase()
 const invitation = ref(/^[A-Z0-9]{6}$/.test(invitedCode))
 const code = ref(invitedCode)
-function createRoomMode() {
-  mode.value = 'create'
-}
-function joinRoomMode() {
-  mode.value = 'join'
-}
 function editRoomCode() {
   invitation.value = false
 }
@@ -333,7 +329,7 @@ async function enter() {
     !name.value.trim() ||
     (mode.value === 'join' && !/^[A-Z0-9]{6}$/.test(code.value.trim().toUpperCase()))
   ) {
-    error.value = 'Hãy nhập tên và mã phòng gồm 6 ký tự.'
+    error.value = 'Nhập tên và mã phòng gồm 6 ký tự.'
     return
   }
   await send(mode.value === 'create' ? 'create' : 'join', {
@@ -509,8 +505,8 @@ function handleDialogClick(event: MouseEvent) {
 <template>
   <div class="ww-app" :class="{ 'ww-night': state?.phase === 'night', 'ww-dark': deathWaiting }">
     <header class="ww-header">
-      <RouterLink to="/" aria-label="Về trang chủ"><Icon icon="lucide:arrow-left" /></RouterLink
-      ><span class="ww-brand">HACHI<span>WEREWOLF</span></span>
+      <RouterLink to="/" aria-label="Về trang chủ"><span aria-hidden="true">←</span></RouterLink
+      ><span class="ww-brand" :class="{ compact: state }"><PixelIcon name="wolf" />Ma Sói</span>
       <div class="ww-header-actions">
         <span
           class="connection"
@@ -554,12 +550,8 @@ function handleDialogClick(event: MouseEvent) {
 
     <main v-if="!state" class="ww-entry">
       <section class="entry-story">
-        <span class="eyebrow">MỘT NGÔI LÀNG · NHIỀU BÍ MẬT</span>
-        <h1>Đêm xuống.<br /><em>Ai là Sói?</em></h1>
-        <p>
-          Gặp nhau quanh một bàn. Giữ bí mật trên một lá bài. Một người quản trò dẫn cả làng qua
-          đêm.
-        </p>
+        <h1>Ma Sói</h1>
+        <p>Nhập mã để vào làng hoặc tạo phòng nếu bạn là quản trò.</p>
         <div class="card-fan">
           <RoleCard :role="roleById('seer')" compact /><RoleCard
             :role="roleById('werewolf')"
@@ -568,26 +560,14 @@ function handleDialogClick(event: MouseEvent) {
         </div>
       </section>
       <form class="entry-form" @submit.prevent="enter">
-        <div class="entry-options-row">
-          <button v-if="mode === 'create'" type="button" class="entry-back" @click="joinRoomMode">
-            <Icon icon="lucide:arrow-left" />Vào phòng
-          </button>
-          <span v-else class="eyebrow">DÀNH CHO NGƯỜI CHƠI</span>
-          <details class="entry-options">
-            <summary><Icon icon="lucide:settings-2" />Tùy chọn</summary>
-            <div>
-              <button type="button" @click="createRoomMode">
-                <Icon icon="lucide:crown" />Tạo phòng · Làm quản trò</button
-              ><button v-if="mode === 'create'" type="button" @click="joinRoomMode">
-                Vào phòng có sẵn
-              </button>
-            </div>
-          </details>
-        </div>
-        <span class="eyebrow">{{
-          mode === 'create' ? 'BẠN DẪN DẮT CÂU CHUYỆN' : 'MỖI NGƯỜI MỘT ĐIỆN THOẠI'
-        }}</span>
-        <h2>{{ mode === 'create' ? 'Mở một buổi chơi' : 'Một chỗ quanh bàn' }}</h2>
+        <RoomMode v-model="mode" :disabled="busy" />
+        <p class="entry-help">
+          {{
+            mode === 'create'
+              ? 'Bạn sẽ làm quản trò và chia bài cho người chơi.'
+              : 'Nhập mã 6 ký tự do quản trò cung cấp.'
+          }}
+        </p>
         <label for="ww-name">Tên của bạn</label
         ><input
           id="ww-name"
@@ -614,7 +594,14 @@ function handleDialogClick(event: MouseEvent) {
             minlength="6"
             required
         /></template>
-        <AvatarPicker v-model="avatar" :busy="imageBusy || busy" @upload="avatarPicker?.click()" />
+        <details class="avatar-choices">
+          <summary><PlayerAvatar :value="avatar" />Đổi ảnh đại diện</summary>
+          <AvatarPicker
+            v-model="avatar"
+            :busy="imageBusy || busy"
+            @upload="avatarPicker?.click()"
+          />
+        </details>
         <input ref="avatarPicker" type="file" accept="image/*" hidden @change="avatarFile" /><button
           class="ww-primary"
           :disabled="
@@ -637,7 +624,7 @@ function handleDialogClick(event: MouseEvent) {
     <main v-else-if="state.phase === 'lobby'" class="ww-lobby">
       <section class="lobby-intro">
         <span class="eyebrow">{{ state.host ? 'BẠN LÀ QUẢN TRÒ' : 'BẠN LÀ NGƯỜI CHƠI' }}</span>
-        <h1>Chào mừng<br /><em>về làng.</em></h1>
+        <h1>Phòng chờ</h1>
         <p>{{ readyCount }}/{{ people.length }} người đã sẵn sàng · quản trò không nhận bài</p>
         <p v-if="state.cardsOnly" class="fineprint">
           Dùng bộ bài · Quản trò ghi diễn biến, người chết và kết quả.

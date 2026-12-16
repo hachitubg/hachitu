@@ -45,8 +45,9 @@ const modelOptions = computed(() => [
   ...freeModels.value.filter((model) => model.id !== 'openrouter/free'),
 ])
 
-const selectedModelMeta = computed(() =>
-  modelOptions.value.find((model) => model.id === selectedModel.value) ?? modelOptions.value[0],
+const selectedModelMeta = computed(
+  () =>
+    modelOptions.value.find((model) => model.id === selectedModel.value) ?? modelOptions.value[0],
 )
 
 const prioritizedFreeModels = computed(() =>
@@ -216,12 +217,10 @@ async function loadModels() {
   try {
     const response = await fetchFreeModels()
     freeModels.value = response.models
-  }
-  catch (error) {
+  } catch (error) {
     loadError.value =
       error instanceof Error ? error.message : 'Không tải được danh sách model miễn phí'
-  }
-  finally {
+  } finally {
     isLoadingModels.value = false
   }
 }
@@ -264,17 +263,13 @@ async function sendMessage() {
 
     const modelLabel = response.model || selectedModel.value
     await startTypingAnimation(modelLabel, answer)
-  }
-  catch (error) {
+  } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       sendError.value = 'Đã dừng yêu cầu hiện tại.'
+    } else {
+      sendError.value = error instanceof Error ? error.message : 'Không gửi được tin nhắn tới AI'
     }
-    else {
-      sendError.value =
-        error instanceof Error ? error.message : 'Không gửi được tin nhắn tới AI'
-    }
-  }
-  finally {
+  } finally {
     if (activeRequestController.value === controller) {
       activeRequestController.value = null
     }
@@ -294,8 +289,7 @@ function clearChat() {
     {
       id: crypto.randomUUID(),
       role: 'assistant',
-      content:
-        'Phiên chat đã được làm mới. Chọn một model miễn phí rồi gửi câu hỏi tiếp theo.',
+      content: 'Phiên chat đã được làm mới. Chọn một model miễn phí rồi gửi câu hỏi tiếp theo.',
       modelLabel: selectedModel.value,
     },
   ]
@@ -315,7 +309,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-bg-deep text-text-primary font-body">
+  <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
     <div class="mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-6">
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section class="order-1 animate-fade-up">
@@ -374,7 +368,9 @@ onMounted(() => {
                     </span>
                   </div>
 
-                  <p class="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-text-primary">
+                  <p
+                    class="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-text-primary"
+                  >
                     {{ bubble.content }}
                     <span
                       v-if="isAnimatingResponse && bubble.id === typingBubbleId"
@@ -517,8 +513,12 @@ onMounted(() => {
       class="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(47,36,31,0.35)] px-4 py-4 sm:items-center"
       @click.self="isConfigOpen = false"
     >
-      <div class="w-full max-w-lg border border-border-default bg-bg-surface shadow-[0_20px_60px_rgba(47,36,31,0.18)]">
-        <div class="flex items-center justify-between gap-3 border-b border-border-default px-5 py-4">
+      <div
+        class="w-full max-w-lg border border-border-default bg-bg-surface shadow-[0_20px_60px_rgba(47,36,31,0.18)]"
+      >
+        <div
+          class="flex items-center justify-between gap-3 border-b border-border-default px-5 py-4"
+        >
           <div>
             <p class="text-[11px] uppercase tracking-[0.18em] text-accent-coral">Settings</p>
             <p class="mt-1 font-display text-2xl text-text-primary">Thông tin app</p>

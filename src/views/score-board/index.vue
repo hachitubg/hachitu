@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ToolSheet from '@/components/ToolSheet.vue'
+import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, watch, watchEffect } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useLocalStorage } from '@vueuse/core'
@@ -446,20 +448,26 @@ const MEDAL = ['🥇', '🥈', '🥉']
 </script>
 
 <template>
-  <div class="min-h-screen bg-bg-deep text-text-primary font-body">
+  <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
     <!-- ══════════════════════════════════════════════════════════════
          SETUP SCREEN
     ════════════════════════════════════════════════════════════════ -->
-    <div v-if="session.phase === 'setup'" class="max-w-lg mx-auto px-4 py-10">
-      <h1 class="font-display text-3xl font-bold text-accent-coral mb-1">Bảng Điểm Nhóm</h1>
-      <p class="text-text-dim text-sm mb-8">Tính điểm theo ván cho mọi trò chơi</p>
+    <div v-if="session.phase === 'setup'" class="tool-start">
+      <ToolHeading
+        icon="score"
+        title="Bảng điểm nhóm"
+        description="Thêm người chơi rồi ghi điểm theo từng ván."
+      />
 
       <!-- Session name -->
       <div class="mb-6">
-        <label class="block text-text-dim text-xs mb-1 font-display tracking-wide"
-          >TÊN PHIÊN (tùy chọn)</label
+        <label
+          for="session-name"
+          class="block text-text-dim text-xs mb-1 font-display tracking-wide"
+          >Tên phiên (tùy chọn)</label
         >
         <input
+          id="session-name"
           v-model="setupName"
           type="text"
           placeholder="VD: Tiến Lên tối thứ 6..."
@@ -471,11 +479,11 @@ const MEDAL = ['🥇', '🥈', '🥉']
       <div class="mb-6">
         <div class="flex items-center justify-between mb-3">
           <label class="text-text-dim text-xs font-display tracking-wide"
-            >NGƯỜI CHƠI ({{ setupPlayers.length }}/10)</label
+            >Người chơi ({{ setupPlayers.length }}/10)</label
           >
           <button
             v-if="setupPlayers.length < 10"
-            class="flex items-center gap-1 text-xs text-accent-sky hover:text-text-primary transition"
+            class="flex items-center gap-1 min-h-10 px-3 bg-bg-elevated text-sm font-semibold text-accent-coral"
             @click="addSetupPlayer"
           >
             <Icon icon="lucide:plus" class="size-3.5" />
@@ -485,7 +493,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
 
         <div class="space-y-2">
           <div
-            v-for="p in setupPlayers"
+            v-for="(p, index) in setupPlayers"
             :key="p.id"
             class="border border-border-default bg-bg-surface"
             :class="colorPickerOpen === p.id ? 'border-accent-coral' : ''"
@@ -495,18 +503,21 @@ const MEDAL = ['🥇', '🥈', '🥉']
               <button
                 class="size-7 rounded-full border-2 border-white shadow-sm shrink-0 transition hover:scale-110 ring-offset-1"
                 :class="colorPickerOpen === p.id ? 'ring-2 ring-accent-coral' : ''"
+                :aria-label="'Chọn màu người chơi ' + (index + 1)"
                 :style="{ backgroundColor: p.color }"
                 @click="colorPickerOpen = colorPickerOpen === p.id ? null : p.id"
               />
               <input
                 v-model="p.name"
+                :aria-label="'Người chơi ' + (index + 1)"
                 type="text"
-                :placeholder="`Người chơi ${setupPlayers.indexOf(p) + 1}`"
-                class="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-dim focus:outline-none"
+                :placeholder="`Người chơi ${index + 1}`"
+                class="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-dim focus:outline-none"
               />
               <button
                 v-if="setupPlayers.length > 2"
-                class="text-text-dim hover:text-accent-coral transition shrink-0"
+                class="grid place-items-center size-9 text-text-dim hover:text-accent-coral transition shrink-0"
+                :aria-label="'Xóa người chơi ' + (index + 1)"
                 @click="removeSetupPlayer(p.id)"
               >
                 <Icon icon="lucide:x" class="size-4" />
@@ -519,6 +530,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
             >
               <button
                 v-for="hex in PALETTE"
+                :aria-label="`Màu ${hex}`"
                 :key="hex"
                 class="size-7 rounded-full border-2 transition hover:scale-110 focus:outline-none"
                 :class="
@@ -540,7 +552,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
 
       <!-- Config -->
       <div class="mb-8 border border-border-default bg-bg-surface p-4">
-        <p class="text-text-dim text-xs font-display tracking-wide mb-3">CẤU HÌNH</p>
+        <p class="text-text-dim text-xs font-display tracking-wide mb-3">Cài đặt</p>
         <label class="flex items-center gap-3 cursor-pointer mb-2.5">
           <div
             class="w-10 h-5 rounded-full transition-colors relative"
@@ -574,14 +586,17 @@ const MEDAL = ['🥇', '🥈', '🥉']
         :disabled="!canStart"
         @click="startGame"
       >
-        BẮT ĐẦU CHƠI
+        Bắt đầu chơi
       </button>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════
          PLAY SCREEN
     ════════════════════════════════════════════════════════════════ -->
-    <div v-else-if="session.phase === 'playing'" class="flex flex-col h-dvh max-w-lg mx-auto">
+    <div
+      v-else-if="session.phase === 'playing'"
+      class="score-session flex flex-col h-dvh max-w-3xl mx-auto"
+    >
       <!-- Header -->
       <header
         class="flex items-center justify-between px-4 py-3 border-b border-border-default bg-bg-surface shrink-0"
@@ -637,7 +652,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
             borderLeftWidth: '4px',
             backgroundColor: colorHex(p.color, 0.05),
             flex: '1 1 0',
-            minHeight: '72px',
+            minHeight: '122px',
           }"
         >
           <!-- Hàng trên: tên | điểm | [-/input/+] -->
@@ -647,7 +662,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
               <span
                 class="font-display font-bold leading-tight truncate"
                 :class="nameSizeClass"
-                :style="{ color: p.color }"
+                :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
               >
                 {{ p.name }}
               </span>
@@ -661,7 +676,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
               <span
                 class="font-display font-black tabular-nums leading-none"
                 :class="scoreSizeClass"
-                :style="{ color: p.color }"
+                :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
               >
                 {{ totalScore(p.id).toLocaleString('vi-VN') }}
               </span>
@@ -686,6 +701,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
               <button
                 class="border border-border-default bg-bg-surface flex items-center justify-center text-text-secondary hover:border-accent-coral hover:text-accent-coral transition active:scale-95 select-none"
                 :class="btnSizeClass"
+                :aria-label="'Giảm điểm của ' + p.name"
                 @click="changeInput(p.id, -1)"
               >
                 <Icon icon="lucide:minus" :class="iconSizeClass" />
@@ -707,6 +723,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
               <button
                 class="border border-border-default bg-bg-surface flex items-center justify-center text-text-secondary hover:border-accent-sky hover:text-accent-sky transition active:scale-95 select-none"
                 :class="btnSizeClass"
+                :aria-label="'Tăng điểm của ' + p.name"
                 @click="changeInput(p.id, 1)"
               >
                 <Icon icon="lucide:plus" :class="iconSizeClass" />
@@ -756,7 +773,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
 
       <!-- Footer actions -->
       <div
-        class="flex items-center gap-2 px-4 py-3 border-t border-border-default bg-bg-surface shrink-0"
+        class="round-actions flex items-center gap-2 px-4 py-3 border-t border-border-default bg-bg-surface shrink-0"
       >
         <button
           class="flex items-center gap-1.5 border border-border-default bg-bg-surface px-3 py-2.5 text-sm text-text-secondary hover:border-accent-amber hover:text-accent-amber transition disabled:opacity-40 disabled:cursor-not-allowed"
@@ -764,7 +781,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
           @click="undoLastRound"
         >
           <Icon icon="lucide:undo-2" class="size-4" />
-          Undo
+          Hoàn tác
         </button>
 
         <button
@@ -777,7 +794,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
           :disabled="!canConfirm"
           @click="confirmRound"
         >
-          XÁC NHẬN VÁN {{ session.rounds.length + 1 }}
+          Xác nhận ván {{ session.rounds.length + 1 }}
         </button>
 
         <button
@@ -893,15 +910,21 @@ const MEDAL = ['🥇', '🥈', '🥉']
             class="flex items-center gap-3 px-3 py-2.5 border-b border-border-default last:border-b-0"
             :style="{ borderLeftColor: p.color, borderLeftWidth: '3px' }"
           >
-            <span class="font-display text-sm w-6 text-center shrink-0" :style="{ color: p.color }">
+            <span
+              class="font-display text-sm w-6 text-center shrink-0"
+              :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
+            >
               {{ i < 3 ? MEDAL[i] : i + 1 }}
             </span>
             <span
               class="flex-1 font-display font-semibold text-sm truncate"
-              :style="{ color: p.color }"
+              :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
               >{{ p.name }}</span
             >
-            <span class="font-display font-bold text-base" :style="{ color: p.color }">
+            <span
+              class="font-display font-bold text-base"
+              :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
+            >
               {{ totalScore(p.id).toLocaleString('vi-VN') }}
             </span>
           </div>
@@ -950,324 +973,306 @@ const MEDAL = ['🥇', '🥈', '🥉']
          HISTORY DRAWER
     ════════════════════════════════════════════════════════════════ -->
     <Teleport to="body">
-      <Transition name="sheet">
+      <ToolSheet v-if="showHistory" label="Lịch sử ván" @close="showHistory = false">
         <div
-          v-if="showHistory"
-          class="fixed inset-0 z-50 flex flex-col justify-end"
-          @click.self="showHistory = false"
+          class="bg-bg-deep border-t border-border-default max-h-[85vh] flex flex-col max-w-lg mx-auto w-full"
         >
           <div
-            class="bg-bg-deep border-t border-border-default max-h-[85vh] flex flex-col max-w-lg mx-auto w-full"
+            class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
           >
-            <div
-              class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
+            <h2 class="font-display font-bold text-text-primary">Lịch sử ván</h2>
+            <button
+              class="text-text-dim hover:text-text-primary transition"
+              aria-label="Đóng"
+              @click="showHistory = false"
             >
-              <h2 class="font-display font-bold text-text-primary">Lịch sử ván</h2>
-              <button
-                class="text-text-dim hover:text-text-primary transition"
-                @click="showHistory = false"
-              >
-                <Icon icon="lucide:x" class="size-5" />
-              </button>
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div class="overflow-auto flex-1">
+            <div v-if="session.rounds.length === 0" class="py-12 text-center text-text-dim text-sm">
+              Chưa có ván nào được ghi nhận
             </div>
-            <div class="overflow-auto flex-1">
-              <div
-                v-if="session.rounds.length === 0"
-                class="py-12 text-center text-text-dim text-sm"
-              >
-                Chưa có ván nào được ghi nhận
-              </div>
-              <table v-else class="w-full text-sm border-collapse">
-                <thead>
-                  <tr class="border-b border-border-default bg-bg-surface sticky top-0">
-                    <th class="px-3 py-2 text-left text-text-dim font-display text-xs w-14">VÁN</th>
-                    <th
-                      v-for="p in session.players"
-                      :key="p.id"
-                      class="px-3 py-2 text-right font-display text-xs font-semibold"
-                      :style="{ color: p.color }"
-                    >
-                      {{ p.name }}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(round, i) in session.rounds"
-                    :key="i"
-                    class="border-b border-border-default hover:bg-bg-elevated transition"
+            <table v-else class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="border-b border-border-default bg-bg-surface sticky top-0">
+                  <th class="px-3 py-2 text-left text-text-dim font-display text-xs w-14">VÁN</th>
+                  <th
+                    v-for="p in session.players"
+                    :key="p.id"
+                    class="px-3 py-2 text-right font-display text-xs font-semibold"
+                    :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
                   >
-                    <td class="px-3 py-2.5 text-text-dim font-display text-xs">{{ i + 1 }}</td>
-                    <td
-                      v-for="p in session.players"
-                      :key="p.id"
-                      class="px-3 py-2.5 text-right font-display font-semibold text-sm"
-                      :class="
-                        (round[p.id] ?? 0) > 0
-                          ? 'text-green-600'
-                          : (round[p.id] ?? 0) < 0
-                            ? 'text-red-600'
-                            : 'text-text-dim'
-                      "
-                    >
-                      {{ (round[p.id] ?? 0) > 0 ? '+' : '' }}{{ round[p.id] ?? 0 }}
-                    </td>
-                  </tr>
-                </tbody>
-                <tfoot>
-                  <tr class="border-t-2 border-border-default bg-bg-surface sticky bottom-0">
-                    <td class="px-3 py-2.5 text-text-dim font-display text-xs font-semibold">
-                      TỔNG
-                    </td>
-                    <td
-                      v-for="p in session.players"
-                      :key="p.id"
-                      class="px-3 py-2.5 text-right font-display font-bold text-base"
-                      :style="{ color: p.color }"
-                    >
-                      {{ totalScore(p.id).toLocaleString('vi-VN') }}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                    {{ p.name }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(round, i) in session.rounds"
+                  :key="i"
+                  class="border-b border-border-default hover:bg-bg-elevated transition"
+                >
+                  <td class="px-3 py-2.5 text-text-dim font-display text-xs">{{ i + 1 }}</td>
+                  <td
+                    v-for="p in session.players"
+                    :key="p.id"
+                    class="px-3 py-2.5 text-right font-display font-semibold text-sm"
+                    :class="
+                      (round[p.id] ?? 0) > 0
+                        ? 'text-green-600'
+                        : (round[p.id] ?? 0) < 0
+                          ? 'text-red-600'
+                          : 'text-text-dim'
+                    "
+                  >
+                    {{ (round[p.id] ?? 0) > 0 ? '+' : '' }}{{ round[p.id] ?? 0 }}
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr class="border-t-2 border-border-default bg-bg-surface sticky bottom-0">
+                  <td class="px-3 py-2.5 text-text-dim font-display text-xs font-semibold">TỔNG</td>
+                  <td
+                    v-for="p in session.players"
+                    :key="p.id"
+                    class="px-3 py-2.5 text-right font-display font-bold text-base"
+                    :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
+                  >
+                    {{ totalScore(p.id).toLocaleString('vi-VN') }}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </div>
-      </Transition>
+      </ToolSheet>
     </Teleport>
 
     <!-- ══════════════════════════════════════════════════════════════
          CONFIG SHEET (during game)
     ════════════════════════════════════════════════════════════════ -->
     <Teleport to="body">
-      <Transition name="sheet">
-        <div
-          v-if="showConfigSheet"
-          class="fixed inset-0 z-50 flex flex-col justify-end"
-          @click.self="showConfigSheet = false"
-        >
-          <div class="bg-bg-deep border-t border-border-default max-w-lg mx-auto w-full">
-            <div class="flex items-center justify-between px-4 py-3 border-b border-border-default">
-              <h2 class="font-display font-bold text-text-primary">Cài đặt</h2>
-              <button
-                class="text-text-dim hover:text-text-primary transition"
-                @click="showConfigSheet = false"
-              >
-                <Icon icon="lucide:x" class="size-5" />
-              </button>
-            </div>
-            <div class="px-4 py-4 space-y-4">
-              <label class="flex items-center justify-between cursor-pointer">
-                <div>
-                  <p class="text-sm font-semibold text-text-primary">Tự động sắp xếp theo hạng</p>
-                  <p class="text-xs text-text-dim mt-0.5">Người dẫn đầu sẽ luôn ở trên cùng</p>
-                </div>
-                <div
-                  class="w-10 h-5 rounded-full transition-colors relative shrink-0"
-                  :class="session.config.autoSort ? 'bg-accent-coral' : 'bg-border-default'"
-                  @click="session.config.autoSort = !session.config.autoSort"
-                >
-                  <span
-                    class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
-                    :class="session.config.autoSort ? 'translate-x-5' : 'translate-x-0.5'"
-                  />
-                </div>
-              </label>
-              <label class="flex items-center justify-between cursor-pointer">
-                <div>
-                  <p class="text-sm font-semibold text-text-primary">Tự điền điểm cân bằng</p>
-                  <p class="text-xs text-text-dim mt-0.5">
-                    Nhập theo thứ tự bất kỳ. Người còn lại được tự điền điểm và vẫn có thể sửa.
-                  </p>
-                </div>
-                <div
-                  class="w-10 h-5 rounded-full transition-colors relative shrink-0"
-                  :class="session.config.balanceCheck ? 'bg-accent-coral' : 'bg-border-default'"
-                  @click="session.config.balanceCheck = !session.config.balanceCheck"
-                >
-                  <span
-                    class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
-                    :class="session.config.balanceCheck ? 'translate-x-5' : 'translate-x-0.5'"
-                  />
-                </div>
-              </label>
-              <div class="pt-2 border-t border-border-default">
-                <button
-                  class="w-full border border-border-default py-2.5 text-sm text-text-secondary font-display hover:border-accent-coral hover:text-accent-coral transition"
-                  @click="closeConfigAndEndGame"
-                >
-                  Kết thúc phiên chơi
-                </button>
+      <ToolSheet v-if="showConfigSheet" label="Cài đặt" @close="showConfigSheet = false">
+        <div class="bg-bg-deep border-t border-border-default max-w-lg mx-auto w-full">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-border-default">
+            <h2 class="font-display font-bold text-text-primary">Cài đặt</h2>
+            <button
+              class="text-text-dim hover:text-text-primary transition"
+              aria-label="Đóng"
+              @click="showConfigSheet = false"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div class="px-4 py-4 space-y-4">
+            <label class="flex items-center justify-between cursor-pointer">
+              <div>
+                <p class="text-sm font-semibold text-text-primary">Tự động sắp xếp theo hạng</p>
+                <p class="text-xs text-text-dim mt-0.5">Người dẫn đầu sẽ luôn ở trên cùng</p>
               </div>
+              <div
+                class="w-10 h-5 rounded-full transition-colors relative shrink-0"
+                :class="session.config.autoSort ? 'bg-accent-coral' : 'bg-border-default'"
+                @click="session.config.autoSort = !session.config.autoSort"
+              >
+                <span
+                  class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
+                  :class="session.config.autoSort ? 'translate-x-5' : 'translate-x-0.5'"
+                />
+              </div>
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <div>
+                <p class="text-sm font-semibold text-text-primary">Tự điền điểm cân bằng</p>
+                <p class="text-xs text-text-dim mt-0.5">
+                  Nhập theo thứ tự bất kỳ. Người còn lại được tự điền điểm và vẫn có thể sửa.
+                </p>
+              </div>
+              <div
+                class="w-10 h-5 rounded-full transition-colors relative shrink-0"
+                :class="session.config.balanceCheck ? 'bg-accent-coral' : 'bg-border-default'"
+                @click="session.config.balanceCheck = !session.config.balanceCheck"
+              >
+                <span
+                  class="absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform"
+                  :class="session.config.balanceCheck ? 'translate-x-5' : 'translate-x-0.5'"
+                />
+              </div>
+            </label>
+            <div class="pt-2 border-t border-border-default">
+              <button
+                class="w-full border border-border-default py-2.5 text-sm text-text-secondary font-display hover:border-accent-coral hover:text-accent-coral transition"
+                @click="closeConfigAndEndGame"
+              >
+                Kết thúc phiên chơi
+              </button>
             </div>
           </div>
         </div>
-      </Transition>
+      </ToolSheet>
     </Teleport>
 
     <!-- ══════════════════════════════════════════════════════════════
          MANAGE PLAYERS SHEET (during game)
     ════════════════════════════════════════════════════════════════ -->
     <Teleport to="body">
-      <Transition name="sheet">
+      <ToolSheet
+        v-if="showManagePlayers"
+        label="Quản lý người chơi"
+        @close="showManagePlayers = false"
+      >
         <div
-          v-if="showManagePlayers"
-          class="fixed inset-0 z-50 flex flex-col justify-end"
-          @click.self="showManagePlayers = false"
+          class="bg-bg-deep border-t border-border-default max-h-[80vh] flex flex-col max-w-lg mx-auto w-full"
         >
           <div
-            class="bg-bg-deep border-t border-border-default max-h-[80vh] flex flex-col max-w-lg mx-auto w-full"
+            class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
           >
-            <div
-              class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
+            <h2 class="font-display font-bold text-text-primary">Quản lý người chơi</h2>
+            <button
+              class="text-text-dim hover:text-text-primary transition"
+              aria-label="Đóng"
+              @click="showManagePlayers = false"
             >
-              <h2 class="font-display font-bold text-text-primary">Quản lý người chơi</h2>
-              <button
-                class="text-text-dim hover:text-text-primary transition"
-                @click="showManagePlayers = false"
-              >
-                <Icon icon="lucide:x" class="size-5" />
-              </button>
-            </div>
-            <div class="overflow-y-auto flex-1 px-4 py-3 space-y-2">
-              <div
-                v-for="p in session.players"
-                :key="p.id"
-                class="border border-border-default bg-bg-surface"
-                :class="colorPickerOpen === p.id ? 'border-accent-coral' : ''"
-              >
-                <!-- Main row -->
-                <div class="flex items-center gap-2 px-3 py-2">
-                  <button
-                    class="size-7 rounded-full border-2 border-white shadow-sm shrink-0 transition hover:scale-110 ring-offset-1"
-                    :class="colorPickerOpen === p.id ? 'ring-2 ring-accent-coral' : ''"
-                    :style="{ backgroundColor: p.color }"
-                    @click="colorPickerOpen = colorPickerOpen === p.id ? null : p.id"
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div class="overflow-y-auto flex-1 px-4 py-3 space-y-2">
+            <div
+              v-for="p in session.players"
+              :key="p.id"
+              class="border border-border-default bg-bg-surface"
+              :class="colorPickerOpen === p.id ? 'border-accent-coral' : ''"
+            >
+              <!-- Main row -->
+              <div class="flex items-center gap-2 px-3 py-2">
+                <button
+                  class="size-7 rounded-full border-2 border-white shadow-sm shrink-0 transition hover:scale-110 ring-offset-1"
+                  :class="colorPickerOpen === p.id ? 'ring-2 ring-accent-coral' : ''"
+                  :style="{ backgroundColor: p.color }"
+                  @click="colorPickerOpen = colorPickerOpen === p.id ? null : p.id"
+                />
+
+                <!-- Name (editable) -->
+                <div v-if="editingPlayerId === p.id" class="flex-1 flex items-center gap-1">
+                  <input
+                    v-model="editingPlayerName"
+                    type="text"
+                    class="flex-1 bg-bg-elevated border border-accent-coral px-2 py-1 text-sm text-text-primary focus:outline-none"
+                    @keyup.enter="saveEditPlayer"
+                    @keyup.escape="editingPlayerId = null"
                   />
-
-                  <!-- Name (editable) -->
-                  <div v-if="editingPlayerId === p.id" class="flex-1 flex items-center gap-1">
-                    <input
-                      v-model="editingPlayerName"
-                      type="text"
-                      class="flex-1 bg-bg-elevated border border-accent-coral px-2 py-1 text-sm text-text-primary focus:outline-none"
-                      @keyup.enter="saveEditPlayer"
-                      @keyup.escape="editingPlayerId = null"
-                    />
-                    <button
-                      class="text-accent-coral hover:text-text-primary transition shrink-0"
-                      @click="saveEditPlayer"
-                    >
-                      <Icon icon="lucide:check" class="size-4" />
-                    </button>
-                  </div>
-                  <span
-                    v-else
-                    class="flex-1 font-display font-semibold text-sm cursor-pointer hover:underline"
-                    :style="{ color: p.color }"
-                    @click="openEditPlayer(p)"
-                  >
-                    {{ p.name }}
-                  </span>
-
-                  <span class="text-text-dim text-xs font-display w-10 text-right shrink-0">
-                    {{ totalScore(p.id) }}
-                  </span>
-
                   <button
-                    v-if="session.players.length > 2"
-                    class="text-text-dim hover:text-accent-coral transition shrink-0"
-                    @click="removePlayer(p.id)"
+                    class="text-accent-coral hover:text-text-primary transition shrink-0"
+                    @click="saveEditPlayer"
                   >
-                    <Icon icon="lucide:user-minus" class="size-4" />
+                    <Icon icon="lucide:check" class="size-4" />
                   </button>
                 </div>
-                <!-- Inline color palette -->
-                <div
-                  v-if="colorPickerOpen === p.id"
-                  class="flex flex-wrap gap-2 px-3 py-2.5 border-t border-border-default bg-bg-elevated"
+                <span
+                  v-else
+                  class="flex-1 font-display font-semibold text-sm cursor-pointer hover:underline"
+                  :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
+                  @click="openEditPlayer(p)"
                 >
-                  <button
-                    v-for="hex in PALETTE"
-                    :key="hex"
-                    class="size-7 rounded-full border-2 transition focus:outline-none"
-                    :class="
-                      session.players.some((sp) => sp.id !== p.id && sp.color === hex)
-                        ? 'opacity-25 cursor-not-allowed'
-                        : 'cursor-pointer hover:scale-125'
-                    "
-                    :style="{
-                      backgroundColor: hex,
-                      borderColor: p.color === hex ? '#2f241f' : 'white',
-                    }"
-                    :disabled="session.players.some((sp) => sp.id !== p.id && sp.color === hex)"
-                    @click="setPlayerColor(p.id, hex)"
-                  />
-                </div>
-              </div>
-            </div>
+                  {{ p.name }}
+                </span>
 
-            <!-- Add new player -->
-            <div
-              v-if="session.players.length < 10"
-              class="px-4 py-3 border-t border-border-default shrink-0"
-            >
-              <p class="text-text-dim text-xs font-display tracking-wide mb-2">
-                THÊM NGƯỜI CHƠI MỚI
-              </p>
-              <!-- Color picker for new player -->
-              <div class="mb-2">
-                <div class="flex items-center gap-2 mb-1.5">
-                  <button
-                    class="size-7 rounded-full border-2 border-white shadow-sm shrink-0 transition hover:scale-110 ring-offset-1"
-                    :class="colorPickerOpen === 'new' ? 'ring-2 ring-accent-coral' : ''"
-                    :style="{ backgroundColor: newPlayerColor }"
-                    @click="colorPickerOpen = colorPickerOpen === 'new' ? null : 'new'"
-                  />
-                  <span class="text-text-dim text-xs">Chọn màu</span>
-                </div>
-                <div
-                  v-if="colorPickerOpen === 'new'"
-                  class="flex flex-wrap gap-2 p-2.5 border border-border-default bg-bg-elevated mb-2"
-                >
-                  <button
-                    v-for="hex in PALETTE"
-                    :key="hex"
-                    class="size-7 rounded-full border-2 transition focus:outline-none"
-                    :class="
-                      session.players.some((sp) => sp.color === hex)
-                        ? 'opacity-25 cursor-not-allowed'
-                        : 'cursor-pointer hover:scale-125'
-                    "
-                    :style="{
-                      backgroundColor: hex,
-                      borderColor: newPlayerColor === hex ? '#2f241f' : 'white',
-                    }"
-                    :disabled="session.players.some((sp) => sp.color === hex)"
-                    @click="selectNewPlayerColor(hex)"
-                  />
-                </div>
-              </div>
-              <div class="flex items-center gap-2">
-                <input
-                  v-model="newPlayerName"
-                  type="text"
-                  placeholder="Tên người chơi mới..."
-                  class="flex-1 border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
-                  @keyup.enter="addPlayerDuringGame"
-                />
+                <span class="text-text-dim text-xs font-display w-10 text-right shrink-0">
+                  {{ totalScore(p.id) }}
+                </span>
+
                 <button
-                  class="border border-accent-coral bg-accent-coral px-3 py-2 text-sm font-display font-semibold text-bg-surface transition hover:brightness-95 disabled:opacity-40"
-                  :disabled="!newPlayerName.trim()"
-                  @click="addPlayerDuringGame"
+                  v-if="session.players.length > 2"
+                  class="text-text-dim hover:text-accent-coral transition shrink-0"
+                  @click="removePlayer(p.id)"
                 >
-                  <Icon icon="lucide:user-plus" class="size-4" />
+                  <Icon icon="lucide:user-minus" class="size-4" />
                 </button>
+              </div>
+              <!-- Inline color palette -->
+              <div
+                v-if="colorPickerOpen === p.id"
+                class="flex flex-wrap gap-2 px-3 py-2.5 border-t border-border-default bg-bg-elevated"
+              >
+                <button
+                  v-for="hex in PALETTE"
+                  :key="hex"
+                  class="size-7 rounded-full border-2 transition focus:outline-none"
+                  :class="
+                    session.players.some((sp) => sp.id !== p.id && sp.color === hex)
+                      ? 'opacity-25 cursor-not-allowed'
+                      : 'cursor-pointer hover:scale-125'
+                  "
+                  :style="{
+                    backgroundColor: hex,
+                    borderColor: p.color === hex ? '#2f241f' : 'white',
+                  }"
+                  :disabled="session.players.some((sp) => sp.id !== p.id && sp.color === hex)"
+                  @click="setPlayerColor(p.id, hex)"
+                />
               </div>
             </div>
           </div>
+
+          <!-- Add new player -->
+          <div
+            v-if="session.players.length < 10"
+            class="px-4 py-3 border-t border-border-default shrink-0"
+          >
+            <p class="text-text-dim text-xs font-display tracking-wide mb-2">THÊM NGƯỜI CHƠI MỚI</p>
+            <!-- Color picker for new player -->
+            <div class="mb-2">
+              <div class="flex items-center gap-2 mb-1.5">
+                <button
+                  class="size-7 rounded-full border-2 border-white shadow-sm shrink-0 transition hover:scale-110 ring-offset-1"
+                  :class="colorPickerOpen === 'new' ? 'ring-2 ring-accent-coral' : ''"
+                  :style="{ backgroundColor: newPlayerColor }"
+                  @click="colorPickerOpen = colorPickerOpen === 'new' ? null : 'new'"
+                />
+                <span class="text-text-dim text-xs">Chọn màu</span>
+              </div>
+              <div
+                v-if="colorPickerOpen === 'new'"
+                class="flex flex-wrap gap-2 p-2.5 border border-border-default bg-bg-elevated mb-2"
+              >
+                <button
+                  v-for="hex in PALETTE"
+                  :key="hex"
+                  class="size-7 rounded-full border-2 transition focus:outline-none"
+                  :class="
+                    session.players.some((sp) => sp.color === hex)
+                      ? 'opacity-25 cursor-not-allowed'
+                      : 'cursor-pointer hover:scale-125'
+                  "
+                  :style="{
+                    backgroundColor: hex,
+                    borderColor: newPlayerColor === hex ? '#2f241f' : 'white',
+                  }"
+                  :disabled="session.players.some((sp) => sp.color === hex)"
+                  @click="selectNewPlayerColor(hex)"
+                />
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                v-model="newPlayerName"
+                type="text"
+                placeholder="Tên người chơi mới..."
+                class="flex-1 border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-dim focus:border-accent-coral focus:outline-none transition"
+                @keyup.enter="addPlayerDuringGame"
+              />
+              <button
+                class="border border-accent-coral bg-accent-coral px-3 py-2 text-sm font-display font-semibold text-bg-surface transition hover:brightness-95 disabled:opacity-40"
+                :disabled="!newPlayerName.trim()"
+                @click="addPlayerDuringGame"
+              >
+                <Icon icon="lucide:user-plus" class="size-4" />
+              </button>
+            </div>
+          </div>
         </div>
-      </Transition>
+      </ToolSheet>
     </Teleport>
   </div>
 </template>
@@ -1286,23 +1291,43 @@ const MEDAL = ['🥇', '🥈', '🥉']
   transform: translateY(6px) scale(0.8);
 }
 
-.sheet-enter-active,
-.sheet-leave-active {
-  transition: all 0.25s ease;
+.score-session {
+  background: white;
+  border-inline: 1px solid var(--color-border-default);
 }
-.sheet-enter-from,
-.sheet-leave-to {
-  opacity: 0;
-  transform: translateY(100%);
+.round-actions {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
-
-/* Hide number input arrows */
+.round-actions button {
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .round-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding-inline: 10px;
+  }
+  .round-actions button {
+    justify-content: center;
+  }
+  .round-actions button:nth-child(2) {
+    grid-row: 1;
+    grid-column: 1/-1;
+  }
+  .score-session header {
+    padding-inline: 8px;
+  }
+  .score-session header :is(button, a) {
+    width: 36px;
+    height: 38px;
+  }
+}
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
 input[type='number'] {
-  -moz-appearance: textfield;
+  appearance: textfield;
 }
 </style>

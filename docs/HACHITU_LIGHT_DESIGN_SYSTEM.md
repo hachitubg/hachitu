@@ -1,265 +1,39 @@
-# HACHITU Light Design System
+# Giao diện HACHITU
 
-Design direction: **Warm Daylight Editorial**
+Trang chủ là sân pixel của Tú và CT. Người dùng khám phá bằng cách chạm vào vật thể. Khi mở một công cụ, phần việc cần làm được ưu tiên trên màn hình.
 
-Mục tiêu là giữ tinh thần có cá tính, có tính biên tập, nhưng sáng hơn, thoáng hơn, và phù hợp với một dự án cá nhân thay vì một launcher cộng đồng nền tối.
+## Màu và chữ
 
-## Nguyên tắc
+Nguồn chuẩn nằm trong `src/assets/main.css`. Các tên màu cũ được giữ để những màn hình dùng Tailwind và CSS cùng nhận một bảng màu.
 
-- Sáng nhưng không nhợt
-- Ấm nhưng không cam gắt
-- Rõ cấp bậc thị giác
-- Giữ cách đặt tên token hiện tại để giảm chi phí migrate
-- Ưu tiên tương phản tốt trên nền sáng
+| Vai trò | Biến CSS | Cách dùng |
+| --- | --- | --- |
+| Nền trang | `--color-bg-deep` | Tím rất nhạt, phân biệt với vùng làm việc |
+| Bề mặt | `--color-bg-surface` | Trắng cho biểu mẫu, hộp thoại và danh sách |
+| Nền phụ | `--color-bg-elevated` | Vùng chọn và thao tác phụ |
+| Hành động chính | `--color-accent-coral` | Tím đậm, chữ trắng trên nút |
+| Văn bản | `--color-text-primary` | Tiêu đề, dữ liệu và nội dung chính |
+| Mô tả và ghi chú | `--color-text-secondary`, `--color-text-dim` | Chỉ dẫn và thông tin bổ sung |
+| Trạng thái | `--color-accent-sky`, `--color-accent-amber` | Kèm nhãn hoặc biểu tượng có nghĩa |
 
-## Bộ token đề xuất
+Dùng Be Vietnam Pro, dự phòng bằng phông hệ thống. Tiêu đề thường 18–30 px, nội dung 15–16 px, nhãn 13–14 px. Dùng chữ thường theo câu cho thao tác. Giữ màu riêng của ảnh, lá bài và người chơi. Kiểm tra dấu tiếng Việt, tên dài và số tiền nhiều chữ số.
 
-Giữ nguyên tên token cũ trong `src/assets/main.css`, chỉ thay giá trị:
+## Thành phần chung
 
-```css
-@theme {
-  --color-bg-deep: #f6efe6;
-  --color-bg-surface: #fffaf4;
-  --color-bg-elevated: #f3e2cf;
+- `ToolHeading` đặt đường về sân và kho ứng dụng phía trên tên công cụ. Mô tả một câu cho biết bước tiếp theo.
+- `RoomMode` đặt hai lựa chọn vào và tạo phòng cạnh nhau. Giữ tên đã điền khi chuyển lựa chọn. Với liên kết mời, vào thẳng chế độ tham gia.
+- `ToolSheet` dùng hộp thoại gốc của trình duyệt. Biểu mẫu ở dưới trên điện thoại, giữa màn hình trên PC. Giữ nút đóng và thao tác xác nhận trong tầm với khi cuộn.
+- `PixelIcon` dùng cho danh tính ứng dụng và vật phẩm. Các nút chức năng dùng bộ Lucide trong `src/assets/lucide.json` (trích từ @iconify-json/lucide 1.2.166, giấy phép trong `public/lucide-LICENSE.txt`). Thêm biểu tượng mới vào bộ cục bộ nếu cần dùng khi mất kết nối đến dịch vụ icon.
+- Nút chính có tương phản cao. Ưu tiên vùng bấm từ 44 px, tránh đặt hành động quan trọng chỉ trong trạng thái rê chuột. Nút chỉ có hình cần tên truy cập.
 
-  --color-accent-coral: #d9654f;
-  --color-accent-amber: #c88b18;
-  --color-accent-sky: #3f7ea6;
+## Trang chủ
 
-  --color-text-primary: #2f241f;
-  --color-text-secondary: #6d5a4c;
-  --color-text-dim: #9b8472;
+Giữ bốn thời điểm, parallax nhẹ và chuyển động của CT. Mỗi lựa chọn mở trực tiếp đúng một phần. Máy game mở thư viện, nhà mở dự án, balo mở kỹ năng, Tú mở hồ sơ. Máy bay giấy chứa hướng dẫn, âm thanh và lời tri ân J2TEAM. Giữ liên kết trực tiếp qua `?room=` và thao tác quay lại của trình duyệt.
 
-  --color-border-default: #e2d1c2;
-  --color-border-hover: #d9654f;
+## Kiểm tra khi thay đổi giao diện
 
-  --font-display: 'Anybody', sans-serif;
-  --font-body: 'Be Vietnam Pro', sans-serif;
-}
-```
-
-## Ý nghĩa token
-
-### Backgrounds
-
-- `bg-bg-deep`
-  - nền tổng thể của trang
-  - dạng giấy kem sáng, không trắng tinh
-- `bg-bg-surface`
-  - card, khối nội dung, panel
-- `bg-bg-elevated`
-  - hover state, input, block nhấn mạnh
-
-### Accents
-
-- `accent-coral`
-  - CTA chính, tiêu đề nhấn, border hover
-- `accent-amber`
-  - badge phụ, metadata nhấn, số thứ tự
-- `accent-sky`
-  - link, điều hướng, trạng thái tương tác phụ
-
-### Text
-
-- `text-primary`
-  - nội dung chính
-- `text-secondary`
-  - mô tả, hỗ trợ
-- `text-dim`
-  - metadata, ghi chú, icon ít quan trọng
-
-## Nền sáng thì cần đổi gì ngoài token
-
-Chỉ đổi token là chưa đủ. Những pattern sau cần rà bằng mắt:
-
-- mọi chỗ dùng `text-bg-deep` trên nền accent
-- mọi block có `backdrop-blur` + nền tối trong suốt
-- shadow màu coral quá đậm
-- phần shimmer có highlight trắng mạnh
-- ảnh badge có thể lệch tông với nền sáng
-
-## Phong cách hình ảnh
-
-### Nên dùng
-
-- nền giấy sáng, kem, cát, ivory
-- điểm nhấn coral đất và amber đậm
-- border mảnh, rõ
-- card sắc cạnh
-- typography lớn, rõ, có nhịp
-
-### Không nên dùng
-
-- trắng tinh toàn bộ
-- gradient tím
-- cyan neon
-- gray lạnh kiểu dashboard SaaS mặc định
-- drop shadow đen dày
-
-## Typography
-
-Tiếp tục giữ:
-
-- `font-display`: Anybody
-- `font-body`: Be Vietnam Pro
-
-### Scale gợi ý
-
-- Hero title: `font-display text-6xl md:text-8xl font-bold tracking-tight`
-- Section title: `font-display text-2xl font-semibold`
-- Card title: `font-display text-lg font-semibold`
-- Body: `text-sm` hoặc `text-base`
-- Metadata: `text-xs text-text-dim font-display tracking-wide`
-
-## Thành phần giao diện
-
-### Page background
-
-```html
-<div class="min-h-screen bg-bg-deep text-text-primary font-body">
-```
-
-### Card
-
-```html
-class="border border-border-default bg-bg-surface p-6
-       transition-all duration-300
-       hover:-translate-y-1 hover:border-accent-coral hover:bg-bg-elevated
-       hover:shadow-lg hover:shadow-accent-coral/10"
-```
-
-Lưu ý:
-
-- với nền sáng, `shadow-accent-coral/10` là đủ
-- không cần bóng quá nặng
-
-### Input
-
-```html
-class="w-full border border-border-default bg-bg-surface px-3 py-2
-       text-sm text-text-primary placeholder:text-text-dim
-       focus:border-accent-coral focus:bg-white focus:outline-none"
-```
-
-### Primary button
-
-```html
-class="inline-flex items-center gap-2 border border-accent-coral
-       bg-accent-coral px-5 py-3 font-display font-semibold
-       text-bg-surface transition hover:brightness-95"
-```
-
-### Secondary button
-
-```html
-class="inline-flex items-center gap-2 border border-border-default
-       bg-bg-surface px-5 py-3 font-display font-semibold
-       text-text-secondary transition hover:border-accent-sky hover:text-accent-sky"
-```
-
-## Hero section cho HACHITU
-
-Hero nên có cảm giác cá nhân hơn repo gốc:
-
-- bỏ ngôn ngữ cộng đồng
-- headline ngắn, rõ
-- subtitle nói rõ `HACHITU` là gì
-- CTA dẫn thẳng tới app list hoặc app nổi bật
-
-### Hướng bố cục
-
-- title lớn lệch nhẹ
-- một badge nhỏ ở góc
-- subtitle có border trái coral
-- nền có pattern chấm hoặc hạt giấy rất nhẹ
-
-## Navbar trên nền sáng
-
-Navbar của repo gốc đang thiên về dark glass. Với `HACHITU`, nên chuyển sang:
-
-```html
-class="fixed top-0 left-0 right-0 z-40 bg-bg-deep/85 backdrop-blur-md border-b border-border-default"
-```
-
-Nhưng cần chú ý:
-
-- chữ idle phải đủ đậm
-- hover không được quá mờ
-- dropdown nên dùng `bg-bg-surface` thay vì `bg-bg-deep/95`
-
-## Edge toolbar trên nền sáng
-
-Toolbar nên giữ chức năng nhưng giảm cảm giác nặng:
-
-- panel: `bg-bg-surface/95`
-- trigger: `bg-bg-elevated/80`
-- hover item: `bg-bg-elevated`
-- text mặc định: `text-text-secondary`
-- active favorite: `text-accent-coral`
-
-## Noise overlay
-
-Repo gốc đang dùng overlay hạt giấy ở `opacity: 0.025`.
-
-Với nền sáng:
-
-- giảm còn khoảng `0.015` đến `0.02`
-- nếu texture tối quá, hãy thay file texture sáng hơn
-
-## Dot divider
-
-Có thể giữ pattern chấm, nhưng nên giảm độ tương phản:
-
-```html
-<span class="w-1 h-1 rounded-full bg-border-default" />
-```
-
-## Section marker
-
-Marker `//` vẫn nên giữ vì đây là một chi tiết nhận diện tốt.
-
-Ví dụ:
-
-```html
-<h2 class="font-display text-2xl font-semibold text-text-primary flex items-center gap-3">
-  <span class="text-accent-coral text-sm tracking-widest">//</span>
-  App nổi bật
-</h2>
-```
-
-## Migrate nhanh từ repo gốc
-
-### Bước 1
-
-Đổi token trong `src/assets/main.css`.
-
-### Bước 2
-
-Rà 4 file này trước:
-
-- `src/components/home/HeroSection.vue`
-- `src/components/AppNavbar.vue`
-- `src/components/EdgeToolbar.vue`
-- `src/components/PageCard.vue`
-
-### Bước 3
-
-Sau khi nhìn ổn ở homepage, mới rà tiếp:
-
-- category page
-- bookmarks page
-- not found page
-- từng mini-app cũ nếu bạn copy sang
-
-## Kiểm tra chất lượng sau khi đổi theme
-
-- tiêu đề chính có đủ nổi không
-- text phụ có còn đọc tốt trên mobile không
-- border card có bị chìm không
-- dropdown có đủ tách lớp không
-- CTA coral có bị quá rực trên nền kem không
-- hover state có đủ rõ mà không quá tối không
-
-## Kết luận
-
-Light theme cho `HACHITU` nên đi theo hướng "ấm, biên tập, sáng, có cá tính", không nên biến thành giao diện SaaS trắng-xám phổ thông. Cách migrate tốt nhất là giữ nguyên hệ token hiện có, thay giá trị trước, rồi chỉnh cục bộ những component còn mang giả định nền tối.
+1. Thử 320 × 568, điện thoại phổ biến, màn hình ngang, máy tính bảng và PC. Kiểm tra nội dung sau khi cuộn và khi tăng cỡ chữ.
+2. Dùng Tab, Enter, Esc, chạm và chuột. Kiểm tra chế độ giảm chuyển động. Các hộp thoại phải giữ được điểm tập trung và trả lại khi đóng.
+3. Tìm ứng dụng, lọc kỹ năng, kiểm tra liên kết dự án và thông tin liên lạc. Không thêm đường dẫn mã nguồn vào hồ sơ.
+4. Thử ghi điểm, xem lịch sử, chia tiền, tạo chuyến đi, thêm hoạt động, tạo giải, nhập ảnh, gửi tin nhắn và tham gia phòng Ma Sói bằng liên kết mời.
+5. Kiểm tra cả trạng thái trống, đang tải, trường bắt buộc, lỗi kết nối và dữ liệu đã có. Giữ nguyên trạng thái công khai hoặc ẩn của từng ứng dụng.
