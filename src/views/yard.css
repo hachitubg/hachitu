@@ -44,38 +44,6 @@
   font-family: 'Be Vietnam Pro', system-ui, sans-serif;
   isolation: isolate;
 }
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: relative;
-  padding: max(14px, env(safe-area-inset-top)) max(3%, env(safe-area-inset-right)) 40px
-    max(3%, env(safe-area-inset-left));
-  background: linear-gradient(#0a062891, transparent);
-  pointer-events: none;
-}
-header button {
-  pointer-events: auto;
-}
-.brand,
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.brand {
-  font:
-    400 clamp(30px, 3vw, 45px)/1 VT323,
-    monospace;
-  letter-spacing: 1px;
-  text-shadow: 2px 3px #20112f;
-}
-.brand svg {
-  width: 1.1em;
-  filter: drop-shadow(2px 2px #241635);
-}
-.controls button,
-.guide,
 .hint,
 .exit {
   border: 2px solid #ffd579;
@@ -86,15 +54,6 @@ header button {
   box-shadow: 0 3px #291735;
   font-weight: 700;
   white-space: nowrap;
-}
-.guide,
-.controls button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px;
-}
-.controls svg {
-  width: 24px;
 }
 .hint {
   position: absolute;
@@ -118,9 +77,6 @@ header button {
   .hint {
     bottom: 1%;
     padding: 5px 12px;
-  }
-  header {
-    padding-top: 6px;
   }
 }
 dialog {
@@ -225,20 +181,6 @@ dialog::backdrop {
   max-width: 90%;
   white-space: normal;
 }
-.guide {
-  position: absolute;
-  bottom: max(3%, env(safe-area-inset-bottom));
-  left: 3%;
-  border-radius: 50%;
-}
-.guide svg {
-  width: 24px;
-  transition: rotate 0.4s;
-}
-.guide:hover svg {
-  rotate: 90deg;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   dialog::backdrop {
     animation: veil 0.28s ease-out;
@@ -256,16 +198,12 @@ dialog::backdrop {
   .yard :deep(.slots button:nth-child(3n)) {
     animation-delay: 0.12s;
   }
-  .yard :deep(dialog button),
-  .brand svg {
+  .yard :deep(dialog button) {
     transition:
       scale 0.2s,
       filter 0.2s;
   }
-  .brand:hover svg {
-    scale: 1.12;
-    filter: drop-shadow(0 0 6px #ffde78);
-  }
+
   .yard :deep(dialog button:active) {
     scale: 0.94;
   }
@@ -275,9 +213,7 @@ dialog::backdrop {
     opacity: 0;
   }
 }
-.controls button,
 .exit,
-.guide,
 .hint,
 .links a,
 .links button {
@@ -324,12 +260,41 @@ dialog :deep(input),
 dialog :deep(select) {
   border-radius: 0;
 }
-@media (max-width: 375px) {
-  .controls button {
-    font-size: 18px;
+@media (prefers-reduced-motion: no-preference) {
+  dialog.arcade[open] {
+    animation: power 0.36s ease-out;
   }
-  .brand {
-    gap: 5px;
-    font-size: 25px;
+  dialog.skills[open] {
+    animation: unpack 0.36s ease-out;
+  }
+  dialog.projects[open] {
+    animation: enter 0.38s ease-out;
+  }
+}
+@keyframes power {
+  0% {
+    clip-path: inset(49% 47%);
+    filter: brightness(4);
+  }
+  45% {
+    clip-path: inset(48% 0);
+  }
+  100% {
+    clip-path: inset(0);
+  }
+}
+@keyframes unpack {
+  from {
+    opacity: 0;
+    transform: translate(-15%, 25%) scale(0.42);
+  }
+  75% {
+    transform: scale(1.02);
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
   }
 }
