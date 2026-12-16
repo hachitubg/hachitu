@@ -1,290 +1,208 @@
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { useScriptTag, useClipboard } from '@vueuse/core'
-import { io } from 'socket.io-client'
-import PixelIcon from '@/components/home/PixelIcon.vue'
+import { computed, ref, nextTick } from 'vue'
+import { useClipboard } from '@vueuse/core'
 import {
-  addPlayer,
-  removePlayer,
-  createGame,
-  play,
-  decks,
-  type Game,
-  type Action,
-} from '../../../server/truth/game.mjs'
+  createDraw,
+  parseDeck,
+  presets,
+  promptFor,
+  key,
+  poolFor,
+  type Deck,
+  type Card,
+  type Kind,
+} from './game'
 
-const route = useRoute()
-const code = ref(String(route.query.room ?? '').slice(0, 6))
-const modes = ['Chung máy', 'Tạo phòng', 'Vào phòng']
-const mode = ref(code.value ? 2 : 0)
-const local = ref(createGame([0]))
-const selected = ref([0])
-const name = ref('')
+const custom = ref<Deck[]>([])
+const storageError = ref('')
+try {
+  const data = JSON.parse(localStorage.getItem(key) ?? '[]')
+  custom.value = data.map((d: unknown) => parseDeck(JSON.stringify(d)))
+} catch {
+  storageError.value = 'Không đọc được bộ riêng. Bạn vẫn chơi được các bộ gợi ý.'
+}
+const decks = computed(() => [...custom.value, ...presets])
+const selected = ref([presets[0]!.name])
+const chosen = computed(() => decks.value.filter((d) => selected.value.includes(d.name)))
+const count = computed(
+  () => poolFor(chosen.value, 'truth').length + poolFor(chosen.value, 'dare').length,
+)
+const turn = ref(0)
+const card = ref<Card>()
+let draw: ReturnType<typeof createDraw>
+function start() {
+  draw = createDraw(chosen.value)
+  card.value = undefined
+  turn.value = 1
+  window.scrollTo(0, 0)
+}
+function act(kind: Kind | 'random') {
+  card.value = draw(kind === 'random' ? (Math.random() < 0.5 ? 'truth' : 'dare') : kind)
+}
+function next() {
+  card.value = undefined
+  turn.value++
+}
+const modal = ref<HTMLDialogElement>()
+const preview = ref<Deck>()
+const editing = ref('')
+const topic = ref('')
+const prompt = computed(() => promptFor(topic.value))
+const raw = ref('')
+const title = ref('')
+const truth = ref('')
+const dare = ref('')
 const error = ref('')
-const pending = ref(false)
-const connected = ref(false)
-const online = ref<Game & { me: number; code: string }>()
-const game = computed(() => online.value ?? local.value)
-const host = computed(() => !online.value || online.value.me === 0)
-const canPlay = computed(
-  () => !online.value || (connected.value && (host.value || online.value.me === game.value.turn)),
-)
-const current = computed(() => game.value.players[game.value.turn])
-const count = computed(() =>
-  selected.value.reduce((n, i) => n + decks[i]!.truth.length + decks[i]!.dare.length, 0),
-)
-const invite = computed(() =>
-  online.value ? location.origin + route.path + '?room=' + online.value.code : '',
-)
+const step = ref<'ai' | 'manual'>('ai')
 const { copy, copied } = useClipboard({ legacy: true })
-const qr = ref('')
-type QR = {
-  addData: (value: string) => void
-  make: () => void
-  createDataURL: (size: number, margin: number) => string
-}
-function renderQr() {
-  qr.value = ''
-  const factory = (window as Window & { qrcode?: (v: number, l: string) => QR }).qrcode
-  if (!factory || !invite.value) return
-  const q = factory(0, 'M')
-  q.addData(invite.value)
-  q.make()
-  qr.value = q.createDataURL(6, 24)
-}
-useScriptTag('/werewolf-host/vendor/qrcode.js', renderQr)
-watch(invite, renderQr)
-const socket = io('/truth', { autoConnect: false })
-let token = ''
-function leave() {
-  socket.disconnect()
-  online.value = undefined
-  pending.value = false
-  connected.value = false
-  token = ''
-}
-onBeforeUnmount(leave)
-socket.on('connect', () => {
-  socket.emit('enter', {
-    code: online.value?.code ?? (mode.value === 2 ? code.value.trim() : ''),
-    packs: selected.value,
-    name: name.value,
-    token,
-  })
-})
-socket.on('ticket', (value) => {
-  token = value
-})
-socket.on('state', (value) => {
-  online.value = value
-  pending.value = false
-  connected.value = true
-  error.value = ''
-})
-socket.on('notice', (message) => {
-  leave()
-  error.value = message
-})
-socket.on('connect_error', () => {
-  if (!online.value) {
-    leave()
-    error.value = 'Không kết nối được. Thử lại hoặc chơi chung máy nhé.'
-  }
-})
-socket.on('disconnect', () => {
-  connected.value = false
-})
-function submit() {
-  error.value = ''
+async function copyPrompt() {
   try {
-    if (!mode.value) {
-      addPlayer(local.value, name.value)
-      name.value = ''
-    } else {
-      if (!name.value.trim()) throw Error('Nhập tên của bạn nhé.')
-      if (mode.value === 2 && !/^\d{6}$/.test(code.value.trim()))
-        throw Error('Nhập mã phòng gồm 6 chữ số.')
-      pending.value = true
-      socket.connect()
-    }
+    await copy(prompt.value)
+  } catch {
+    error.value = 'Hãy nhấn giữ đoạn prompt và chọn Sao chép.'
+  }
+}
+async function show(deck?: Deck) {
+  error.value = ''
+  preview.value = deck
+  await nextTick()
+  modal.value?.showModal()
+  if (modal.value) modal.value.scrollTop = 0
+}
+function fill(d?: Deck) {
+  title.value = d?.name ?? ''
+  truth.value = d?.truth.join('\n') ?? ''
+  dare.value = d?.dare.join('\n') ?? ''
+}
+function edit(d?: Deck) {
+  editing.value = d?.name ?? ''
+  step.value = d ? 'manual' : 'ai'
+  raw.value = ''
+  topic.value = ''
+  fill(d)
+  show()
+}
+function setStep(s: 'manual' | 'ai') {
+  step.value = s
+  error.value = ''
+}
+function read() {
+  try {
+    fill(parseDeck(raw.value))
+    step.value = 'manual'
+    error.value = ''
+    if (modal.value) modal.value.scrollTop = 0
   } catch (e) {
     error.value = (e as Error).message
   }
 }
-function act(action: Action) {
-  if (online.value) {
-    if (connected.value) socket.emit('play', action, game.value.revision)
-    return
+function persist(list: Deck[]) {
+  if (storageError.value) {
+    error.value = storageError.value
+    return false
   }
-  if (action === 'start') {
-    if (name.value.trim()) {
-      submit()
-      if (error.value) return
-    }
-    local.value.packs = [...selected.value]
+  try {
+    localStorage.setItem(key, JSON.stringify(list))
+    custom.value = list
+    return true
+  } catch {
+    error.value = 'Không lưu được. Kiểm tra dung lượng và quyền lưu dữ liệu của trình duyệt.'
+    return false
   }
-  play(local.value, action)
-  error.value = ''
 }
-function finish() {
-  if (window.confirm('Kết thúc ván này và về sảnh?')) act('reset')
+function save() {
+  const split = (s: string) =>
+    s
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+  try {
+    const d = parseDeck(
+      JSON.stringify({ name: title.value, truth: split(truth.value), dare: split(dare.value) }),
+    )
+    if (
+      decks.value.some(
+        (x) => x.name !== editing.value && x.name.toLowerCase() === d.name.toLowerCase(),
+      )
+    )
+      throw Error('Tên bộ bài đã có, bạn chọn tên khác nhé.')
+    if (!persist([d, ...custom.value.filter((x) => x.name !== editing.value)])) return
+    selected.value = [d.name]
+    modal.value?.close()
+    window.scrollTo(0, 0)
+  } catch (e) {
+    error.value = (e as Error).message
+  }
 }
-function switchMode(i: number) {
-  mode.value = i
-  name.value = ''
-  error.value = ''
+function remove(d: Deck) {
+  if (!confirm('Xóa bộ “' + d.name + '” khỏi máy này?')) return
+  if (!persist(custom.value.filter((x) => x.name !== d.name))) return
+  selected.value = selected.value.filter((n) => n !== d.name)
+  modal.value?.close()
+}
+function toggle(d: Deck) {
+  selected.value = selected.value.includes(d.name)
+    ? selected.value.filter((n) => n !== d.name)
+    : [...selected.value, d.name]
+  modal.value?.close()
 }
 </script>
 <template>
   <main class="party">
     <header>
-      <RouterLink to="/?view=all" aria-label="Về HACHITU"
-        ><img src="/favicon.svg" alt="" width="38" height="38"
-      /></RouterLink>
+      <img src="/icons/truth-or-dare/180.png" alt="" width="40" height="40" />
       <h1>Thật hay Thách</h1>
-      <button v-if="online" class="small" @click="leave">Rời phòng</button>
-      <RouterLink v-else to="/">Trang chủ</RouterLink>
+      <RouterLink to="/">Trang chủ</RouterLink>
     </header>
-    <section v-if="!game.round" class="lobby">
-      <template v-if="!online">
-        <nav aria-label="Cách chơi">
-          <button
-            v-for="(label, i) in modes"
-            :key="label"
-            :aria-pressed="mode === i"
-            :disabled="pending"
-            @click="switchMode(i)"
-          >
-            {{ label }}
-          </button>
-        </nav>
-        <form @submit.prevent="submit">
-          <label v-if="mode === 2"
-            >Mã phòng<input
-              v-model="code"
-              maxlength="6"
-              inputmode="numeric"
-              placeholder="6 chữ số"
-              :disabled="pending"
-          /></label>
-          <label
-            >{{ mode ? 'Tên của bạn' : 'Người chơi · ' + local.players.length + '/20' }}
-            <span class="row"
-              ><input
-                v-model="name"
-                :disabled="pending"
-                autocomplete="off"
-                maxlength="24"
-                :placeholder="mode ? 'Biệt danh' : 'Tên người chơi'"
-              />
-              <button v-if="!mode" class="primary" :disabled="!name.trim()">Thêm</button></span
-            ></label
-          >
-          <div v-if="!mode" class="people">
-            <button
-              v-for="(n, i) in local.players"
-              :key="n"
-              type="button"
-              :aria-label="'Xóa ' + n"
-              @click="removePlayer(local, i)"
-            >
-              {{ n }} ×
-            </button>
-          </div>
-          <div v-if="mode !== 2" class="picker">
-            <div class="row">
-              <h2>Bộ bài · {{ count }} lá</h2>
-              <button
-                type="button"
-                class="small"
-                :disabled="pending"
-                @click="selected = selected.length === decks.length ? [] : decks.map((_, i) => i)"
-              >
-                {{ selected.length === decks.length ? 'Bỏ chọn' : 'Chọn tất cả' }}
-              </button>
-            </div>
-            <div class="gridpacks">
-              <label
-                v-for="(d, i) in decks"
-                :key="d.name"
-                :class="{ selected: selected.includes(i) }"
-              >
-                <input v-model="selected" :value="i" type="checkbox" :disabled="pending" />
-                <span aria-hidden="true">{{ d.icon }}</span
-                ><b>{{ d.name }}</b
-                ><small>{{ d.hint }}</small>
-              </label>
-            </div>
-          </div>
-          <p v-if="error" role="alert">{{ error }}</p>
-          <button
-            v-if="mode"
-            class="primary full"
-            :disabled="pending || (!selected.length && mode === 1)"
-          >
-            {{ pending ? 'Đang kết nối…' : mode === 1 ? 'Tạo phòng QR' : 'Vào phòng' }}
-          </button>
-          <button
-            v-else
-            class="primary full"
-            type="button"
-            :disabled="!selected.length || local.players.length + Number(!!name.trim()) < 2"
-            @click="act('start')"
-          >
-            Bắt đầu chơi
-          </button>
-        </form>
-        <p class="help">
-          {{
-            mode === 0
-              ? 'Từ 2 người · Chuyền máy theo lượt'
-              : mode === 1
-                ? 'Mời bạn quét QR hoặc gửi mã phòng sau khi tạo.'
-                : 'Nhập mã do chủ phòng chia sẻ.'
-          }}
-        </p>
-      </template>
-      <template v-else>
-        <div class="invite">
-          <img v-if="qr" :src="qr" alt="QR mời bạn vào phòng" />
-          <div>
-            Mã phòng<strong>{{ online.code }}</strong>
-            <button class="small" @click="copy(invite)">
-              {{ copied ? 'Đã sao chép' : 'Sao chép link' }}
-            </button>
-          </div>
-        </div>
-        <h2>Phòng chờ · {{ game.players.length }}/20</h2>
-        <div class="people">
-          <span v-for="(n, i) in game.players" :key="n"
-            >{{ n }}{{ i === online.me ? ' (bạn)' : '' }}{{ !i ? ' ♛' : '' }}</span
-          >
-        </div>
-        <p class="help">{{ game.packs.map((i) => decks[i]?.name).join(' · ') }}</p>
+    <section v-if="!turn">
+      <button class="lucky full create" @click="edit()">＋ Tạo bộ bài riêng</button>
+      <p v-if="storageError" role="alert">{{ storageError }}</p>
+      <div class="row">
+        <h2>Chọn bộ bài</h2>
         <button
-          v-if="host"
-          class="primary full"
-          :disabled="!connected || game.players.length < 2"
-          @click="act('start')"
+          class="small"
+          @click="selected = selected.length === decks.length ? [] : decks.map((d) => d.name)"
         >
-          {{ game.players.length < 2 ? 'Đợi thêm người chơi' : 'Bắt đầu chơi' }}
+          {{ selected.length === decks.length ? 'Bỏ chọn' : 'Chọn tất cả' }}
         </button>
-        <p v-else class="help">Đợi chủ phòng bắt đầu…</p>
-      </template>
-    </section>
-    <section v-else class="table">
-      <div class="turn" aria-live="polite">
-        Lượt {{ game.round }} · {{ game.players.length }} người
-        <h2>{{ current }}{{ online?.me === game.turn ? ' (bạn)' : '' }}</h2>
       </div>
-      <template v-if="!game.card">
+      <div class="gridpacks">
+        <div
+          v-for="d in decks"
+          :key="d.name"
+          class="pack"
+          :class="{ selected: selected.includes(d.name) }"
+        >
+          <label
+            ><input type="checkbox" v-model="selected" :value="d.name" /><span aria-hidden="true">{{
+              d.icon
+            }}</span
+            ><b>{{ d.name }}</b
+            ><small>{{ d.hint }}</small></label
+          >
+          <button class="small" :aria-label="'Xem ' + d.name" @click="show(d)">
+            Xem {{ d.truth.length + d.dare.length }} lá ›
+          </button>
+        </div>
+      </div>
+      <div class="bottom">
+        <button class="primary full" :disabled="!count" @click="start">
+          {{ count ? 'Bắt đầu chơi · ' + count + ' lá' : 'Chọn ít nhất một bộ' }}
+        </button>
+        <p class="help">Chuyền điện thoại cho nhau sau mỗi lượt.</p>
+      </div>
+    </section>
+    <section v-else class="play">
+      <div class="turn">
+        Lượt {{ turn }}
+        <h2>{{ card ? '' : 'Bạn chọn gì?' }}</h2>
+      </div>
+      <template v-if="!card">
         <div class="pair">
           <button
             v-for="kind in ['truth', 'dare'] as const"
             :key="kind"
             :class="kind"
-            :disabled="!canPlay"
             @click="act(kind)"
           >
             <svg
@@ -304,27 +222,103 @@ function switchMode(i: number) {
             >{{ kind === 'truth' ? 'Thật' : 'Thách' }}
           </button>
         </div>
-        <button v-if="canPlay" class="lucky full" @click="act('random')">
+        <button class="lucky full" @click="act('random')">
           <img width="30" height="30" alt="" src="/favicon.svg" />CT bốc hộ
         </button>
       </template>
       <template v-else>
-        <article :class="game.card.type" aria-live="polite">
-          <b>{{ game.card.type === 'truth' ? 'Thật' : 'Thách' }}</b>
-          <p>{{ game.card.text }}</p>
-          <small>{{ decks[game.card.pack]?.name }}</small>
+        <article :class="card.type" aria-live="polite">
+          <b>{{ card.type === 'truth' ? 'Thật' : 'Thách' }}</b>
+          <p>{{ card.text }}</p>
+          <small>{{ card.name }}</small>
         </article>
-        <button v-if="canPlay" class="primary full" @click="act('next')">Xong · Lượt tiếp</button>
+        <button class="primary full" @click="next">Chuyền máy · Lượt tiếp</button>
       </template>
-      <p v-if="!canPlay" class="help">Đang chờ {{ current }}…</p>
       <div class="row">
-        <button v-if="canPlay" class="small" @click="act('next')">Bỏ qua lượt</button>
-        <button v-if="host" class="small" @click="finish">Kết thúc ván</button>
+        <button class="small" @click="next">Bỏ qua lượt</button
+        ><button class="small" @click="turn = 0">Đổi bộ bài</button>
       </div>
-      <p class="help">Cứ bỏ qua nếu bạn không thoải mái nhé!</p>
     </section>
-    <p v-if="online && !connected" role="alert">Đang kết nối lại…</p>
-    <footer><PixelIcon name="cards" /> HACHITU</footer>
+    <dialog ref="modal" aria-labelledby="sheet-title">
+      <div class="row top">
+        <h2 id="sheet-title">
+          {{ preview?.name ?? (editing ? 'Sửa bộ bài' : 'Tạo bộ bài riêng') }}
+        </h2>
+        <button aria-label="Đóng" @click="modal?.close()">✕</button>
+      </div>
+      <template v-if="preview">
+        <div v-if="custom.includes(preview)" class="row">
+          <button class="small" @click="edit(preview)">Chỉnh sửa</button
+          ><button class="small" @click="remove(preview)">Xóa bộ bài</button>
+        </div>
+        <div v-for="k in ['truth', 'dare'] as const" :key="k">
+          <h3>{{ k === 'truth' ? 'Thật' : 'Thách' }} · {{ preview[k].length }}</h3>
+          <ol>
+            <li v-for="s in preview[k]" :key="s">{{ s }}</li>
+          </ol>
+        </div>
+        <div class="bottom">
+          <button class="primary full" @click="toggle(preview)">
+            {{ selected.includes(preview.name) ? 'Bỏ chọn bộ này' : 'Chọn bộ này' }}
+          </button>
+        </div>
+      </template>
+      <template v-else>
+        <nav v-if="!editing">
+          <button :aria-pressed="step === 'ai'" @click="setStep('ai')">Dùng AI</button
+          ><button :aria-pressed="step === 'manual'" @click="setStep('manual')">Tự nhập</button>
+        </nav>
+        <template v-if="step === 'ai'">
+          <label
+            >1. Chủ đề<input v-model="topic" placeholder="Ví dụ: Hội bạn thân" maxlength="100"
+          /></label>
+          <label
+            >2. Sao chép prompt và gửi cho AI<textarea
+              :value="prompt"
+              readonly
+              rows="6"
+              @focus="($event.target as HTMLTextAreaElement).select()"
+            />
+          </label>
+          <button class="full lucky" @click="copyPrompt">
+            {{ copied ? 'Đã sao chép' : 'Sao chép prompt' }}
+          </button>
+          <label
+            >3. Dán kết quả AI<textarea
+              v-model="raw"
+              rows="4"
+              placeholder="Dán JSON từ ChatGPT, Gemini…"
+            />
+          </label>
+          <button class="primary full" :disabled="!raw.trim()" @click="read">
+            Xem và chỉnh sửa
+          </button>
+        </template>
+        <template v-else>
+          <label
+            >Tên bộ bài<input v-model="title" maxlength="48" placeholder="Ví dụ: Sinh nhật Tú"
+          /></label>
+          <p>Mỗi dòng một lá. Cần ít nhất một lá mỗi loại.</p>
+          <label
+            >Thật<textarea
+              v-model="truth"
+              rows="5"
+              placeholder="Bạn từng nhận món quà nào bất ngờ nhất?"
+            />
+          </label>
+          <label
+            >Thách<textarea
+              v-model="dare"
+              rows="5"
+              placeholder="Hát mừng sinh nhật bằng giọng robot."
+            />
+          </label>
+          <button class="primary full" @click="save">Lưu và chọn bộ này</button>
+        </template>
+        <p class="help">Bộ riêng chỉ lưu trong trình duyệt trên máy này.</p>
+      </template>
+      <p role="alert" v-if="error">{{ error }}</p>
+    </dialog>
   </main>
 </template>
 <style scoped src="./party.css"></style>

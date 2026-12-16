@@ -1,8 +1,7 @@
 import type { PageMeta } from '@/types/page'
 export default {
   name: 'Thật hay Thách',
-  description:
-    'Chọn Thật, Thách hoặc để CT bốc hộ. Chơi chung một máy hay mời bạn vào phòng bằng mã QR.',
+  description: 'Chơi trên một máy, xem trước 120 lá bài hoặc tạo bộ riêng bằng AI.',
   author: 'HACHITU',
   category: 'game',
   hidden: false,

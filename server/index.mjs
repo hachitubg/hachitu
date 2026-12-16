@@ -4,7 +4,6 @@ import { URL } from 'node:url'
 import { Server as SocketIOServer } from 'socket.io'
 import { registerWerewolf } from './werewolf/socket.mjs'
 import { registerPropertyGame } from './property-game/socket.mjs'
-import { registerTruth } from './truth/socket.mjs'
 
 const PORT = Number(process.env.HACHITU_SERVER_PORT || 3001)
 const ROOM_TTL_MS = 1000 * 60 * 60 * 24
@@ -453,7 +452,6 @@ const io = new SocketIOServer(server, {
 })
 registerWerewolf(io)
 registerPropertyGame(io)
-registerTruth(io)
 
 io.on('connection', (socket) => {
   const gameType = trimValue(socket.handshake.query.gameType, 32)
