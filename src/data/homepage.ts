@@ -6,6 +6,7 @@ export interface HomepageTechItem {
 
 export interface HomepageProjectLink {
   name: string
+  description: string
   url: string
 }
 
@@ -28,13 +29,41 @@ export const homepageTechItems: HomepageTechItem[] = [
 ]
 
 export const homepageProjectLinks: HomepageProjectLink[] = [
-  { name: 'comcogiang.io.vn', url: 'https://comcogiang.io.vn/' },
-  { name: 'halife.vn', url: 'https://halife.vn/' },
-  { name: 'lehr.io.vn', url: 'https://lehr.io.vn/' },
-  { name: 'mgf.com.vn', url: 'https://mgf.com.vn/' },
-  { name: 'quangminhtna.vn', url: 'https://quangminhtna.vn/' },
-  { name: 'sushi-furstenau.de', url: 'https://sushi-furstenau.de/' },
-  { name: 'greenq.vn', url: 'https://greenq.vn/' },
+  {
+    name: 'comcogiang.io.vn',
+    description: 'Đặt cơm, dùng mã giảm giá và xem lại các suất đã đặt.',
+    url: 'https://comcogiang.io.vn/',
+  },
+  {
+    name: 'halife.vn',
+    description: 'Giới thiệu các sản phẩm chăm sóc sức khỏe vật nuôi của Halife.',
+    url: 'https://halife.vn/',
+  },
+  {
+    name: 'lehr.io.vn',
+    description: 'Đọc CV bằng AI và quản lý ứng viên theo từng dự án tuyển dụng.',
+    url: 'https://lehr.io.vn/',
+  },
+  {
+    name: 'mgf.com.vn',
+    description: 'Tra cứu các dòng thức ăn chăn nuôi và thông tin sản phẩm của MGF.',
+    url: 'https://mgf.com.vn/',
+  },
+  {
+    name: 'quangminhtna.vn',
+    description: 'Giới thiệu phân bón và thuốc bảo vệ thực vật ứng dụng công nghệ nano.',
+    url: 'https://quangminhtna.vn/',
+  },
+  {
+    name: 'sushi-furstenau.de',
+    description: 'Xem thực đơn, giờ mở cửa và đặt bàn tại nhà hàng Saiyoky ở Fürstenau.',
+    url: 'https://sushi-furstenau.de/',
+  },
+  {
+    name: 'greenq.vn',
+    description: 'Tìm hiểu sản phẩm nông nghiệp bền vững và gửi đơn hàng cho GreenQ.',
+    url: 'https://greenq.vn/',
+  },
 ]
 
 export const homepageSourceTribute = {
