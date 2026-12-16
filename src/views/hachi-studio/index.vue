@@ -1315,7 +1315,7 @@ onScopeDispose(() => {
     <div v-if="!collageOpen" class="camera-phone" :class="{ 'inline-editing': inlineEditor }">
       <header class="app-top">
         <SiteBrand icon-only />
-        <div class="app-brand"><PixelIcon name="camera" /> HACHI Studio</div>
+        <div class="app-brand"><PixelIcon name="camera" /> Chỉnh sửa ảnh</div>
         <button
           v-if="mode === 'photo' || mode === 'video'"
           class="top-save"

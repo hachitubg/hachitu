@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn, useEventListener } from '@vueuse/core'
 import SkyTitle from '@/components/home/SkyTitle.vue'
@@ -113,15 +113,16 @@ function open(room: keyof typeof titles) {
   speech.value = ''
   bubble.value = ''
   tone([523, 659])
-  const loc = { query: { ...route.query, room } }
+  const loc = { query: { ...route.query, room, view: undefined } }
   if (panel.value) void router.replace(loc)
   else void router.push({ ...loc, state: { fromYard: true } })
 }
 function close() {
   if (window.history.state?.fromYard) router.back()
-  else void router.replace({ query: { ...route.query, room: undefined } })
+  else void router.replace({ query: { ...route.query, room: undefined, view: undefined } })
 }
 function sync() {
+  if (!ready.value) return
   dialog.value?.querySelector('section')?.scrollTo(0, 0)
   if (panel.value) {
     if (!dialog.value?.open) dialog.value?.showModal()
@@ -129,7 +130,11 @@ function sync() {
   }
   if (!panel.value) dialog.value?.close()
 }
-onMounted(sync)
+const ready = ref(false)
+function showYard() {
+  ready.value = true
+  sync()
+}
 watch(panel, sync, { flush: 'post' })
 onBeforeUnmount(() => {
   clearTimeout(timeout)
@@ -141,6 +146,7 @@ onBeforeUnmount(() => {
   <main class="yard" :class="period">
     <PixelYard
       :speech="speech"
+      @ready="showYard"
       @quiet="speech = ''"
       :period="period"
       :paused="!!panel"

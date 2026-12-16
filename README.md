@@ -23,13 +23,12 @@ Sân đổi ánh sáng theo giờ trên thiết bị. Dùng **Tab** để di chu
 
 | Mở trực tiếp | Tính năng |
 | --- | --- |
-| [Ma Sói](https://hachitu.io.vn/werewolf-host) | Tạo phòng, mời người chơi bằng mã hoặc QR, chia vai và điều phối ván |
-| [HACHI Studio](https://hachitu.io.vn/hachi-studio) | Chụp ảnh, chỉnh màu, thêm chữ và ghép ảnh |
-| [Chat Online](https://hachitu.io.vn/chat-online) | Tạo phòng và trò chuyện theo thời gian thực qua liên kết mời |
-| [Bảng điểm](https://hachitu.io.vn/score-board) | Ghi điểm từng ván, xem lịch sử và xuất ảnh kết quả |
-| [Giải đấu](https://hachitu.io.vn/tournament) | Quản lý người chơi, chia bảng và cập nhật kết quả |
-| [Đi chơi](https://hachitu.io.vn/trip-planner) | Lập lịch theo ngày, thêm hoạt động và dự tính chi phí |
-| [Chia tiền](https://hachitu.io.vn/bill-splitter) | Theo dõi quỹ, khoản chi, khoản vay và số tiền cần thanh toán |
+| [Quản trò Ma Sói](https://hachitu.io.vn/werewolf-host) | Tạo phòng, mời người chơi bằng mã hoặc QR, chia vai và điều phối ván |
+| [Chỉnh sửa ảnh](https://hachitu.io.vn/hachi-studio) | Chụp ảnh, chỉnh màu, thêm chữ và ghép ảnh |
+| [Tính điểm](https://hachitu.io.vn/score-board) | Ghi điểm từng ván, xem lịch sử và xuất ảnh kết quả |
+| [Quản lý giải đấu](https://hachitu.io.vn/tournament) | Quản lý người chơi, chia bảng và cập nhật kết quả |
+| [Lập kế hoạch đi chơi](https://hachitu.io.vn/trip-planner) | Lập lịch theo ngày, thêm hoạt động và dự tính chi phí |
+| [Tính tiền](https://hachitu.io.vn/bill-splitter) | Theo dõi quỹ, khoản chi, khoản vay và số tiền cần thanh toán |
 
 ## Chạy trên máy cá nhân
 
