@@ -53,7 +53,7 @@ header button {
 }
 .controls button,
 .guide,
-.spot span,
+.hint,
 .exit {
   border: 2px solid #ffd579;
   border-radius: 12px;
@@ -64,6 +64,7 @@ header button {
   font-weight: 700;
   white-space: nowrap;
 }
+.guide,
 .controls button {
   min-width: 44px;
   min-height: 44px;
@@ -72,7 +73,7 @@ header button {
 .controls svg {
   width: 24px;
 }
-.guide {
+.hint {
   position: absolute;
   bottom: max(3%, env(safe-area-inset-bottom));
   left: 50%;
@@ -101,53 +102,6 @@ header button {
   transform: translateX(-50%);
   border-radius: 22%;
 }
-.spot span {
-  position: absolute;
-  bottom: 100%;
-  font-size: clamp(14px, 1.5vw, 21px);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-}
-.spot span:after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -9px;
-  width: 14px;
-  height: 14px;
-  transform: translateX(-50%) rotate(45deg);
-  background: #130e27;
-  border: solid #ffd579;
-  border-width: 0 2px 2px 0;
-}
-.machine span,
-.house span,
-.spot:focus-visible span {
-  opacity: 1;
-}
-.machine span,
-.house span {
-  animation: float 3s ease-in-out infinite;
-  pointer-events: auto;
-}
-.house span {
-  animation-delay: -1.35s;
-}
-.machine:before,
-.house:before {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: 9px;
-  box-shadow:
-    0 0 26px 5px #ffcf525e,
-    inset 0 0 24px #ffe68455;
-  animation: pulse 2.6s ease infinite alternate;
-}
-.house:before {
-  inset: 55% 31% 3%;
-}
 .machine {
   left: 16.4%;
   top: 51%;
@@ -159,11 +113,6 @@ header button {
   top: 22%;
   width: 33%;
   height: 46%;
-}
-.house span {
-  bottom: 46%;
-  left: 46%;
-  translate: -50%;
 }
 .human {
   left: 47.2%;
@@ -206,11 +155,7 @@ header button {
   text-shadow: 2px 2px white;
 }
 @media (hover: hover) {
-  .spot:hover span {
-    opacity: 1;
-  }
   .sign:hover,
-  .spot:hover span,
   .guide:hover,
   .controls button:hover {
     filter: brightness(1.3) drop-shadow(0 0 9px #ffb849);
@@ -232,10 +177,6 @@ header button {
     top: 23%;
     width: 52%;
     height: 32%;
-  }
-  .house span {
-    left: 57%;
-    bottom: 48%;
   }
   .dog {
     left: 42%;
@@ -266,24 +207,14 @@ header button {
     top: 62%;
     width: 18%;
   }
-  .spot span {
-    padding: 6px 10px;
-  }
 }
 @media (max-height: 500px) {
-  .guide {
+  .hint {
     bottom: 1%;
     padding: 5px 12px;
   }
   header {
     padding-top: 6px;
-  }
-  .house span {
-    bottom: 43%;
-  }
-  .spot span {
-    font-size: 13px;
-    padding: 4px 9px;
   }
 }
 dialog {
@@ -361,7 +292,7 @@ dialog::backdrop {
 .links h2 {
   font-size: 21px;
 }
-.air i {
+.air > i:not(.leaf) {
   position: absolute;
   width: 4px;
   height: 4px;
@@ -370,8 +301,8 @@ dialog::backdrop {
   border-radius: 50%;
   animation: flies 6s ease-in-out infinite;
 }
-.day .air i,
-.morning .air i {
+.day .air > i:not(.leaf),
+.morning .air > i:not(.leaf) {
   background: #fff;
   box-shadow: 0 0 8px white;
 }
@@ -539,7 +470,7 @@ dialog::backdrop {
   .stage {
     height: 115%;
   }
-  .guide {
+  .hint {
     bottom: 1%;
   }
 }
@@ -548,14 +479,474 @@ dialog::backdrop {
     width: 23%;
     bottom: 10%;
   }
-  .guide {
+  .hint {
     max-width: 97%;
     white-space: normal;
     padding: 8px 12px;
   }
 }
 @media (max-height: 500px) {
-  .guide {
+  .hint {
     left: 76%;
+  }
+}
+.guide {
+  position: absolute;
+  bottom: max(3%, env(safe-area-inset-bottom));
+  left: 3%;
+  border-radius: 50%;
+}
+.guide svg {
+  width: 24px;
+  transition: rotate 0.4s;
+}
+.guide:hover svg {
+  rotate: 90deg;
+}
+.hint {
+  pointer-events: none;
+  animation: veil 0.2s ease-out;
+}
+.stage :deep(.spark),
+.glint {
+  position: absolute;
+  pointer-events: none;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  clip-path: polygon(
+    40% 0,
+    60% 0,
+    60% 30%,
+    70% 30%,
+    70% 40%,
+    100% 40%,
+    100% 60%,
+    70% 60%,
+    70% 70%,
+    60% 70%,
+    60% 100%,
+    40% 100%,
+    40% 70%,
+    30% 70%,
+    30% 60%,
+    0 60%,
+    0 40%,
+    30% 40%,
+    30% 30%,
+    40% 30%
+  );
+}
+.spot {
+  --light: #ffdc72;
+}
+.spot i,
+.spot svg,
+.air b {
+  position: absolute;
+  pointer-events: none;
+}
+.machine {
+  --light: #63fff9;
+}
+.rim {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #ff79ee;
+  filter: drop-shadow(0 0 4px #ff33d4);
+}
+.rim path,
+.rim use {
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.rim use {
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-dasharray: 9 41;
+  animation: chase 4s linear infinite;
+}
+@keyframes chase {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+.screen {
+  inset: 25% 17% 46% 33%;
+  background: linear-gradient(transparent 38%, #aaffff90 50%, transparent 58%) 0 0/100% 230%;
+  animation: scan 2.7s linear infinite;
+  clip-path: polygon(0 0, 91% 0, 100% 94%, 10% 100%);
+}
+@keyframes scan {
+  from {
+    background-position: 0 100%;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.keys {
+  top: 54%;
+  left: 68%;
+  width: 7%;
+  height: 4%;
+  border-radius: 50%;
+  background: #fff9b8;
+  box-shadow: 0 0 10px 4px #ff4d83;
+  animation: pulse 0.65s steps(3) alternate infinite;
+}
+.door {
+  inset: 57% 38% 5% 28%;
+  border: 2px solid #ffea94;
+  box-shadow:
+    inset 0 0 18px #ffb22a,
+    0 0 12px 2px #ff9a2e;
+}
+.door:after,
+.window-light,
+.lamp {
+  background: radial-gradient(#ffea8f99, transparent 69%);
+  animation: pulse 2s ease-in-out alternate infinite;
+}
+.door:after {
+  content: '';
+  position: absolute;
+  inset: 65% -46% -62%;
+  background: linear-gradient(175deg, #ffed938c, transparent 93%);
+  clip-path: polygon(26% 32%, 75% 32%, 99% 100%, 0 100%);
+}
+.window-light {
+  inset: 40% -5% 23% 73%;
+}
+.beacon {
+  width: clamp(22px, 2.25vw, 38px);
+  height: auto;
+  aspect-ratio: 1;
+  left: 50%;
+  bottom: 105%;
+  translate: -50%;
+  animation: float 1.8s steps(12) infinite;
+  filter: drop-shadow(0 3px 1px #241038) drop-shadow(0 0 6px var(--light));
+}
+.beacon:before,
+.beacon:after {
+  content: '';
+  position: absolute;
+  inset: 0 0 42%;
+  background: var(--light);
+  clip-path: polygon(
+    0 0,
+    20% 0,
+    20% 18%,
+    40% 18%,
+    40% 36%,
+    60% 36%,
+    60% 18%,
+    80% 18%,
+    80% 0,
+    100% 0,
+    100% 44%,
+    80% 44%,
+    80% 64%,
+    60% 64%,
+    60% 84%,
+    40% 84%,
+    40% 64%,
+    20% 64%,
+    20% 44%,
+    0 44%
+  );
+}
+.beacon:after {
+  translate: 0 74%;
+  background: white;
+}
+.door .beacon {
+  bottom: 66%;
+  animation-delay: -0.9s;
+}
+.glint {
+  left: 50%;
+  top: -5%;
+  width: clamp(17px, 1.6vw, 28px);
+  height: auto;
+  aspect-ratio: 1;
+  background: #fffbc4;
+  animation: shine 3s ease-in-out infinite;
+}
+.human .glint {
+  left: 68%;
+  animation-delay: -1.2s;
+}
+.bag .glint {
+  left: 72%;
+  animation-delay: -0.6s;
+}
+.dog .glint {
+  left: 29%;
+  animation-delay: -2s;
+}
+.sky .glint {
+  top: 48%;
+  width: 30px;
+}
+@keyframes shine {
+  0%,
+  100% {
+    scale: 0.45;
+    opacity: 0.4;
+  }
+  50% {
+    scale: 1.1;
+    opacity: 1;
+    rotate: 90deg;
+  }
+}
+.sign svg {
+  transform-origin: 50% 95%;
+  animation: sway 5s infinite;
+}
+@keyframes sway {
+  0%,
+  20%,
+  100% {
+    rotate: 0deg;
+  }
+  5%,
+  15% {
+    rotate: 7deg;
+  }
+  10% {
+    rotate: -6deg;
+  }
+}
+.spot:after {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--light) 32%, transparent),
+    transparent
+  );
+  transition: opacity 0.22s;
+}
+.spot:is(:hover, :focus-visible, :active):after {
+  opacity: 1;
+}
+.spot:is(:hover, :focus-visible, :active) :is(.beacon, .glint) {
+  scale: 1.25;
+  animation-duration: 0.85s;
+}
+.machine:is(:hover, :focus-visible, :active) use {
+  animation-duration: 1.6s;
+}
+.spot:active,
+.sign:active {
+  filter: brightness(1.65);
+}
+@media (max-aspect-ratio: 4/5) {
+  .door {
+    inset: 58% 20% 5% 38%;
+  }
+  .window-light {
+    inset: 37% -15% 15% 87%;
+  }
+  .door .beacon {
+    bottom: 58%;
+  }
+  .machine .beacon {
+    bottom: 102%;
+  }
+  .guide {
+    bottom: max(2%, env(safe-area-inset-bottom));
+  }
+  .hint {
+    bottom: 13%;
+  }
+}
+/* The two illustrations have different horizons and chimney positions. */
+.lamp {
+  left: 3%;
+  top: 41%;
+  width: 10%;
+  height: 13%;
+  animation-duration: 0.95s;
+}
+.smoke {
+  left: 88%;
+  top: 16%;
+  width: 1.5%;
+  aspect-ratio: 1;
+  background: #fff6df88;
+  box-shadow:
+    4px -4px #fff6df88,
+    -3px -6px #fff6df66;
+  animation: smoke 4s steps(24) infinite;
+}
+@keyframes smoke {
+  from {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+    translate: -45% -90%;
+  }
+  65% {
+    translate: 65% -300%;
+  }
+  to {
+    translate: -75% -480%;
+    scale: 2;
+    opacity: 0;
+  }
+}
+.river {
+  top: 45%;
+  left: 38%;
+  width: 13%;
+  height: 14%;
+}
+.river i {
+  position: absolute;
+  width: 22%;
+  height: 2px;
+  background: #fffbcd;
+  animation: glitter 3s ease-in-out infinite;
+}
+@keyframes glitter {
+  0%,
+  100% {
+    opacity: 0;
+    scale: 0.1 1;
+  }
+  50% {
+    opacity: 0.85;
+    scale: 1 1;
+    translate: -55%;
+  }
+}
+.leaf {
+  position: absolute;
+  top: -4%;
+  width: clamp(7px, 1vw, 17px);
+  aspect-ratio: 1;
+  background: #ff9950;
+  clip-path: polygon(
+    0 25%,
+    28% 25%,
+    28% 0,
+    50% 0,
+    50% 25%,
+    100% 25%,
+    100% 75%,
+    75% 75%,
+    75% 100%,
+    25% 100%,
+    25% 75%,
+    0 75%
+  );
+  animation: drift linear infinite;
+}
+.leaf:nth-child(even) {
+  background: #ff5168;
+}
+.day .leaf {
+  background: #b5ea4f;
+}
+.night .leaf {
+  background: #b385ec;
+}
+@keyframes drift {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  25% {
+    translate: 17vw 24dvh;
+    rotate: 160deg;
+    scale: 1 0.6;
+  }
+  46% {
+    translate: 11vw 48dvh;
+    rotate: 65deg;
+    scale: 1;
+  }
+  75% {
+    translate: 29vw 75dvh;
+    rotate: 300deg;
+    opacity: 0.9;
+  }
+  100% {
+    translate: 24vw 110dvh;
+    rotate: 205deg;
+    opacity: 0;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .lamp {
+    left: 4%;
+    top: 46%;
+    width: 13%;
+    height: 12%;
+  }
+  .smoke {
+    left: 91%;
+    top: 17%;
+  }
+  .river {
+    left: 22%;
+    top: 33%;
+    width: 15%;
+    height: 6%;
+  }
+}
+.stage.paused *,
+.stage.paused *:before,
+.stage.paused *:after {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog::backdrop {
+    animation: veil 0.28s ease-out;
+  }
+  .yard :deep(.games article),
+  .yard :deep(.slots button),
+  .links > * {
+    animation: arrive 0.32s backwards;
+  }
+  .yard :deep(.games article:nth-child(3n + 2)),
+  .yard :deep(.slots button:nth-child(3n + 2)) {
+    animation-delay: 0.06s;
+  }
+  .yard :deep(.games article:nth-child(3n)),
+  .yard :deep(.slots button:nth-child(3n)) {
+    animation-delay: 0.12s;
+  }
+  .yard :deep(dialog img),
+  .yard :deep(dialog button),
+  .brand svg {
+    transition:
+      scale 0.2s,
+      filter 0.2s;
+  }
+  .yard :deep(.games a:hover img),
+  .yard :deep(.slots button:hover img),
+  .brand:hover svg {
+    scale: 1.12;
+    filter: drop-shadow(0 0 6px #ffde78);
+  }
+  .yard :deep(dialog button:active) {
+    scale: 0.94;
+  }
+}
+@keyframes veil {
+  from {
+    opacity: 0;
   }
 }
