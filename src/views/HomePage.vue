@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useIntervalFn, useEventListener } from '@vueuse/core'
+import { useIntervalFn, useEventListener, usePreferredReducedMotion } from '@vueuse/core'
 import ArcadeMenu from '@/components/home/ArcadeMenu.vue'
 import CabinRoom from '@/components/home/CabinRoom.vue'
 import { periodAt, periods } from '@/components/home/world'
@@ -38,6 +38,37 @@ function timeTravel() {
   const next = times[(times.indexOf(period.value) + 1) % times.length]
   override.value = next === periodAt(hour.value) ? undefined : next
   hint(periods[period.value] + (override.value ? ' · Xem thử' : ' · Giờ hiện tại'))
+}
+const motion = usePreferredReducedMotion()
+let lastSpark = 0
+function sparkle(event: PointerEvent) {
+  const burst = event.type === 'pointerdown'
+  if (motion.value === 'reduce' || panel.value || (!burst && event.timeStamp - lastSpark < 75))
+    return
+  lastSpark = event.timeStamp
+  const stage = event.currentTarget as HTMLElement
+  const bounds = stage.getBoundingClientRect()
+  const count = burst ? 9 : 1
+  for (let i = 0; i < count; i++) {
+    const star = document.createElement('i')
+    star.className = 'spark'
+    star.setAttribute('aria-hidden', 'true')
+    star.style.left = event.clientX - bounds.left + 'px'
+    star.style.top = event.clientY - bounds.top + 'px'
+    star.style.background = ['#fffac8', '#6cffe6', '#ff92cf'][i % 3] ?? 'white'
+    stage.append(star)
+    const angle = (i * Math.PI * 2) / count
+    const dx = burst ? Math.cos(angle) * 46 : 0
+    const dy = burst ? Math.sin(angle) * 46 : -24
+    const animation = star.animate(
+      [
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.15)`, opacity: 0 },
+      ],
+      { duration: burst ? 550 : 400, easing: 'ease-out' },
+    )
+    animation.onfinish = () => star.remove()
+  }
 }
 const sound = ref(false)
 let audio: AudioContext | undefined
@@ -105,7 +136,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <main class="yard" :class="period">
-    <div class="stage">
+    <div class="stage" :class="{ paused: panel }" @pointermove="sparkle" @pointerdown="sparkle">
       <picture
         ><source media="(max-aspect-ratio: 4/5)" :srcset="'/world/' + period + '-m.webp'" />
         <img
@@ -124,6 +155,27 @@ onBeforeUnmount(() => {
             animationDelay: -n * 0.73 + 's',
           }"
         />
+        <i
+          v-for="n in 10"
+          :key="'leaf' + n"
+          class="leaf"
+          :style="{
+            left: ((n * 17) % 42) + '%',
+            animationDelay: -n * 2.1 + 's',
+            animationDuration: 10 + (n % 4) * 2 + 's',
+          }"
+        />
+        <b class="river"
+          ><i
+            v-for="n in 9"
+            :key="n"
+            :style="{
+              top: n * 10 + '%',
+              left: ((n * 29) % 80) + '%',
+              animationDelay: -n * 0.36 + 's',
+            }"
+        /></b>
+        <b class="lamp" /><b class="smoke" />
         <b v-if="period === 'night'" class="meteor" />
         <template v-else-if="period === 'day'"><b class="cloud" /><b class="cloud far" /></template>
         <template v-else
@@ -135,26 +187,34 @@ onBeforeUnmount(() => {
         /></template>
       </div>
       <button class="spot machine" aria-label="Chơi game và mở ứng dụng" @click="open('arcade')">
-        <span>Chơi game</span>
+        <svg class="rim" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path
+            id="cabinet"
+            pathLength="100"
+            d="M6 88V18L35 2L87 5V19L80 24L85 51L99 60V70H95V96L43 99L15 94"
+          />
+          <use href="#cabinet" />
+        </svg>
+        <i class="screen" /><i class="keys" /><i class="beacon" />
       </button>
       <button class="spot house" aria-label="Vào nhà" @click="open('profile')">
-        <span>Vào nhà</span>
+        <i class="door"><i class="beacon" /></i><i class="window-light" />
       </button>
       <button class="spot human" aria-label="Hồ sơ Tú" @click="open('profile')">
-        <span>Hồ sơ Tú</span>
+        <i class="glint" />
       </button>
       <button class="spot bag" aria-label="Balo kỹ năng" @click="open('skills')">
-        <span>Kỹ năng</span>
+        <i class="glint" />
       </button>
       <button class="spot dog" aria-label="Vuốt ve CT" @click="pet">
         <svg class="tail" :key="'tail' + pets" viewBox="0 0 20 26" aria-hidden="true">
           <path fill="#a05435" d="M7 25v-4H4v-4H2V7h3V4h9v4h3v8h-3v5h-2v4Z" />
           <path fill="#ffd28d" d="M8 23v-4H6v-4H4V7h3V4h6v4h2v8h-3v4h-2v3Z" />
           <path fill="#fff1c5" d="M4 13V7h3V4h6v4h-3v3H7v2Z" /></svg
-        ><span>CT</span><strong v-if="pets" :key="pets" aria-hidden="true">♥</strong>
+        ><i class="glint" /><strong v-if="pets" :key="pets" aria-hidden="true">♥</strong>
       </button>
       <button class="spot sky" aria-label="Thử chuyển buổi trong ngày" @click="timeTravel">
-        <span>{{ periods[period] }}</span>
+        <i class="glint" />
       </button>
       <button class="sign" aria-label="Mã nguồn và tri ân" @click="open('links')">
         <svg viewBox="0 0 84 54" aria-hidden="true">
@@ -205,9 +265,19 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </header>
-    <button class="guide" aria-live="polite" @click="open('links')">
-      {{ bubble || '☞  Chạm để khám phá' }}
+    <button class="guide" aria-label="Hướng dẫn khám phá" @click="open('links')">
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <path fill="currentColor" d="M17 7l-3 7-7 3 3-7z" />
+      </svg>
     </button>
+    <output v-show="bubble" class="hint">{{ bubble }}</output>
     <dialog
       ref="dialog"
       :class="{ inside: panel && panel !== 'arcade' && panel !== 'links' }"
