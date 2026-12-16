@@ -141,48 +141,6 @@ onBeforeUnmount(() => {
       :paused="!!panel"
       @activate="interact"
     />
-    <header>
-      <button class="brand" @click="open('links')" aria-label="HACHITU · Hướng dẫn">
-        <svg viewBox="0 0 22 16" aria-hidden="true">
-          <path
-            fill="#ffe0a7"
-            d="M5 2h3V0h6v2h3v2h3v3h2v6h-4V8h-1v6h-3v2H8v-2H5V8H4v5H0V7h2V4h3z"
-          />
-          <path fill="#231232" d="M7 6h2v3H7zm6 0h2v3h-2zm-4 4h4v2h-1v1h-2v-1H9z" /></svg
-        >HACHITU
-      </button>
-      <div class="controls">
-        <button v-if="override" @click="override = undefined">Giờ thực</button>
-        <button
-          :aria-pressed="sound"
-          :aria-label="sound ? 'Tắt âm thanh' : 'Bật âm thanh'"
-          @click="toggle"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-          >
-            <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
-            <path :d="sound ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'm16 9 6 6m0-6-6 6'" />
-          </svg>
-        </button>
-      </div>
-    </header>
-    <button class="guide" aria-label="Hướng dẫn khám phá" @click="open('links')">
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-      >
-        <circle cx="12" cy="12" r="10" />
-        <path fill="currentColor" d="M17 7l-3 7-7 3 3-7z" />
-      </svg>
-    </button>
     <output v-show="bubble" class="hint">{{ bubble }}</output>
     <dialog
       ref="dialog"
@@ -200,7 +158,12 @@ onBeforeUnmount(() => {
         <button @click="open('skills')">Balo · Kho kỹ năng</button>
         <button @click="open('projects')">Ngôi nhà · Dự án</button>
         <button @click="previewTime">Bầu trời · Đổi buổi trong ngày</button>
-        <p>Chạm vào sân để ném bóng cho CT hoặc vuốt ve CT trên ghế nhé!</p>
+        <button v-if="override" @click="override = undefined">Giờ thực</button>
+        <button :aria-pressed="sound" @click="toggle">{{ sound ? 'Tắt' : 'Bật' }} âm thanh</button>
+        <p>
+          Chạm vào sân để ném bóng cho CT, chạm vào CT để gãi tai. Chạm vào đèn trước hiên để bật
+          hoặc tắt đèn.
+        </p>
 
         <a :href="homepageSourceTribute.url" target="_blank" rel="noopener noreferrer"
           >♥ Tri ân J2TEAM Vibe ↗</a

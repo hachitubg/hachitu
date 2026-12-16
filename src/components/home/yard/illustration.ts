@@ -1,168 +1,168 @@
-import {
-  cream,
-  ink,
-  pixels,
-  random,
-  round,
-  sin,
-  abs,
-  floor,
-  type Scene,
-  type Period,
-  type Pen,
-} from './pixels'
+import { sin, cos, round, abs, type Pen, type Scene, type Period } from './pixels'
 
-const frames = { morning: [0, 0], day: [768, 0], dusk: [0, 512], night: [768, 512] } as const
-
-// Sample scenery once at the same pixel scale as the actors.
-export function landscape(s: Scene, period: Period, atlas: HTMLImageElement) {
-  const { w, h, actors, portrait } = s
-  const layer = document.createElement('canvas')
-  layer.width = w
-  layer.height = h
-  const c = layer.getContext('2d')!
-  const [sx, sy] = frames[period]
-  const horizon = portrait ? 0.53 : 0.63
-  const ground = round(h * horizon)
-  // Keep the skyline clear of the mobile cabin and reserve extra meadow below it.
-
-  const inset = portrait ? 88 : 0
-  c.drawImage(atlas, sx + 2 + inset * 0.55, sy + 2, 764 - inset * 2, 322, 0, 0, w, ground)
-  c.drawImage(
-    atlas,
-    sx + 2 + inset * 0.55,
-    sy + 324,
-    764 - inset * 2,
-    186,
-    0,
-    ground,
-    w,
-    h - ground,
-  )
-  const { box, glow, oval } = pixels(c)
-  const night = period === 'night'
-  const rand = random(337)
-  const start = actors.house.y - 2
-  const stones: [string, string, string] = night
-    ? ['#575189', '#3b416f', '#7970a6']
-    : period === 'dusk'
-      ? ['#e19873', '#b26167', '#ffc086']
-      : ['#c29166', '#9e7357', '#f2c781']
-  for (let y = start; y < h; y++) {
-    const k = (y - start) / (h - start)
-    const x = actors.house.x - 15 - w * 0.34 * k + sin(k * 6) * w * 0.065
-    const span = 10 + k * 19 + rand() * 3
-    box(x - span, y, span * 2, 1, stones[0])
-    for (let i = 0; i < 5; i++)
-      box(x - span + rand() * span * 2, y, rand() * 6, 1, stones[(i % 2) + 1] + '88')
-    if ((y - start) % 5 === 0) box(x - span + 1, y, span * 2 - 1, 1, stones[1] + '9c')
-    for (const dir of [-1, 1]) box(x + dir * span, y - 1, 2, 2, night ? '#15345d' : '#64733c')
-  }
-  for (const [a, r] of [
-    [actors.house, 60],
-    [actors.machine, 28],
-    [actors.sign, 14],
-  ] as const) {
-    oval(a.x, a.y, r, 4, '#1b082a66')
-    oval(a.x, a.y + 2, r - 3, 2, '#1b082a45')
-  }
-  if (night || period === 'dusk') {
-    glow(actors.house.x - 15, actors.house.y, 38, '#ff9a39a6')
-    glow(actors.machine.x, actors.machine.y - 9, 40, '#fe43c558')
-  }
-  // Quantize the painted backdrop once per resize or time change.
-  const image = c.getImageData(0, 0, w, h)
-  for (let i = 0; i < image.data.length; i += 4) {
-    for (let j = i; j < i + 3; j++) image.data[j] = round((image.data[j] ?? 0) / 17) * 17
-  }
-  c.putImageData(image, 0, 0)
-  return layer
-}
-
-// The two irregular silhouettes share an atlas. Clip the overlapping empty corners.
-export function cottage(p: Pen, atlas: HTMLImageElement, t: number, open: number, night: boolean) {
-  const { c, box, oval, frame, glow, star } = p
+// Coordinates in the original 1672 × 941 scene. Clip each object independently.
+const house = new Path2D(
+  'M1047 355 L1090 316 1201 176 1225 154 1230 118 1249 103 1280 104 1468 132 1468 121 1463 118 1463 98 1500 91 1544 96 1544 118 1536 121 1537 141 1672 160 1672 665 1590 673 1540 661 1477 634 1432 652 1260 627 1230 612 1130 595 1117 574 1128 452 1113 414 1104 368 1080 377Z',
+)
+const machine = new Path2D(
+  'M87 695 L87 452 142 412 250 417 261 423 261 453 245 472 266 564 296 578 296 603 282 610 282 689 168 705Z',
+)
+const bag = new Path2D(
+  'M413 771 L413 722 420 702 438 699 438 683 446 674 465 674 475 696 490 700 506 739 505 769 445 779Z',
+)
+function cut(p: Pen, img: HTMLImageElement, path: Path2D, x: number, y: number, scale: number) {
+  const { c } = p
   c.save()
-  c.beginPath()
-  c.rect(-58, -100, 116, 60)
-  c.rect(-58, -40, 112, 40)
-  c.clip()
-  c.drawImage(atlas, 0, 0, 1150, 1000, -58, -100, 115, 100)
+  c.scale(scale, scale)
+  c.translate(-x, -y)
+  c.clip(path)
+  c.drawImage(img, 0, 0)
   c.restore()
-  // Flag, chimney and lanterns each move independently of the painted timber.
-  box(-15, -118, 1, 20, ink)
-  star(-15, -118, 1)
-  for (let i = 0; i < 19; i++) {
-    const y = -116 + round(sin(i * 0.35 - t * 4))
-    box(-14 + i, y, 1, 11, '#94234c')
-    box(-14 + i, y, 1, 9, '#ed3a5f')
-    box(-14 + i, y, 1, 1, '#ffac6e')
-  }
-  p.heart(-5, -114 + sin(3 - t * 4), cream)
-  for (let i = 0; i < 6; i++) {
-    const k = (t * 0.24 + i / 6) % 1
-    c.globalAlpha = 0.5 * (1 - k)
-    oval(42 + sin(k * 7) * 3 + k * 8, -90 - k * 28, 2 + round(4 * k), 2 + round(3 * k), '#ffe3da')
-  }
-  c.globalAlpha = 1
-  for (const x of [-33, 1]) glow(x, -34, 13 + sin(t * 3 + x) * 2, '#ffbc4399')
-  glow(26, -31, night ? 31 : 17, '#ffb52a66')
-  // Left-hinged oak door. The portion behind it is already lit.
-  const width = round(18 - 15 * open)
-  frame(-25, -41, width, 30, '#6c2a2e', '#451d2e')
-  for (let i = 1; i < width - 1; i++)
-    box(-25 + i, -40, 1, 27, i % 4 === 0 ? '#80322a' : i % 4 === 1 ? '#de7b39' : '#ab4828')
-  if (width > 6) {
-    frame(-23, -39, width - 4, 12, '#ffc74e', '#713021')
-    box(-22, -34, width - 6, 1, '#7d351d')
-    box(-25 + width / 2, -39, 1, 12, '#8f481f')
-    frame(-23, -25, width - 4, 11, '#a24125', '#702626')
-    star(width - 28, -25, 1)
-  }
-  glow(-16, -32, 14, '#ffc44966')
-  if (open > 0) {
-    c.globalAlpha = open
-    for (let i = 0; i < 15; i++) box(-24 - i * 0.7, -11 + i, 17 + i * 1.4, 1, '#ffeb8d88')
-    glow(-15, -18, 29, '#ffcd76ce')
-    c.globalAlpha = 1
-  }
 }
-export function cabinet(
+export function cottage(
   p: Pen,
-  atlas: HTMLImageElement,
+  img: HTMLImageElement,
+  size: number,
   t: number,
-  active: boolean,
-  launch: boolean,
+  hot: boolean,
+  lit: boolean,
 ) {
-  const { c, box, oval, glow, line } = p
+  const { c, glow, oval } = p
   c.save()
-  c.beginPath()
-  c.rect(-21, -82, 45, 40)
-  c.rect(-24, -42, 48, 42)
-  c.clip()
-  c.drawImage(atlas, 1128, 338, 384, 656, -24, -82, 48, 82)
-  c.restore()
-  const phase = t * (active ? 2 : 1)
-  glow(-1, -74, 14, '#ff35a166')
-  for (let i = 0; i < 3; i++) if (floor(t * 3) % 3 === i) glow(-9 + i * 8, -73 - i, 6, '#fff890ac')
-  // Draw the paddle game in the sloping CRT.
-  c.save()
-  c.transform(1, 0, -0.18, 1, -8, -63)
-  for (let i = 0; i < 5; i++) box(i * 4, 1, 3, 2, i % 2 ? '#ff66ce' : '#67ffec')
-  const x = round(sin(phase * 2) * 6)
-  box(6 + x, 17, 7, 1, '#93ffe6')
-  box(9 + x, 4 + abs(sin(phase * 3)) * 11, 2, 2, cream)
-  box(0, floor(t * 12) % 19, 19, 1, '#bcffff40')
-  if (launch) {
-    box(0, 0, 20, 19, '#4e1465')
-    p.heart(10, 7)
+  c.scale(size / 160, size / 160)
+  oval(7, -4, 78, 8, '#25143277')
+  for (let i = 0; i < 14; i++) {
+    const v = (i * 3 + t * 9) % 42
+    oval(
+      36 + v * 0.9 + sin(v * 0.27) * 2,
+      -145 - v,
+      2 + round(v * 0.14),
+      3,
+      'rgba(255,226,213,' + (0.28 - v / 155) + ')',
+    )
   }
+  cut(p, img, house, 1359, 665, 0.26)
+  glow(4, -48, hot ? 50 : 30, hot ? '#ffcc6eaf' : '#ffb13145')
+  glow(4, -6, 36, '#ffbf4344')
+  if (lit) glow(-17, -70, 22 + sin(t * 4) * 3, '#ffdb72be')
+  else oval(-17, -70, 3, 5, '#3c2040e8')
+  for (const x of [-34, 63]) glow(x, -60, 22, '#ffae4144')
   c.restore()
-  glow(-1, -53, 21, active ? '#64ffff80' : '#ab5ff644')
-  const tilt = round(sin(phase * 5) * (active ? 3 : 1))
-  box(-13, -46, 6, 6, '#431439')
-  line(-11, -39, -11 + tilt, -44, ink, 2)
-  oval(-10 + tilt, -44, 2, 2, '#ff2543')
-  box(-11 + tilt, -45, 1, 1, cream)
-  glow(floor(phase * 4) % 2 ? 2 : 5, -39, 6, '#ffe846aa')
+}
+export function cabinet(p: Pen, img: HTMLImageElement, t: number, hot: boolean) {
+  const { c, glow, oval, line } = p
+  const pulse = sin(t * 4)
+  oval(2, 0, 32, 4, '#2e102977')
+  glow(4, -3, 42, '#ff1ae7ab')
+  if (hot) c.translate(0, -2)
+  cut(p, img, machine, 190, 700, 0.26)
+  glow(2, -48, hot ? 29 : 17 + pulse * 4, '#22ffffbb')
+  glow(10, -70, 18 + pulse * 4, '#f402de82')
+  line(-9, -34, 14, -36, '#fff4fe99')
+  if (hot) {
+    line(4, -30, 7, -37, '#27122a', 2)
+    oval(8, -37, 2, 2, '#ff3e57')
+    p.box(7, -38, 2, 1, '#ffe677')
+  }
+}
+export function pack(p: Pen, img: HTMLImageElement, hot: boolean, t: number) {
+  p.oval(0, 0, 14, 2, '#250e1ad9')
+  if (hot) p.c.translate(0, -4 + sin(t * 5))
+  cut(p, img, bag, 458, 778, 0.267)
+  p.glow(0, -12, 18, hot ? '#ffbf6399' : '#ffa01627')
+}
+
+export function landscape(
+  p: Pen,
+  s: Scene,
+  period: Period,
+  img: HTMLImageElement,
+  t: number,
+  dx: number,
+  dy: number,
+) {
+  const { w, h, skyX, portrait } = s,
+    { c, box, glow } = p
+  const row = { morning: 0, day: 1, night: 2, dusk: 0 }[period]
+  const span = Math.max(w * 1.024, h * (portrait ? 1.41 : 1.18)),
+    rise = h * (portrait ? 0.846 : 1.024)
+  const left = skyX - span * 0.37 + dx,
+    top = -h * 0.012 + dy
+  const dusk = period === 'dusk'
+  const sourceTop = dusk ? 0 : row * 540 + 2,
+    sourceHeight = dusk ? img.height : 535
+  // Keep the ridge under the cottage while extending the near grass on tall screens.
+  const split = portrait ? 0.745 : 1
+  c.drawImage(img, 0, sourceTop, img.width, sourceHeight * split, left, top, span, rise * split)
+  if (portrait) {
+    const edge = top + rise * split
+    c.drawImage(
+      img,
+      0,
+      sourceTop + sourceHeight * split,
+      img.width,
+      sourceHeight * (1 - split),
+      left,
+      edge - 0.5,
+      span,
+      h - edge + 1,
+    )
+  }
+  // Specks of reflected light follow the bends of the river.
+  for (let i = 0; i < 28; i++) {
+    const v = i / 28
+    const x = left + span * (0.376 + 0.029 * cos(6.7 * v + 0.35))
+    const y = top + rise * (0.408 + 0.157 * v)
+    const a = sin(i * 45 + t * 3)
+    if (a > 0.25) box(x, y, 1 + a * 3, 0.8, '#fffadaac')
+  }
+  if (period === 'night') {
+    const k = t % 9
+    if (k < 1) {
+      const x = w * (0.74 - k * 0.28),
+        y = h * (0.04 + k * 0.14)
+      p.line(x, y, x + 10, y - 5, '#a9dbffbb')
+      p.star(x, y, 1)
+    }
+  } else if (period === 'morning') {
+    for (let i = 0; i < 3; i++) {
+      const x = w * ((t * 0.026 + i * 0.036) % 1),
+        y = h * 0.18 + sin(t + i) * 4 + i * 3
+      for (const d of [-1, 1]) p.line(x, y, x + d * 3, y + sin(t * 6 + i) * 2, '#322040')
+    }
+  } else if (period === 'day') {
+    for (let i = 0; i < 3; i++)
+      glow(w * ((t * 0.015 + i * 0.3) % 1), h * 0.14 + i * 3, 21, '#ffffff45')
+  }
+  if (portrait) glow(skyX, h * 0.31, 35, '#ffdda522')
+}
+
+export function breeze(p: Pen, s: Scene, t: number, night: boolean) {
+  const { w, h } = s
+  for (let i = 0; i < 13; i++) {
+    const k = (t / (7 + (i % 5)) + i * 0.314) % 1
+    const x = w * (((i * 0.173) % 0.34) + k * 0.22) + sin(k * 14 + i) * 13,
+      y = h * k * 0.92
+    const a = sin(i + t * 3)
+    p.line(x, y, x + 3 * a, y - 2, i % 2 ? '#f35a25' : '#d72236', 2)
+    p.box(x, y, 1, 1, '#ffad4b')
+  }
+  for (let i = 0; i < (night ? 40 : 16); i++) {
+    const x = w * ((i * 0.618) % 1) + cos(t + i) * 7,
+      y = h * (0.68 + 0.3 * ((i * 0.71) % 1)) + sin(t * 0.7 + i) * 5
+    const a = sin(i * 4 + t * 1.9)
+    if (a > 0) {
+      p.glow(x, y, 7 * a, '#ffde45cb')
+      p.box(x, y, 1, 1, '#fffbb1')
+    }
+  }
+}
+export function butterfly(p: Pen, x: number, y: number, t: number) {
+  p.glow(x, y, 12, '#ffb000df')
+  const beat = abs(sin(t * 10))
+  for (const d of [-1, 1]) {
+    p.line(x, y, x + d * (1 + beat * 4), y - 5, '#ffac22', 3)
+    p.line(x, y, x + d * (1 + beat * 4), y - 5, '#fffeb5', 2)
+    p.line(x, y + 1, x + d * beat * 3, y + 3, '#fff579', 2)
+  }
 }

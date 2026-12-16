@@ -50,16 +50,15 @@ export function pixels(c: CanvasRenderingContext2D) {
 export type Pen = ReturnType<typeof pixels>
 export function layout(width: number, height: number) {
   const ratio = width / height,
-    portrait = ratio < 0.93
-  const w = round(Math.max(portrait ? 218 : 352, ratio * (portrait ? 334 : 246))),
+    portrait = ratio < 1.08
+  const w = round(Math.max(252, ratio * 246)),
     h = round(w / ratio)
-  const base = round(h * 0.86),
-    seat = round(w * (portrait ? 0.53 : 0.458)),
-    houseX = round(w * (portrait ? 0.69 : 0.783))
-  const houseY = round(h * (portrait ? 0.56 : 0.67)),
-    skyX = round(w * (portrait ? 0.363 : 0.433)),
-    skyY = round(h * (portrait ? 0.245 : 0.29))
-  // Every actor uses a bottom centre origin. The same bounds drive keyboard and touch targets.
+  const base = round(h * 0.905),
+    seat = round(w * (portrait ? 0.344 : 0.36))
+  const skyX = round(w * (portrait ? 0.3 : 0.37)),
+    skyY = round(h * (portrait ? 0.25 : 0.3))
+  const houseY = round(h * (portrait ? 0.643 : 0.704)),
+    size = Math.min(166, round(w * 0.54))
   const actor = (x: number, y: number, width: number, height: number, label: string) => ({
     x: round(x),
     y: round(y),
@@ -68,26 +67,20 @@ export function layout(width: number, height: number) {
     label,
   })
   const actors = {
-    sky: actor(skyX, skyY + 21, 44, 44, 'Đổi buổi trong ngày'),
-    lamp: actor(portrait ? 19 : 32, round(h * 0.34) + 23, 28, 32, 'Đèn lồng'),
-    house: actor(houseX, houseY, 126, 123, 'Nhà · Các dự án của Tú'),
+    sign: actor(w * 0.105, h * 0.165 + 16, 38, 32, 'Hướng dẫn và tri ân'),
+    sky: actor(skyX, skyY + round(h * 0.093), 44, round(h * 0.186), 'Đổi buổi trong ngày'),
+    house: actor(w - size / 2 - 1, houseY, size, round(size * 0.89), 'Nhà · Các dự án của Tú'),
     machine: actor(
-      w * (portrait ? 0.18 : 0.174),
-      h * (portrait ? 0.68 : 0.78),
-      58,
-      88,
+      w * (portrait ? 0.16 : 0.114),
+      h * (portrait ? 0.661 : 0.745),
+      54,
+      76,
       'Chơi game và mở ứng dụng',
     ),
-    human: actor(seat, base, 42, 59, 'Hồ sơ Tú'),
-    bag: actor(seat + 37, base - 5, 27, 35, 'Balo kỹ năng'),
-    sign: actor(
-      w * (portrait ? 0.88 : 0.866),
-      h * (portrait ? 0.69 : 0.84),
-      36,
-      32,
-      'Hướng dẫn và tri ân',
-    ),
-    dog: actor(seat - 39, base, 33, 37, 'Vuốt ve CT'),
+    human: actor(seat, base, 53, 82, 'Hồ sơ Tú'),
+    bag: actor(seat - 38, base - 17, 29, 31, 'Balo kỹ năng'),
+    dog: actor(w * (portrait ? 0.73 : 0.58), h * 0.88, 48, 38, 'Vuốt ve CT'),
+    lamp: actor(w - size * 0.602, houseY - size * 0.444 + 10, 21, 22, 'Đèn lồng'),
   }
   return { w, h, portrait, actors, skyX, skyY, seat, base }
 }
