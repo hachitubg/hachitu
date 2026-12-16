@@ -5,13 +5,21 @@ import { useIntervalFn, useEventListener } from '@vueuse/core'
 import PixelYard from '@/components/home/yard/PixelYard.vue'
 import type { Actor } from '@/components/home/yard/pixels'
 import ArcadeMenu from '@/components/home/ArcadeMenu.vue'
-import CabinRoom from '@/components/home/CabinRoom.vue'
+import ProfileCard from '@/components/home/ProfileCard.vue'
+import ProjectRoom from '@/components/home/ProjectRoom.vue'
+import SkillBag from '@/components/home/SkillBag.vue'
 import { periodAt, periods } from '@/components/home/world'
 import { homepageSourceTribute } from '@/data/homepage'
-import { REPO_URL } from '@/data/constants'
+const titles = {
+  arcade: 'Trò chơi & ứng dụng',
+  profile: 'Giới thiệu Hà Chí Tú',
+  skills: 'Túi kỹ năng',
+  projects: 'Dự án của Tú',
+  links: 'Hướng dẫn khám phá',
+}
 const router = useRouter(),
   route = useRoute()
-const panels = ['arcade', 'profile', 'skills', 'projects', 'links']
+const panels = Object.keys(titles) as (keyof typeof titles)[]
 const panel = computed(() => panels.find((p) => p === route.query.room))
 const dialog = ref<HTMLDialogElement>()
 const hour = ref(new Date().getHours())
@@ -19,6 +27,8 @@ const override = ref<keyof typeof periods>()
 const period = computed(() => override.value ?? periodAt(hour.value))
 const bubble = ref('')
 const pets = ref(0)
+const speech = ref('')
+let speechTimer: number
 let timeout: number
 function hint(s: string) {
   bubble.value = s
@@ -44,7 +54,14 @@ function timeTravel() {
 function interact(key: Exclude<Actor, 'lamp'>) {
   if (key === 'sky') return timeTravel()
   if (key === 'dog') return pet()
-  open({ machine: 'arcade', house: 'profile', human: 'profile', bag: 'skills', sign: 'links' }[key])
+  const destination = {
+    machine: 'arcade',
+    house: 'projects',
+    human: 'profile',
+    bag: 'skills',
+    sign: 'links',
+  } as const
+  open(destination[key])
 }
 const sound = ref(false)
 let audio: AudioContext | undefined
@@ -83,11 +100,15 @@ function pet() {
     'CT tặng bạn một dấu chân 🐾',
     'Đi chơi cùng CT nhé!',
   ]
-  hint(replies[pets.value % replies.length] ?? 'CT ♥')
+  bubble.value = ''
+  speech.value = replies[pets.value % replies.length] ?? 'CT ♥'
+  clearTimeout(speechTimer)
+  speechTimer = window.setTimeout(() => (speech.value = ''), 2600)
   pets.value++
   tone([988, 1319])
 }
-function open(room: string) {
+function open(room: keyof typeof titles) {
+  speech.value = ''
   bubble.value = ''
   tone([523, 659])
   const loc = { query: { ...route.query, room } }
@@ -107,14 +128,21 @@ onMounted(sync)
 watch(panel, sync, { flush: 'post' })
 onBeforeUnmount(() => {
   clearTimeout(timeout)
+  clearTimeout(speechTimer)
   void audio?.close()
 })
 </script>
 <template>
   <main class="yard" :class="period">
-    <PixelYard :period="period" :paused="!!panel" @activate="interact" />
+    <PixelYard
+      :speech="speech"
+      @quiet="speech = ''"
+      :period="period"
+      :paused="!!panel"
+      @activate="interact"
+    />
     <header>
-      <button class="brand" @click="open('links')" aria-label="HACHITU · Mã nguồn">
+      <button class="brand" @click="open('links')" aria-label="HACHITU · Hướng dẫn">
         <svg viewBox="0 0 22 16" aria-hidden="true">
           <path
             fill="#ffe0a7"
@@ -158,8 +186,8 @@ onBeforeUnmount(() => {
     <output v-show="bubble" class="hint">{{ bubble }}</output>
     <dialog
       ref="dialog"
-      :class="{ inside: panel && panel !== 'arcade' && panel !== 'links' }"
-      :aria-label="panel === 'arcade' ? 'Trò chơi & ứng dụng' : 'Nhà của Tú và CT'"
+      :class="panel"
+      :aria-label="panel ? titles[panel] : undefined"
       @cancel.prevent="close"
       @click.self="close"
     >
@@ -170,16 +198,18 @@ onBeforeUnmount(() => {
         <button @click="open('arcade')">Máy game · Trò chơi & ứng dụng</button>
         <button @click="open('profile')">Tú · Hồ sơ cá nhân</button>
         <button @click="open('skills')">Balo · Kho kỹ năng</button>
-        <button @click="open('projects')">Website mình đã làm</button>
+        <button @click="open('projects')">Ngôi nhà · Dự án</button>
         <button @click="previewTime">Bầu trời · Đổi buổi trong ngày</button>
         <p>Chạm vào sân để ném bóng cho CT hoặc vuốt ve CT trên ghế nhé!</p>
-        <a :href="REPO_URL" target="_blank" rel="noopener noreferrer">GitHub HACHITU ↗</a>
+
         <a :href="homepageSourceTribute.url" target="_blank" rel="noopener noreferrer"
           >♥ Tri ân J2TEAM Vibe ↗</a
         >
         <small>{{ homepageSourceTribute.description }}</small>
       </section>
-      <CabinRoom v-else-if="panel" :tab="panel" @change="open" />
+      <ProfileCard v-else-if="panel === 'profile'" /><ProjectRoom
+        v-else-if="panel === 'projects'"
+      /><SkillBag v-else-if="panel === 'skills'" />
     </dialog>
   </main>
 </template>

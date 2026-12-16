@@ -57,8 +57,8 @@ export function layout(width: number, height: number) {
     seat = round(w * (portrait ? 0.53 : 0.458)),
     houseX = round(w * (portrait ? 0.69 : 0.783))
   const houseY = round(h * (portrait ? 0.56 : 0.67)),
-    skyX = round(w * (portrait ? 0.33 : 0.415)),
-    skyY = round(h * (portrait ? 0.215 : 0.255))
+    skyX = round(w * (portrait ? 0.363 : 0.433)),
+    skyY = round(h * (portrait ? 0.245 : 0.29))
   // Every actor uses a bottom centre origin. The same bounds drive keyboard and touch targets.
   const actor = (x: number, y: number, width: number, height: number, label: string) => ({
     x: round(x),
@@ -70,7 +70,7 @@ export function layout(width: number, height: number) {
   const actors = {
     sky: actor(skyX, skyY + 21, 44, 44, 'Đổi buổi trong ngày'),
     lamp: actor(portrait ? 19 : 32, round(h * 0.34) + 23, 28, 32, 'Đèn lồng'),
-    house: actor(houseX, houseY, 126, 123, 'Vào nhà'),
+    house: actor(houseX, houseY, 126, 123, 'Nhà · Các dự án của Tú'),
     machine: actor(
       w * (portrait ? 0.18 : 0.174),
       h * (portrait ? 0.68 : 0.78),
@@ -85,7 +85,7 @@ export function layout(width: number, height: number) {
       h * (portrait ? 0.69 : 0.84),
       36,
       32,
-      'Mã nguồn và tri ân',
+      'Hướng dẫn và tri ân',
     ),
     dog: actor(seat - 39, base, 33, 37, 'Vuốt ve CT'),
   }
