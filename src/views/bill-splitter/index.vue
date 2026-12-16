@@ -601,7 +601,7 @@ function isPhoto(avatar?: string) {
     <div v-if="session.phase === 'setup'" class="tool-start">
       <ToolHeading
         icon="wallet"
-        title="Chia tiền nhóm"
+        title="Tính tiền"
         description="Thêm thành viên và các khoản chi để tính phần của mỗi người."
       />
 

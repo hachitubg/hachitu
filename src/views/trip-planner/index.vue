@@ -364,7 +364,7 @@ async function shareLink() {
     <div v-if="view === 'list'" class="tool-start">
       <ToolHeading
         icon="map"
-        title="Lên kế hoạch đi chơi"
+        title="Lập kế hoạch đi chơi"
         description="Sắp lịch trình, dự tính chi phí và chia sẻ với cả nhóm."
       />
 

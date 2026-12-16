@@ -457,7 +457,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
     <div v-if="session.phase === 'setup'" class="tool-start">
       <ToolHeading
         icon="score"
-        title="Bảng điểm nhóm"
+        title="Tính điểm"
         description="Thêm người chơi rồi ghi điểm theo từng ván."
       />
 

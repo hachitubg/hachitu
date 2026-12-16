@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useHead, useSeoMeta } from '@unhead/vue'
 import { RouterView, useRoute } from 'vue-router'
 import site from '@/data/site.json'
-import AppNavbar from '@/components/AppNavbar.vue'
-import BackToTop from '@/components/BackToTop.vue'
 import ErrorBoundary from '@/components/ErrorBoundary.vue'
 
+const AppNavbar = defineAsyncComponent(() => import('@/components/AppNavbar.vue'))
+const BackToTop = defineAsyncComponent(() => import('@/components/BackToTop.vue'))
 const route = useRoute()
 const isCorePage = computed(() => route.name !== 'home' && !route.meta.pagePath)
 

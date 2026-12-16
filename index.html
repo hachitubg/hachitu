@@ -36,6 +36,41 @@
     </noscript>
   </head>
   <body>
+    <style>
+      body {margin:0}
+      #splash{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;color:#fff9e4;font:600 14px/1.5 system-ui,sans-serif;text-align:center;background:#20163388;backdrop-filter:blur(16px);overflow:hidden;transition:opacity .24s ease}
+      #splash::before{content:"";position:absolute;inset:-42px;z-index:-1;background:radial-gradient(circle at 30% 38%,#ffe9a6 0 3%,transparent 8%),radial-gradient(ellipse at 10% 108%,#172140 0 24%,transparent 25%),radial-gradient(ellipse at 91% 106%,#282147 0 35%,transparent 36%),radial-gradient(ellipse at 18% 102%,#4f4177 0 36%,transparent 37%),linear-gradient(#252453,#885784 36%,#ffb078 55%,#73528e 56%,#342844);filter:blur(20px)}
+      #splash>div{width:min(68vw,252px);padding:26px 22px;background:#201833c9;border:1px solid #ffebbc55;border-radius:22px;box-shadow:0 5px 0 #1c132b70,0 18px 60px #1d133956;box-sizing:border-box}
+      #splash img{display:block;margin:0 auto 10px}
+      #splash strong{display:block;letter-spacing:.14em;font:bold 21px monospace}
+      #splash small{display:block;font-size:13px;color:#ede4ff}
+      #splash i{display:block;overflow:hidden;border-radius:6px;background:#140f2d;border:2px solid #9689b4;height:10px;margin:18px 0 12px;box-sizing:content-box}
+      #splash i:before{content:"";display:block;width:48%;height:100%;background:repeating-linear-gradient(90deg,#ffd58d 0 9px,#ef9761 9px 11px);animation:travel 1.2s ease-in-out infinite alternate}
+      @keyframes travel{to{transform:translateX(109%)}}
+      #splash a{display:none;color:white;text-decoration:underline;padding:10px 16px}
+      #splash.retry a{display:inline-block}
+      #splash.retry i:before{animation-play-state:paused}
+      #splash.done{opacity:0;pointer-events:none}
+      @media(prefers-reduced-motion:reduce){#splash i:before{animation:none;width:100%}#splash{transition:none}}
+    </style>
+    <div id="splash" role="status">
+      <div>
+        <img src="/favicon.svg?v=ct" width="60" height="60" alt="">
+        <strong>HACHITU</strong>
+        <i aria-hidden="true"></i>
+        <small>Đang tải…</small>
+        <a href="">Tải lại</a>
+      </div>
+    </div>
+    <script>
+      setTimeout(function () {
+        var splash = document.getElementById('splash')
+        if (splash && !splash.classList.contains('retry')) {
+          splash.classList.add('retry')
+          splash.querySelector('small').textContent = 'Kết nối đang chậm…'
+        }
+      }, 12000)
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -19,7 +19,7 @@ declare module 'vue-router' {
 }
 
 const HomePage = () => import('@/views/HomePage.vue')
-const BookmarksPage = () => import('@/views/BookmarksPage.vue')
+
 const CategoryPage = () => import('@/views/CategoryPage.vue')
 const NotFound = () => import('@/views/NotFound.vue')
 
@@ -69,11 +69,14 @@ const router = createRouter({
     {
       path: '/bookmarks',
       name: 'bookmarks',
-      component: BookmarksPage,
-      meta: {
-        title: 'Yêu thích · ' + site.name,
-        description: 'Danh sách các mini-app bạn đã lưu lại trong HACHITU.',
-      },
+      redirect: { name: 'home', query: { room: 'arcade', view: 'favorites' } },
+    },
+    {
+      // Keep the socket test accessible by direct URL, outside the public catalog.
+      path: '/chat-online',
+      name: 'chat-online',
+      component: () => import('@/views/chat-online/index.vue'),
+      meta: { pagePath: '/chat-online', title: 'Chat Online · HACHITU' },
     },
     {
       path: '/category/:id',
@@ -145,7 +148,7 @@ router.afterEach((to, _from, failure) => {
   document
     .querySelector('meta[name="apple-mobile-web-app-title"]')
     ?.setAttribute('content', app ? app[0] : 'HACHITU')
-  if (typeof pagePath !== 'string') return
+  if (typeof pagePath !== 'string' || pagePath === '/chat-online') return
   useRecentlyViewedStore().addVisit(pagePath)
 })
 

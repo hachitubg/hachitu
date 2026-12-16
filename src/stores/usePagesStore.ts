@@ -12,7 +12,7 @@ export const usePagesStore = defineStore('pages', () => {
   async function init(): Promise<void> {
     if (isReady.value) return
     const data = await fetchPages()
-    pages.value = data
+    pages.value = data.filter((page) => !page.hidden && page.path !== '/chat-online')
     isReady.value = true
   }
 

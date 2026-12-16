@@ -506,7 +506,7 @@ function handleDialogClick(event: MouseEvent) {
   <div class="ww-app" :class="{ 'ww-night': state?.phase === 'night', 'ww-dark': deathWaiting }">
     <header class="ww-header">
       <SiteBrand icon-only /><span class="ww-brand" :class="{ compact: state }"
-        ><PixelIcon name="wolf" />Ma Sói</span
+        ><PixelIcon name="wolf" />Quản trò Ma Sói</span
       >
       <div class="ww-header-actions">
         <span
@@ -551,7 +551,7 @@ function handleDialogClick(event: MouseEvent) {
 
     <main v-if="!state" class="ww-entry">
       <section class="entry-story">
-        <h1>Ma Sói</h1>
+        <h1>Quản trò Ma Sói</h1>
         <p>Nhập mã để vào làng hoặc tạo phòng nếu bạn là quản trò.</p>
         <div class="card-fan">
           <RoleCard :role="roleById('seer')" compact /><RoleCard

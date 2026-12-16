@@ -157,7 +157,7 @@ dialog::backdrop {
 dialog > :deep(section) {
   max-height: min(90dvh, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px);
 }
-dialog :deep(:is(.arcade, .links, .inventory) > h2) {
+dialog :deep(:is(.links, .inventory) > h2) {
   position: sticky;
   top: calc(-1 * var(--pad));
   z-index: 2;
@@ -189,4 +189,16 @@ dialog :deep(:is(.arcade, .links, .inventory) > h2) {
     gap: 7px;
     --size: 24px;
   }
+}
+dialog.arcade {
+  width: min(790px, 95vw);
+}
+dialog > :deep(section.arcade) {
+  padding-block: 12px;
+  max-height: min(740px, 88dvh);
+  overflow: hidden;
+}
+dialog.arcade :deep(h2) {
+  min-height: 44px;
+  padding-right: 48px;
 }

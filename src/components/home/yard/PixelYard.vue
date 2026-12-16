@@ -6,11 +6,12 @@ import {
   usePreferredReducedMotion,
   useDocumentVisibility,
 } from '@vueuse/core'
+import { finishSplash, failSplash } from '@/utils/splash'
 import { layout, pixels, round, sin, PI, abs, cream, type Actor, type Period } from './pixels'
 import { landscape, breeze, cottage, cabinet, pack, butterfly } from './illustration'
 import { bench, puppy, tu } from './friends'
 const props = defineProps<{ period: Period; paused: boolean; speech: string }>()
-const emit = defineEmits<{ quiet: []; activate: [key: Exclude<Actor, 'lamp'>] }>()
+const emit = defineEmits<{ ready: []; quiet: []; activate: [key: Exclude<Actor, 'lamp'>] }>()
 const stage = ref<HTMLDivElement>(),
   surface = ref<HTMLCanvasElement>()
 const { width, height } = useElementSize(stage)
@@ -19,11 +20,11 @@ const scene = computed(() => layout(width.value || 960, height.value || 600))
 const backdropUrl = computed(() =>
   props.period === 'dusk' ? '/world/sunset.webp' : '/world/sky.webp',
 )
-const { state: background } = useImage(() => ({ src: backdropUrl.value }), {
+const { state: background, error: backgroundError } = useImage(() => ({ src: backdropUrl.value }), {
   resetOnExecute: false,
 })
-const { state: objects } = useImage({ src: '/world/village.webp' })
-const { state: friends } = useImage({ src: '/world/actors.webp' })
+const { state: objects, error: objectsError } = useImage({ src: '/world/village.webp' })
+const { state: friends, error: friendsError } = useImage({ src: '/world/actors.webp' })
 
 let mx = 0,
   my = 0,
@@ -237,6 +238,24 @@ watch(
 )
 watch([background, friends, objects, () => props.speech], () => {
   if (!props.paused && reduced.value) paint()
+})
+let firstFrame = true
+watch(
+  [background, friends, objects, width, height],
+  () => {
+    if (!background.value || !objects.value || !friends.value || !width.value || !height.value)
+      return
+    if (firstFrame || props.paused) paint()
+    if (firstFrame) {
+      firstFrame = false
+      finishSplash()
+      emit('ready')
+    }
+  },
+  { flush: 'post' },
+)
+watch([backgroundError, objectsError, friendsError], (errors) => {
+  if (errors.some(Boolean)) failSplash()
 })
 onMounted(refresh)
 onBeforeUnmount(() => cancelAnimationFrame(frame))

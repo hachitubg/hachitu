@@ -1682,3 +1682,13 @@
   background: var(--color-bg-surface);
   border-color: var(--color-border-default);
 }
+@media (max-width: 420px) {
+  .ww-header {
+    gap: 6px;
+  }
+  .ww-brand:not(.compact) {
+    font-size: 15px;
+    white-space: normal;
+    line-height: 1.3;
+  }
+}

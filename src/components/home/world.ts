@@ -11,13 +11,13 @@ export const periods = {
   night: 'Ban đêm',
 }
 export const apps: Record<string, [string, string]> = {
-  '/werewolf-host': ['Ma Sói', 'wolf'],
-  '/hachi-studio': ['HACHI Studio', 'camera'],
+  '/werewolf-host': ['Quản trò Ma Sói', 'wolf'],
+  '/hachi-studio': ['Chỉnh sửa ảnh', 'camera'],
   '/chat-online': ['Chat Online', 'chat'],
-  '/score-board': ['Bảng điểm', 'score'],
-  '/tournament': ['Giải đấu', 'cup'],
-  '/trip-planner': ['Đi chơi', 'map'],
-  '/bill-splitter': ['Chia tiền', 'wallet'],
+  '/score-board': ['Tính điểm', 'score'],
+  '/tournament': ['Quản lý giải đấu', 'cup'],
+  '/trip-planner': ['Lập kế hoạch đi chơi', 'map'],
+  '/bill-splitter': ['Tính tiền', 'wallet'],
 }
 export const inventory: Record<string, Record<string, string>> = {
   Backend: {
