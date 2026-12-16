@@ -6,16 +6,15 @@ const ROOT = resolve(import.meta.dirname, '..')
 const DIST = join(ROOT, 'dist')
 const VIEWS = join(ROOT, 'src', 'views')
 
-const SITE_NAME = 'HACHITU'
-const SITE_URL = 'https://hachitu.io.vn'
-const DEFAULT_TITLE = `${SITE_NAME} - Thế giới pixel của Tú và CT`
-const DEFAULT_DESCRIPTION =
-  'Ghé thăm nhà của Tú và CT, chơi Ma Sói, khám phá ứng dụng và các dự án cá nhân.'
-
+const site = JSON.parse(readFileSync(join(ROOT, 'src/data/site.json'), 'utf8'))
+const SITE_NAME = site.name
+const SITE_URL = site.url
+const DEFAULT_TITLE = site.name + ' · ' + site.tagline
+const DEFAULT_DESCRIPTION = site.description
 const staticRoutes = [
   {
     path: '/bookmarks',
-    title: 'Yêu thích - HACHITU',
+    title: 'Yêu thích · ' + SITE_NAME,
     description: 'Danh sách các mini-app bạn đã lưu lại trong HACHITU.',
   },
 ]
@@ -38,7 +37,7 @@ function collectPageMeta() {
 
     pages.push({
       path: `/${entry}`,
-      title: `${meta.name} - ${SITE_NAME}`,
+      title: `${meta.name} · ${SITE_NAME}`,
       description: meta.description,
     })
   }
@@ -52,6 +51,8 @@ function buildMetaTags({ title, description, path }) {
     `<meta property="og:title" content="${escapeAttr(title)}" />`,
     `<meta property="og:description" content="${escapeAttr(description)}" />`,
     `<meta property="og:url" content="${escapeAttr(url)}" />`,
+    `<meta property="og:image" content="${SITE_URL}/apple-touch-icon.png" />`,
+    `<meta name="twitter:image" content="${SITE_URL}/apple-touch-icon.png" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${SITE_NAME}" />`,
     `<meta name="twitter:card" content="summary" />`,
@@ -61,7 +62,11 @@ function buildMetaTags({ title, description, path }) {
 }
 
 function escapeAttr(str) {
-  return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
 }
 
 function injectMeta(template, route) {
@@ -69,7 +74,7 @@ function injectMeta(template, route) {
 
   html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(route.title)}</title>`)
   html = html.replace(
-    /<meta name="description" content="[^"]*">/,
+    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
     `<meta name="description" content="${escapeAttr(route.description)}">`,
   )
 

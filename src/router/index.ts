@@ -1,6 +1,7 @@
 import { addCollection } from '@iconify/vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import site from '@/data/site.json'
 import { pageComponents } from '@/data/pages-loader'
 import { usePagesStore } from '@/stores/usePagesStore'
 import { useRecentlyViewedStore } from '@/stores/useRecentlyViewedStore'
@@ -33,7 +34,7 @@ function buildPageRoutes(pages: PageInfo[]): RouteRecordRaw[] {
       name: page.path.slice(1),
       component: loader ? () => loader() : NotFound,
       meta: {
-        title: `${page.name} - HACHITU`,
+        title: `${page.name} · ${site.name}`,
         description: page.description,
         author: page.author,
         showToolbar: page.showToolbar !== false,
@@ -60,9 +61,8 @@ const router = createRouter({
       name: 'home',
       component: HomePage,
       meta: {
-        title: 'HACHITU - Thế giới pixel của Tú và CT',
-        description:
-          'Ghé thăm nhà của Tú và CT, chơi Ma Sói, khám phá ứng dụng và các dự án cá nhân.',
+        title: site.name + ' · ' + site.tagline,
+        description: site.description,
       },
     },
     {
@@ -70,7 +70,7 @@ const router = createRouter({
       name: 'bookmarks',
       component: BookmarksPage,
       meta: {
-        title: 'Yêu thích - HACHITU',
+        title: 'Yêu thích · ' + site.name,
         description: 'Danh sách các mini-app bạn đã lưu lại trong HACHITU.',
       },
     },
@@ -79,7 +79,7 @@ const router = createRouter({
       name: 'category',
       component: CategoryPage,
       meta: {
-        title: 'Danh mục - HACHITU',
+        title: 'Danh mục · ' + site.name,
         description: 'Khám phá mini-app trong HACHITU theo từng danh mục.',
       },
     },
@@ -91,14 +91,13 @@ let iconsReady = false
 let pagesInitialized = false
 
 router.beforeEach(async (to) => {
-  if (!iconsReady && to.path !== '/') {
-    const { default: collection } = await import('@/assets/lucide.json')
-    iconsReady = addCollection(collection)
-  }
+  const store = usePagesStore()
+  const [, icons] = await Promise.all([
+    pagesInitialized ? undefined : store.init(),
+    !iconsReady && to.path !== '/' ? import('@/assets/lucide.json') : undefined,
+  ])
+  if (icons) iconsReady = addCollection(icons.default)
   if (!pagesInitialized) {
-    const store = usePagesStore()
-    await store.init()
-
     for (const route of buildPageRoutes(store.pages)) {
       router.addRoute(route)
     }

@@ -2,6 +2,7 @@
 import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn, useEventListener } from '@vueuse/core'
+import site from '@/data/site.json'
 import PixelIcon from '@/components/home/PixelIcon.vue'
 import PixelYard from '@/components/home/yard/PixelYard.vue'
 import type { Actor } from '@/components/home/yard/pixels'
@@ -156,7 +157,7 @@ onBeforeUnmount(() => {
       <button class="exit" aria-label="Đóng" @click="close">×</button>
       <ArcadeMenu v-if="panel === 'arcade'" />
       <section v-else-if="panel === 'links'" class="links">
-        <h2>Nhà của Tú và CT</h2>
+        <h2><img src="/favicon.svg?v=ct" width="34" height="34" alt="" />{{ site.tagline }}</h2>
         <button @click="open('arcade')"><PixelIcon name="pad" />Trò chơi & ứng dụng</button>
         <button @click="open('profile')"><PixelIcon name="gem" />Hồ sơ của Tú</button>
         <button @click="open('skills')"><PixelIcon name="bag" />Túi kỹ năng</button>

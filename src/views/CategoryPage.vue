@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useHead, useSeoMeta } from '@unhead/vue'
 import { Icon } from '@iconify/vue'
 import { useRoute } from 'vue-router'
+import site from '@/data/site.json'
 import AppBreadcrumb from '@/components/AppBreadcrumb.vue'
 import PageCard from '@/components/PageCard.vue'
 import { categories } from '@/data/categories'
@@ -18,7 +19,9 @@ const category = computed(() => categories.find((c) => c.id === categoryId.value
 const isValidCategory = computed(() => category.value !== null)
 
 const pageTitle = computed(() =>
-  category.value ? `${category.value.label} - HACHITU` : 'Danh mục không tồn tại - HACHITU',
+  category.value
+    ? `${category.value.label} · ${site.name}`
+    : 'Danh mục không tồn tại · ' + site.name,
 )
 
 const pageDescription = computed(() =>
@@ -34,7 +37,9 @@ useSeoMeta({
   ogDescription: pageDescription,
 })
 
-const categoryPages = computed(() => pagesStore.pages.filter((p) => p.category === categoryId.value))
+const categoryPages = computed(() =>
+  pagesStore.pages.filter((p) => p.category === categoryId.value),
+)
 
 const { searchQuery, filteredList: filteredPages } = useFilteredList({
   items: categoryPages,
@@ -86,7 +91,7 @@ useSearchShortcut(searchInputRef)
               type="search"
               placeholder="Tìm theo tên app..."
               class="w-full pl-10 pr-12 py-2.5 bg-bg-surface border border-border-default text-text-primary text-sm font-display tracking-wide placeholder:text-text-dim focus:outline-none focus:border-accent-coral transition-colors"
-            >
+            />
             <kbd
               class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono text-text-dim border border-border-default rounded bg-bg-elevated"
             >

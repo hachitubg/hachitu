@@ -1,4 +1,4 @@
-import { writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import jiti from 'jiti'
 
@@ -7,7 +7,7 @@ const DIST = join(ROOT, 'dist')
 const VIEWS = join(ROOT, 'src', 'views')
 const SITEMAPS_DIR = join(DIST, 'sitemaps')
 
-const SITE_URL = 'https://hachitu.io.vn'
+const SITE_URL = JSON.parse(readFileSync(join(ROOT, 'src/data/site.json'), 'utf8')).url
 const TODAY = new Date().toISOString().split('T')[0]
 
 function collectPages() {
@@ -116,4 +116,6 @@ for (const { name, urls } of sitemaps) {
 
 const totalUrls = sitemaps.reduce((sum, sitemap) => sum + sitemap.urls.length, 0)
 writeFileSync(join(DIST, 'sitemap.xml'), buildSitemapIndex(sitemaps.map((sitemap) => sitemap.name)))
-console.log(`[generate-sitemap] sitemap.xml index -> ${sitemaps.length} sitemaps, ${totalUrls} URLs total`)
+console.log(
+  `[generate-sitemap] sitemap.xml index -> ${sitemaps.length} sitemaps, ${totalUrls} URLs total`,
+)
