@@ -15,8 +15,11 @@ import { homepageProjectLinks } from '@/data/homepage'
         target="_blank"
         rel="noopener noreferrer"
       >
-        <span>{{ String(i + 1).padStart(2, '0') }}</span
-        >{{ project.name }}<b aria-hidden="true">↗︎</b>
+        <span>{{ String(i + 1).padStart(2, '0') }}</span>
+        <div>
+          {{ project.name }}<small>{{ project.description }}</small>
+        </div>
+        <b aria-hidden="true">↗︎</b>
       </a>
     </div>
   </section>
@@ -24,13 +27,16 @@ import { homepageProjectLinks } from '@/data/homepage'
 <style scoped>
 .projects {
   display: grid;
-  grid-template-columns: 38% 1fr;
+  grid-template-columns: 30% minmax(0, 1fr);
   gap: var(--pad);
 }
 .studio {
   overflow: hidden;
   border-radius: 12px;
-  position: relative;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: min(64dvh, 445px);
   background: var(--color-bg-deep);
 }
 .studio canvas {
@@ -59,6 +65,23 @@ a:hover {
   color: var(--color-accent-coral);
   background: var(--color-bg-deep);
 }
+small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  margin-top: 3px;
+  line-height: 1.5;
+}
+@media (max-width: 480px) {
+  a {
+    padding: 11px;
+    gap: 7px;
+  }
+  a span {
+    display: none;
+  }
+}
 span {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -73,6 +96,7 @@ b {
     grid-template-columns: 1fr;
   }
   .studio {
+    position: relative;
     height: 94px;
   }
 }

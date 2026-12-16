@@ -1,149 +1,104 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
 import PixelIcon from './PixelIcon.vue'
 import { inventory } from './world'
-const group = ref('Backend')
-const selected = ref('')
-const items = computed(() => Object.entries(inventory[group.value] ?? {}))
-const glyphs: Record<string, string[]> = {
-  Backend: ['coffee', 'leaf', 'potion', 'bolt', 'gem', 'book'],
-  'Dữ liệu': ['bolt', 'gem', 'book', 'gem', 'map', 'book', 'potion', 'book'],
-  'Hạ tầng': ['wallet', 'gem', 'coffee', 'bolt', 'bag', 'map', 'bolt'],
-  AI: ['potion', 'camera', 'bolt', 'gem'],
-  Web: ['leaf', 'book', 'potion', 'gem', 'bolt'],
+const icons: Record<string, string> = {
+  Backend: 'coffee',
+  'Dữ liệu': 'book',
+  'Hạ tầng': 'bolt',
+  AI: 'gem',
+  Web: 'leaf',
 }
-const accents = [
-  '#ffc762',
-  '#9ee384',
-  '#80dfff',
-  '#ff8495',
-  '#cfa2ff',
-  '#ffa665',
-  '#72efcd',
-  '#ffacee',
-]
 </script>
 <template>
   <section class="inventory">
     <h2><PixelIcon name="bag" />Túi kỹ năng</h2>
-    <label
-      >Nhóm kỹ năng
-      <select v-model="group" @change="selected = ''">
-        <option v-for="(_, name) in inventory" :key="name">{{ name }}</option></select
-      ><span>{{ items.length }} món</span></label
-    >
-    <div class="slots">
-      <button
-        v-for="([name, info], i) in items"
-        :key="name"
-        :title="info"
-        :aria-pressed="name === selected"
-        @click="selected = name"
-      >
-        <PixelIcon :name="glyphs[group]?.[i] ?? 'gem'" :color="accents[i]" /><span>{{ name }}</span>
-      </button>
-    </div>
-    <div class="detail" aria-live="polite">
-      <PixelIcon
-        v-if="selected"
-        :name="glyphs[group]?.[items.findIndex(([name]) => name === selected)] ?? 'gem'"
-      />
-      <PixelIcon v-else name="bag" />
-      <div>
-        <strong>{{ selected || group }}</strong>
-        <p>
-          {{ selected ? inventory[group]?.[selected] : 'Chọn một vật phẩm để xem công dụng.' }}
-        </p>
-      </div>
+    <div class="groups">
+      <article v-for="(skills, group) in inventory" :key="group">
+        <h3>
+          <PixelIcon :name="icons[group] ?? 'bag'" />{{ group
+          }}<span>{{ Object.keys(skills).length }}</span>
+        </h3>
+        <dl>
+          <div v-for="(description, skill) in skills" :key="skill">
+            <dt>{{ skill }}</dt>
+            <dd>{{ description }}</dd>
+          </div>
+        </dl>
+      </article>
     </div>
   </section>
 </template>
 <style scoped>
-label,
-.detail {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-}
-label {
-  flex-wrap: wrap;
-  margin: 18px 0;
-}
-select {
-  flex: 1;
-  color: var(--color-text-primary);
-}
-.slots {
+.groups {
+  margin-top: 14px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
+  gap: 14px;
 }
-.slots button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+article {
   background: white;
-  box-shadow: 0 3px 0 #dcd5ed;
-  min-height: 96px;
-  padding: 10px 4px;
   border: 1px solid var(--color-border-default);
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  --size: 30px;
+  border-radius: 14px;
+  padding: 0 16px;
+  box-shadow: 0 2px #3823540a;
 }
-button:hover,
-button[aria-pressed='true'] {
-  border-color: var(--color-accent-coral);
-  background: var(--color-bg-elevated);
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  --size: 24px;
+  padding: 12px 0;
+  font-size: 16px;
+  font-weight: 700;
   color: var(--color-accent-coral);
 }
-.detail {
-  padding: 16px;
-  margin-top: 18px;
-  border-radius: 12px;
+span {
+  font-size: 13px;
+  min-width: 25px;
+  text-align: center;
+  border-radius: 8px;
   background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-default);
-  min-height: 90px;
+  margin-left: auto;
+  padding: 2px 6px;
 }
-strong {
-  color: var(--color-text-primary);
-  font-size: 16px;
+dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 22px;
 }
-@media (max-width: 480px) {
-  .slots {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+dl > div {
+  padding: 10px 0;
+  border-top: 1px solid #eeeaf5;
+}
+dt {
+  font-weight: 600;
+}
+dd {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+@media (max-width: 600px) {
+  dl {
+    display: block;
   }
-  .slots button {
+  dl > div {
+    display: grid;
+    grid-template-columns: 36% 1fr;
+    gap: 10px;
     font-size: 14px;
-    min-height: 72px;
-    gap: 6px;
-    --size: 25px;
+    overflow-wrap: anywhere;
   }
-  label {
-    gap: 6px;
+  dd {
+    margin: 0;
   }
-  label span {
-    display: none;
+  article {
+    padding-inline: 12px;
   }
 }
-@media (max-height: 700px) {
-  .slots button {
-    flex-direction: row;
-    min-height: 54px;
-    --size: 22px;
-  }
-  .detail {
-    padding: 10px;
-    margin-top: 12px;
-    min-height: 70px;
-  }
-  label {
-    margin: 12px 0;
+@media (max-width: 370px) {
+  dl > div {
+    display: block;
   }
 }
 </style>

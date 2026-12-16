@@ -6,6 +6,7 @@ import {
   PERSONAL_EMAIL,
   PERSONAL_PHONE,
   PERSONAL_FACEBOOK_URL,
+  PERSONAL_GITHUB_URL,
 } from '@/data/constants'
 </script>
 <template>
@@ -14,8 +15,8 @@ import {
     <h2>{{ PERSONAL_FULL_NAME }}</h2>
     <span>{{ PERSONAL_ROLE }} · Hà Nội</span>
     <p>
-      Chào bạn, mình là Tú! Mình thích làm game và những công cụ nhỏ để dùng cùng bạn bè. Cậu bạn
-      lông xù ngoài sân là CT, cún của mình.
+      Chào bạn, mình là Tú! Mình thích biến những việc cả nhóm hay làm, từ chia tiền ăn đến ghi điểm
+      lúc chơi bài, thành những ứng dụng nhỏ. Còn cậu bạn lông xù ngoài sân là CT, cún của mình.
     </p>
     <address>
       <a :href="'mailto:' + PERSONAL_EMAIL"><b>Email</b>{{ PERSONAL_EMAIL }}</a>
@@ -24,6 +25,9 @@ import {
       >
       <a :href="PERSONAL_FACEBOOK_URL" target="_blank" rel="noopener noreferrer"
         ><b>Facebook</b>@tuhachiz ↗︎</a
+      >
+      <a :href="PERSONAL_GITHUB_URL" target="_blank" rel="noopener noreferrer"
+        ><b>GitHub</b>@hachitubg ↗︎</a
       >
     </address>
   </section>

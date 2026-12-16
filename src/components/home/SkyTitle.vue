@@ -39,7 +39,7 @@ defineEmits<{ guide: [] }>()
         <path fill="white" d="M5 4h3v1H6v2H4V5h1Z" />
       </svg>
     </button>
-    <p>Góc nhỏ của Tú để chơi game, dùng tiện ích và khám phá các dự án.</p>
+    <p>Nơi mình làm ứng dụng và trò chơi để dùng cùng bạn bè.</p>
   </header>
 </template>
 <style scoped>
@@ -100,6 +100,77 @@ p {
   p {
     font-size: 12px;
     max-width: 80vw;
+  }
+}
+
+p {
+  position: relative;
+}
+p::before,
+p::after {
+  content: '';
+  position: absolute;
+  top: 40%;
+  height: 10px;
+  width: 10px;
+  background: #ffe395;
+  clip-path: polygon(
+    40% 0,
+    60% 0,
+    60% 30%,
+    70% 30%,
+    70% 40%,
+    100% 40%,
+    100% 60%,
+    70% 60%,
+    70% 70%,
+    60% 70%,
+    60% 100%,
+    40% 100%,
+    40% 70%,
+    30% 70%,
+    30% 60%,
+    0 60%,
+    0 40%,
+    30% 40%,
+    30% 30%,
+    40% 30%
+  );
+  filter: drop-shadow(0 1px #3d234e);
+}
+p::before {
+  left: -12px;
+}
+p::after {
+  right: -12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  p {
+    animation: greeting 0.65s ease-out both;
+  }
+  p::before,
+  p::after {
+    animation: twinkle 3.2s ease-in-out infinite;
+  }
+  p::after {
+    animation-delay: -1.6s;
+  }
+}
+@keyframes greeting {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
   }
 }
 </style>

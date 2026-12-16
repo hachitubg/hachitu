@@ -1,7 +1,12 @@
 import { mount, shallowMount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { homepageProjectLinks } from '@/data/homepage'
-import { PERSONAL_EMAIL, PERSONAL_PHONE, PERSONAL_FACEBOOK_URL } from '@/data/constants'
+import {
+  PERSONAL_EMAIL,
+  PERSONAL_PHONE,
+  PERSONAL_FACEBOOK_URL,
+  PERSONAL_GITHUB_URL,
+} from '@/data/constants'
 import ProfileCard from './ProfileCard.vue'
 import ProjectRoom from './ProjectRoom.vue'
 import SkillBag from './SkillBag.vue'
@@ -14,6 +19,7 @@ describe('yard destinations', () => {
       'mailto:' + PERSONAL_EMAIL,
       'tel:' + PERSONAL_PHONE,
       PERSONAL_FACEBOOK_URL,
+      PERSONAL_GITHUB_URL,
     ])
     expect(card.find('nav,select').exists()).toBe(false)
   })
@@ -24,15 +30,18 @@ describe('yard destinations', () => {
     )
     expect(room.find('nav,select,address').exists()).toBe(false)
   })
-  it('clears the selected skill when changing the inventory group', async () => {
+  it('displays a description for every project', () => {
+    const room = shallowMount(ProjectRoom)
+    expect(room.findAll('a small').map((item) => item.text())).toEqual(
+      homepageProjectLinks.map((item) => item.description),
+    )
+  })
+  it('shows every skill and description without interaction', () => {
     const bag = mount(SkillBag)
-    expect(bag.find('nav,a,address').exists()).toBe(false)
-    for (const [group, skills] of Object.entries(inventory)) {
-      await bag.get('select').setValue(group)
-      expect(bag.get('p').text()).toContain('Chọn một')
-      expect(bag.findAll('button').map((b) => b.text())).toEqual(Object.keys(skills))
-      await bag.get('button').trigger('click')
-      expect(bag.get('p').text()).toBe(Object.values(skills)[0])
-    }
+    expect(bag.find('button, select').exists()).toBe(false)
+    const entries = Object.values(inventory).flatMap((group) => Object.entries(group))
+    expect(
+      bag.findAll('dl > div').map((row) => [row.get('dt').text(), row.get('dd').text()]),
+    ).toEqual(entries)
   })
 })

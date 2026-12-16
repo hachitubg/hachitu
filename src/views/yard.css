@@ -49,10 +49,10 @@ dialog.links {
   width: min(456px, 95vw);
 }
 dialog.projects {
-  width: min(770px, 95vw);
+  width: min(870px, 95vw);
 }
 dialog.skills {
-  width: min(600px, 95vw);
+  width: min(800px, 95vw);
 }
 dialog > :deep(section) {
   padding: var(--pad);
