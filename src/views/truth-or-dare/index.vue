@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, nextTick } from 'vue'
-import { useClipboard } from '@vueuse/core'
+import { useStorage, useClipboard } from '@vueuse/core'
 import {
   createDraw,
   parseDeck,
@@ -24,24 +24,41 @@ try {
 const decks = computed(() => [...custom.value, ...presets])
 const selected = ref([presets[0]!.name])
 const chosen = computed(() => decks.value.filter((d) => selected.value.includes(d.name)))
-const count = computed(
-  () => poolFor(chosen.value, 'truth').length + poolFor(chosen.value, 'dare').length,
-)
+const sizes = computed(() => ({
+  truth: poolFor(chosen.value, 'truth').length,
+  dare: poolFor(chosen.value, 'dare').length,
+}))
+const count = computed(() => sizes.value.truth + sizes.value.dare)
+const both = useStorage('hachitu.truth.showBoth', false)
 const turn = ref(0)
 const card = ref<Card>()
+const options = ref<Card[]>([])
+const canRedraw = computed(() =>
+  both.value
+    ? sizes.value.truth > 1 || sizes.value.dare > 1
+    : card.value && sizes.value[card.value.type] > 1,
+)
 let draw: ReturnType<typeof createDraw>
+function deal() {
+  card.value = undefined
+  options.value = both.value ? [draw('truth'), draw('dare')] : []
+  window.scrollTo(0, 0)
+}
 function start() {
   draw = createDraw(chosen.value)
-  card.value = undefined
   turn.value = 1
-  window.scrollTo(0, 0)
+  deal()
 }
 function act(kind: Kind | 'random') {
   card.value = draw(kind === 'random' ? (Math.random() < 0.5 ? 'truth' : 'dare') : kind)
 }
+function redraw() {
+  if (both.value) deal()
+  else if (card.value) act(card.value.type)
+}
 function next() {
-  card.value = undefined
   turn.value++
+  deal()
 }
 const modal = ref<HTMLDialogElement>()
 const preview = ref<Deck>()
@@ -156,6 +173,9 @@ function toggle(d: Deck) {
     </header>
     <section v-if="!turn">
       <button class="lucky full create" @click="edit()">＋ Tạo bộ bài riêng</button>
+      <label class="two"
+        ><input type="checkbox" v-model="both" />Lật cả Thật và Thách để chọn</label
+      >
       <p v-if="storageError" role="alert">{{ storageError }}</p>
       <div class="row">
         <h2>Chọn bộ bài</h2>
@@ -195,9 +215,20 @@ function toggle(d: Deck) {
     <section v-else class="play">
       <div class="turn">
         Lượt {{ turn }}
-        <h2>{{ card ? '' : 'Bạn chọn gì?' }}</h2>
+        <h2 v-if="!card">{{ both ? 'Chạm vào lá bạn chọn' : 'Bạn chọn gì?' }}</h2>
       </div>
-      <template v-if="!card">
+      <div v-if="both && !card" class="choices" aria-live="polite">
+        <button
+          v-for="item in options"
+          :key="item.type + item.text"
+          :class="item.type"
+          @click="card = item"
+        >
+          <b>{{ item.type === 'truth' ? 'Thật' : 'Thách' }}</b
+          ><span>{{ item.text }}</span>
+        </button>
+      </div>
+      <template v-else-if="!card">
         <div class="pair">
           <button
             v-for="kind in ['truth', 'dare'] as const"
@@ -222,12 +253,10 @@ function toggle(d: Deck) {
             >{{ kind === 'truth' ? 'Thật' : 'Thách' }}
           </button>
         </div>
-        <button class="lucky full" @click="act('random')">
-          <img width="30" height="30" alt="" src="/favicon.svg" />CT bốc hộ
-        </button>
+        <button class="lucky full" @click="act('random')">Ngẫu nhiên</button>
       </template>
       <template v-else>
-        <article :class="card.type" aria-live="polite">
+        <article :key="card.text" :class="card.type" aria-live="polite">
           <b>{{ card.type === 'truth' ? 'Thật' : 'Thách' }}</b>
           <p>{{ card.text }}</p>
           <small>{{ card.name }}</small>
@@ -235,8 +264,10 @@ function toggle(d: Deck) {
         <button class="primary full" @click="next">Chuyền máy · Lượt tiếp</button>
       </template>
       <div class="row">
-        <button class="small" @click="next">Bỏ qua lượt</button
-        ><button class="small" @click="turn = 0">Đổi bộ bài</button>
+        <button v-if="canRedraw" class="small" @click="redraw">Bốc lại</button>
+        <button v-if="!card" class="small" @click="next">Bỏ qua lượt</button>
+        <button class="small" @click="start">Chơi lại</button>
+        <button class="small" @click="turn = 0">Đổi bộ bài</button>
       </div>
     </section>
     <dialog ref="modal" aria-labelledby="sheet-title">

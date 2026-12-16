@@ -39,7 +39,7 @@ defineEmits<{ guide: [] }>()
         <path fill="white" d="M5 4h3v1H6v2H4V5h1Z" />
       </svg>
     </button>
-    <p>Chào mừng đến thế giới của mình!<br />CT đón khách, bạn chọn trò nhé!</p>
+    <p>Chào mừng tới thế giới nhỏ của HachiTu, <br />cùng khám phá các ứng dụng của mình nhé.</p>
   </header>
 </template>
 <style scoped>
@@ -76,9 +76,9 @@ button:hover {
 }
 p {
   margin: -0.35em auto 0;
-  max-width: min(78vw, 37ch);
+  max-width: min(89vw, 44ch);
   text-wrap: balance;
-  font-size: clamp(13px, 1.25vw, 17px);
+  font-size: clamp(min(13px, 3.75vw), 1.25vw, 17px);
   font-weight: 600;
   line-height: 1.45;
   text-shadow:
@@ -99,7 +99,7 @@ p {
   }
   p {
     font-size: 12px;
-    max-width: 80vw;
+    max-width: 89vw;
   }
 }
 

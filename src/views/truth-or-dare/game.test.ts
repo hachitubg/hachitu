@@ -27,3 +27,13 @@ describe('Thật hay Thách', () => {
     }
   })
 })
+it('does not repeat the same card when redrawing across cycles', () => {
+  const draw = createDraw([{ name: 'Test', icon: '', hint: '', truth: ['A', 'B'], dare: ['C'] }])
+  let previous = draw('truth')
+  for (let i = 0; i < 12; i++) {
+    const card = draw('truth')
+    expect(card.text).not.toBe(previous.text)
+    expect(draw('dare').text).toBe('C')
+    previous = card
+  }
+})

@@ -48,9 +48,15 @@ export function poolFor(decks: Deck[], type: Kind) {
 export function createDraw(decks: Deck[]) {
   const pools = { truth: poolFor(decks, 'truth'), dare: poolFor(decks, 'dare') }
   const remaining: Record<Kind, Card[]> = { truth: [], dare: [] }
+  const last: Partial<Record<Kind, Card>> = {}
   return (type: Kind) => {
     const pile = remaining[type]
     if (!pile.length) pile.push(...pools[type])
-    return pile.splice(Math.floor(Math.random() * pile.length), 1)[0]
+    // Avoid repeating the last card as a new cycle starts.
+    let index = Math.floor(Math.random() * pile.length)
+    if (pile.length > 1 && pile[index] === last[type]) index = (index + 1) % pile.length
+    const card = pile.splice(index, 1)[0]!
+    last[type] = card
+    return card
   }
 }
