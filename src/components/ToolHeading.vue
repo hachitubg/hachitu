@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import SiteBrand from './SiteBrand.vue'
 import PixelIcon from './home/PixelIcon.vue'
 defineProps<{ icon: string; title: string; description: string }>()
 </script>
 <template>
   <header class="tool-heading">
     <nav aria-label="Điều hướng ứng dụng">
-      <RouterLink to="/">← Trang chủ</RouterLink>
+      <SiteBrand compact />
       <RouterLink to="/?room=arcade"><PixelIcon name="pad" />Ứng dụng</RouterLink>
     </nav>
     <div class="heading-line">

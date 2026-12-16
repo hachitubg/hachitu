@@ -15,11 +15,16 @@ const stage = ref<HTMLDivElement>(),
   surface = ref<HTMLCanvasElement>()
 const { width, height } = useElementSize(stage)
 const scene = computed(() => layout(width.value || 960, height.value || 600))
-const { state: sky } = useImage({ src: '/world/sky.webp' })
-const { state: sunset } = useImage({ src: '/world/sunset.webp' })
+// Only request the backdrop for the current time. Keep the last frame during a switch.
+const backdropUrl = computed(() =>
+  props.period === 'dusk' ? '/world/sunset.webp' : '/world/sky.webp',
+)
+const { state: background } = useImage(() => ({ src: backdropUrl.value }), {
+  resetOnExecute: false,
+})
 const { state: objects } = useImage({ src: '/world/village.webp' })
 const { state: friends } = useImage({ src: '/world/actors.webp' })
-const background = computed(() => (props.period === 'dusk' ? sunset.value : sky.value))
+
 let mx = 0,
   my = 0,
   dx = 0,
@@ -87,12 +92,12 @@ function paint(step = 0) {
   }
   c.setTransform(density, 0, 0, density, 0, 0)
   c.imageSmoothingEnabled = false
+  if (!background.value || !background.value.src.endsWith(backdropUrl.value)) return
   const p = pixels(c),
     t = reduced.value ? 2 : elapsed
   dx = reduced.value ? 0 : dx + (mx - dx) * 0.12
   dy = reduced.value ? 0 : dy + (my - dy) * 0.12
-  if (background.value) landscape(p, s, props.period, background.value, t, dx, dy)
-  else c.clearRect(0, 0, w, h)
+  landscape(p, s, props.period, background.value, t, dx, dy)
   const at = (x: number, y: number, draw: () => void) => {
     c.save()
     c.translate(round(x), round(y))

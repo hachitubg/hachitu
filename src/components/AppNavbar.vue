@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Icon } from '@iconify/vue'
 import { RouterLink, useRoute } from 'vue-router'
+import SiteBrand from './SiteBrand.vue'
 import { categories } from '@/data/categories'
 import { usePagesStore } from '@/stores/usePagesStore'
 
@@ -62,9 +63,7 @@ watch(
     class="fixed top-0 left-0 right-0 z-40 bg-bg-deep/85 backdrop-blur-md border-b border-border-default"
   >
     <div class="max-w-5xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
-      <RouterLink to="/" class="font-display font-bold text-lg text-text-primary tracking-tight">
-        HACHITU
-      </RouterLink>
+      <SiteBrand />
 
       <div class="hidden md:flex items-center gap-1">
         <RouterLink

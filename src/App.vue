@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useHead, useSeoMeta } from '@unhead/vue'
 import { RouterView, useRoute } from 'vue-router'
+import site from '@/data/site.json'
 import AppNavbar from '@/components/AppNavbar.vue'
 import BackToTop from '@/components/BackToTop.vue'
 import ErrorBoundary from '@/components/ErrorBoundary.vue'
@@ -9,12 +10,10 @@ import ErrorBoundary from '@/components/ErrorBoundary.vue'
 const route = useRoute()
 const isCorePage = computed(() => route.name !== 'home' && !route.meta.pagePath)
 
-const SITE_NAME = 'HACHITU'
-const SITE_URL = 'https://hachitu.io.vn'
-const DEFAULT_TITLE = `${SITE_NAME} - Thế giới pixel của Tú và CT`
-const DEFAULT_DESCRIPTION =
-  'Ghé thăm nhà của Tú và CT, chơi Ma Sói, khám phá ứng dụng và các dự án cá nhân.'
-
+const SITE_NAME = site.name
+const SITE_URL = site.url
+const DEFAULT_TITLE = site.name + ' · ' + site.tagline
+const DEFAULT_DESCRIPTION = site.description
 const title = computed(() => route.meta.title || DEFAULT_TITLE)
 const description = computed(() => route.meta.description || DEFAULT_DESCRIPTION)
 const canonicalUrl = computed(() => `${SITE_URL}${route.path}`)
@@ -31,6 +30,9 @@ useSeoMeta({
   ogDescription: description,
   ogUrl: canonicalUrl,
   ogType: 'website',
+  ogImage: site.url + '/apple-touch-icon.png',
+  ogImageAlt: 'CT · ' + site.name,
+  twitterImage: site.url + '/apple-touch-icon.png',
   ogSiteName: SITE_NAME,
   twitterCard: 'summary',
   twitterTitle: title,
