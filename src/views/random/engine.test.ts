@@ -28,7 +28,9 @@ it('matches the podium with the only runner crossing the finish', () => {
   for (const n of [2, 4, 12]) {
     const scene = race(
       Array.from({ length: n }, (_, i) => String(i)),
-      sprites,
+      [sprites],
+      Array.from({ length: n }, (_, i) => i % 4),
+      15,
     )
     const drawImage = vi.fn()
     const noop = () => undefined

@@ -1,4 +1,7 @@
-import { color, shuffled, pick } from './engine'
+import { racePlan, countdown } from './raceMotion'
+import { sprite } from './runners'
+import { fitLabel } from './wheelLabels'
+import { color } from './engine'
 import { pegs, gears, rails, rotor, step, simulate } from './marbles'
 type C = CanvasRenderingContext2D
 const tau = Math.PI * 2
@@ -170,28 +173,36 @@ function makeTrack(lane: number, count: number, context: C) {
 
   return tile
 }
-export function race(names: string[], sprites: HTMLImageElement) {
-  const order = shuffled(names.map((_, i) => i))
-  const phases = names.map(() => pick(628) / 100)
+export function race(names: string[], sheets: HTMLImageElement[], ids: number[], seconds: number) {
+  const plan = racePlan(names.length, seconds)
   const lane = Math.min(95, 420 / names.length)
+  const art = ids.map(sprite)
   let track: HTMLCanvasElement | undefined
-  const ranks = names.map((_, i) => order.indexOf(i))
+  let captions: { label: string; w: number }[] | undefined
   return {
-    order,
+    order: plan.order,
     paint(c: C, p: number) {
       const h = lane * names.length
-      c.clearRect(0, 0, 360, 420)
-      c.imageSmoothingEnabled = true
-      const t = Math.max(0, (p - 0.2) / 0.8)
-      // Smooth acceleration out of the blocks, then track the pack.
-      const distance = 1380 * t * t * (2 - t)
-      const finish = 324 + Math.min(1380 - distance, Math.max(0, 1 - t) * 330)
+      const time = Math.max(0, p * seconds - countdown)
+      const distance = 135 * time
+      const finish = 324 + Math.max(0, plan.duration - time) * 55
+      c.font = 'bold 12px sans-serif'
+      captions ??= names.map((name, i) => {
+        const label = fitLabel(name, lane < 61 ? 66 : 108, (s) => c.measureText(s).width)
+        return {
+          label: label === name ? name : i + 1 + ' ' + label,
+          w: Math.min(
+            lane < 61 ? 84 : 144,
+            c.measureText(label === name ? name : i + 1 + ' ' + label).width + 14,
+          ),
+        }
+      })
       const offset = distance % 360
       if (!track) track = makeTrack(lane, names.length, c)
       c.drawImage(track, -offset, 0, 360, h)
       c.drawImage(track, 360 - offset, 0, 360, h)
       c.fillStyle = '#fff5ce'
-      c.fillRect(90 - distance, 0, 4, h)
+      c.fillRect(92 - distance, 0, 4, h)
       if (finish < 360)
         for (let j = 0; j < h / 9; j++) {
           c.fillStyle = j % 2 ? '#302341' : '#fffbe3'
@@ -199,58 +210,111 @@ export function race(names: string[], sprites: HTMLImageElement) {
           c.fillStyle = j % 2 ? '#fffbe3' : '#302341'
           c.fillRect(finish + 9, j * 9, 9, 9)
         }
-      for (const [i, name] of names.entries()) {
-        const rank = ranks[i]!,
-          phase = phases[i]!,
-          y = (i + 1) * lane
+      for (const [i, artwork] of art.entries()) {
+        const { nose, distance: travel, phase, kind, f, rank } = plan.sample(i, time)
         const size = Math.min(lane * 0.8, 78)
-        const surge =
-          Math.sin(Math.PI * t) * (32 * Math.sin(t * 12 + phase) + 11 * Math.sin(t * 22 + phase))
-        const stretch = Math.max(0, (t - 0.62) / 0.38)
-        const target = rank === 0 ? 342 : 315 - (87 * rank) / names.length
-        const start = lane < 61 ? 86 : 9
-        const x = start + (289 - start - size) * t + surge + (target - 289) * stretch ** 2
-        const cx = x + size / 2
-        if (t > 0 && p < 1)
-          for (let j = 0; j < 7; j++) {
-            const f = (t * 18 + j / 7) % 1
-            circle(c, x + 7 - f * 32, y - 6 - f * (8 + j), 5 * (1 - f), '#ffebccbf')
-            if (j < 3)
+        const start = lane < 61 ? 88 : 9
+        const x = start + (nose - size - start) * Math.min(1, time / 1.6)
+        const y = (i + 1) * lane
+        const stride = travel / 37 + phase
+        const active = time > 0 && p < 1
+        const trip = kind === 'trip'
+        const dash = kind === 'dash'
+        const power = Math.sin(Math.PI * f)
+        const bounce = active && !trip ? Math.abs(Math.sin(stride * Math.PI)) * size * 0.065 : 0
+        pill(c, x + size * 0.12, y - 7, size * 0.78, 5, 3, '#67214052')
+        if (active) {
+          const particles = dash ? 13 : 5
+          for (let j = 0; j < particles; j++) {
+            const a = (time * 3 + j / particles) % 1
+            const left = x + size * 0.17 - a * (dash ? 65 : 29)
+            const top = y - 5 - Math.sin(a * Math.PI) * (5 + (j % 4) * 3)
+            if (dash) {
               stroke(
                 c,
-                [x - 4 - f * 33, y - size * 0.32 - j * 5, x + 6 - f * 20, y - size * 0.32 - j * 5],
-                1.8,
-                '#fff697',
+                [left, top - j * size * 0.034, left + 18 * (1 - a), top - j * size * 0.034],
+                2,
+                '#fffb9b',
               )
+            } else circle(c, left, top, (trip ? 7 : 4) * (1 - a), '#fff2ccaa')
           }
-        pill(c, x + 6, y - 8, size * 0.8, 6, 4, '#69284155')
-        const frame = t === 0 || p === 1 ? 0 : Math.floor(t * 96 + phase) % 4
+        }
+        const frame = active ? (trip ? 2 : Math.floor(stride * 4) % 4) : 0
+        const { sheet, cell, top } = artwork
+        if (trip) {
+          c.save()
+          c.translate(x + size * 0.5, y - size * 0.44)
+          c.rotate(0.86 * power)
+          c.translate(-x - size * 0.5, -y + size * 0.44)
+        }
         c.drawImage(
-          sprites,
-          frame * 192 + 2,
-          (i % 4) * 192 + 2,
-          188,
-          188,
+          sheets[sheet]!,
+          frame * cell + 2,
+          top + 2,
+          cell - 4,
+          cell - 4,
           x,
-          y - size - 2 - Math.abs(Math.sin(t * 24 * Math.PI + (phase * Math.PI) / 4)) * 3,
+          y - size - 2 - bounce,
           size,
           size,
         )
-        c.font = 'bold 12px sans-serif'
+        if (trip) c.restore()
+        if (kind !== 'run') {
+          c.save()
+          c.globalAlpha = Math.min(1, power * 4)
+          if (kind === 'tired') {
+            for (let j = 0; j < 3; j++) {
+              const a = (time * 2 + j / 3) % 1
+              const tx = x + size * 0.25 - a * 22,
+                ty = y - size * 0.61 - Math.sin(a * Math.PI) * 7
+              circle(c, tx, ty, 3.3, '#228be8')
+              circle(c, tx - 0.8, ty - 1, 1.4, '#e8ffff')
+            }
+          } else {
+            c.font = '900 ' + Math.min(19, size * 0.47) + 'px sans-serif'
+            c.lineWidth = 2.5
+            c.strokeStyle = '#87302b'
+            c.fillStyle = '#fff45c'
+            for (let j = 0; j < (trip ? 3 : 1); j++) {
+              const theta = time * 7 + (j * tau) / 3
+              const tx = trip ? x + size * (0.69 + 0.34 * Math.cos(theta)) : x - 7
+              const ty = y - size * (trip ? 0.59 + 0.1 * Math.sin(theta) : 0.52)
+              const mark = trip ? '★' : 'ϟ'
+              c.strokeText(mark, tx, ty)
+              c.fillText(mark, tx, ty)
+            }
+          }
+          c.restore()
+        }
+        const { label, w } = captions[i]!
+        const tx = lane < 61 ? 43 : Math.max(w / 2 + 2, Math.min(x + size / 2, 358 - w / 2))
+        const ty = y - lane + (lane < 61 ? (lane - 18) / 2 : 1)
+        pill(c, tx - w / 2, ty, w, 18, 7, '#361d4c')
+        pill(
+          c,
+          tx - w / 2 + 1.5,
+          ty + 1.5,
+          w - 3,
+          15,
+          5,
+          (rank === 0 && p === 1) || dash
+            ? '#ffe363'
+            : trip
+              ? '#ffb39f'
+              : kind === 'tired'
+                ? '#bbebff'
+                : '#fffaf1',
+        )
         c.textAlign = 'center'
-        const w = Math.min(lane < 61 ? 80 : 126, c.measureText(name).width + 18)
-        const tx = lane < 61 ? 42 : Math.max(w / 2 + 2, Math.min(cx, 358 - w / 2)),
-          ty = y - lane + (lane < 61 ? (lane - 18) / 2 : 1)
-        pill(c, tx - w / 2, ty, w, 18, 6, '#321835')
-        pill(c, tx - w / 2 + 2, ty + 2, w - 4, 14, 4, rank === 0 && p === 1 ? '#ffe054' : '#fffdf1')
-        c.fillStyle = '#2e1637'
-        c.fillText(name, tx, ty + 13, w - 10)
+        c.fillStyle = '#321839'
+        c.fillText(label, tx, ty + 13, w - 8)
       }
-      if (p < 0.2 && p > 0) {
-        circle(c, 180, h / 2, 37 + 7 * (1 - ((p * 15) % 1)), '#371856eb')
-        c.font = 'bold ' + (46 + 10 * (1 - ((p * 15) % 1))) + 'px sans-serif'
-        c.fillStyle = '#ffdb59'
-        c.fillText(String(Math.ceil(3 - p * 15)), 180, h / 2 + 17)
+      if (time === 0 && p > 0) {
+        const beat = (p * seconds * 3) / countdown
+        circle(c, 180, h / 2, 35 + (1 - (beat % 1)) * 8, '#351657ec')
+        c.font = '900 46px sans-serif'
+        c.fillStyle = '#ffe17a'
+        c.fillText(String(Math.max(1, 3 - Math.floor(beat))), 180, h / 2 + 16)
       }
     },
   }

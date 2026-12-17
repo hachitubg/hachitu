@@ -475,11 +475,7 @@
   & .forest {
     background: #160e39 url(/random/forest.webp) center/100% 100%;
   }
-  & .track {
-    background: #feb879;
-  }
-  & .podium,
-  .reveal {
+  & .reveal {
     position: absolute;
     inset: 0;
     display: flex;
@@ -490,8 +486,7 @@
     animation: arc-in 0.35s 0.24s backwards;
     gap: 10px;
   }
-  & .podium h2,
-  .reveal strong {
+  & .reveal strong {
     background: #fff2c4;
     color: #46183d;
     border: 3px solid #ffbf32;
@@ -502,17 +497,6 @@
     max-width: 92%;
     text-align: center;
   }
-  & .winners {
-    display: flex;
-    align-items: end;
-    justify-content: center;
-    width: 96%;
-    gap: 3px;
-  }
-  & .winners > div {
-    width: 31%;
-    text-align: center;
-  }
   & .animal {
     display: block;
     width: 90%;
@@ -520,22 +504,6 @@
     aspect-ratio: 1;
     background: url(/random/runners.webp) left top/400%;
     animation: arc-hop 0.65s 0.45s backwards;
-  }
-  & .winners b {
-    display: block;
-    padding: 8px 4px;
-    background: #eee6ff;
-    min-height: 64px;
-    border: 3px solid #572947;
-    border-radius: 10px;
-  }
-  & .winners > div:first-child b {
-    background: #ffda56;
-    min-height: 96px;
-  }
-  & .winners > div:last-child:not(:nth-child(2)) b {
-    background: #ffad71;
-    min-height: 48px;
   }
   & .reveal i {
     width: 140px;
@@ -567,12 +535,6 @@
     margin-top: -25%;
     display: block;
   }
-  & .track {
-    max-width: min(100%, max(310px, 58dvh));
-  }
-  & .forest {
-    max-width: min(100%, max(265px, 40dvh));
-  }
   & .cup {
     position: absolute;
     width: 13%;
@@ -585,25 +547,6 @@
     background:
       radial-gradient(circle, #7244c6aa, #220c5188),
       url(/random/forest.webp) center/cover;
-  }
-  & .podium h2 {
-    font-size: clamp(16px, 5vw, 23px);
-    overflow: auto;
-    max-height: 27%;
-  }
-  & .podium h2 i {
-    width: 32px;
-    vertical-align: middle;
-  }
-  & .winners > div {
-    animation: arc-in 0.45s 0.52s backwards;
-  }
-  & .winners > div:first-child {
-    animation-delay: 0.65s;
-  }
-  & .winners b {
-    max-height: 110px;
-    overflow: auto;
   }
   & .reveal {
     gap: 0;
@@ -952,9 +895,6 @@
   & .cardtable:has(.hands):before {
     content: '';
   }
-  & .podium {
-    background: linear-gradient(#200739b3, #25083be6);
-  }
   & progress {
     appearance: none;
     height: 8px;
@@ -1080,9 +1020,6 @@
     & .arena.forest {
       max-width: min(100%, max(320px, 45dvh));
     }
-    & .arena.track {
-      max-width: min(100%, max(340px, 62dvh));
-    }
     & .legend {
       max-height: 28dvh;
     }
@@ -1106,7 +1043,7 @@
   --d: min(15cqw, 70px);
 }
 /* Keep the wheel centered while the controls and results change. */
-.random .shell:has(.fortune) {
+.random .shell:has(.fortune, .derby) {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1114,16 +1051,16 @@
   padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
   align-items: stretch;
 }
-.random .shell:has(.fortune)::before {
+.random .shell:has(.fortune, .derby)::before {
   content: none;
 }
-.random .shell:has(.fortune) > header {
+.random .shell:has(.fortune, .derby) > header {
   margin-bottom: 0;
 }
-.random .shell:has(.fortune) > .wheel-panel {
+.random .shell:has(.fortune, .derby) > .wheel-panel {
   width: 100%;
   margin: 0;
 }
-.random .shell:has(.fortune) > .fortune {
+.random .shell:has(.fortune, .derby) > .fortune {
   width: min(100%, max(265px, calc(92dvh - 246px)));
 }
