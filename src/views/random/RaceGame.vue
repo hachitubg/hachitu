@@ -3,7 +3,7 @@ import { computed, ref, onMounted, nextTick } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { race } from './arena'
 import { species, portrait, sheets } from './runners'
-import { countdown, durations } from './raceMotion'
+import { countdown, durations, fieldHeight } from './raceMotion'
 import { tone, usePlay } from './play'
 import { color } from './engine'
 const props = defineProps<{ entries: string[]; exclude: boolean }>()
@@ -25,8 +25,10 @@ const ready = ref(false),
   loading = ref(false)
 const ranking = ref(false)
 const editing = ref(-1)
+const crossed = ref(0),
+  countIn = ref(0)
 const remaining = ref(seconds.value)
-const height = computed(() => Math.min(team.value.length * 95, 420))
+const height = computed(() => fieldHeight(team.value.length))
 const art = sheets.map(() => new Image())
 const bar = ref<HTMLElement>()
 function build() {
@@ -74,6 +76,8 @@ function run() {
   if (!ready.value || busy.value || done.value || loading.value) return
   loading.value = true
   if (props.exclude && winner.value) team.value.splice(order.value[0]!, 1)
+  crossed.value = 0
+  countIn.value = 3
   order.value = []
   remaining.value = seconds.value
   nextTick(() => {
@@ -91,7 +95,8 @@ function run() {
           tone(tick === 3 ? 970 : 480, 0.13)
           beat = tick
         }
-        scene.paint(c, p)
+        countIn.value = 3 - tick
+        crossed.value = scene.paint(c, p)
         stadium.value!.style.transform =
           'translate3d(' +
           -18 * Math.max(0, (elapsed - countdown) / (duration - countdown)) +
@@ -114,12 +119,30 @@ function run() {
   <div class="arena derby" :style="{ '--ratio': height / 360 + 0.412 }">
     <div class="stadium">
       <img ref="stadium" src="/random/stands.webp" alt="" />
-      <div v-if="!winner" class="clock">{{ busy ? remaining : seconds }}s</div>
+      <div v-if="!winner" class="clock">
+        <span v-if="busy && crossed">{{ crossed }}/{{ team.length }} về đích · </span
+        >{{ busy ? remaining : seconds }}s
+      </div>
       <button v-else class="champion" @click="open(true)" aria-haspopup="dialog">
         <i class="loot item8" /><span>{{ winner.name }}</span> ›
       </button>
     </div>
-    <canvas ref="canvas" width="720" :height="height * 2" aria-label="Đường đua" />
+    <div class="course">
+      <div v-if="countIn" class="count-in" :key="countIn">{{ countIn }}</div>
+      <div v-if="winner" class="podium" aria-label="Bục xếp hạng">
+        <div
+          v-for="(id, rank) in order.slice(0, 3)"
+          :key="id"
+          class="place"
+          :class="'place-' + rank"
+        >
+          <span :title="team[id]!.name">{{ team[id]!.name }}</span>
+          <i :style="portrait(finished[id]!)" />
+          <b>{{ rank + 1 }}</b>
+        </div>
+      </div>
+      <canvas ref="canvas" width="720" :height="height * 2" aria-label="Đường đua" />
+    </div>
     <img src="/random/fence.webp" class="stands" alt="" />
     <div v-if="winner" class="confetti" aria-hidden="true">
       <i
@@ -234,6 +257,109 @@ function run() {
 .random .shell .arena.derby {
   width: min(100%, max(255px, calc((100dvh - 202px) / var(--ratio))));
   background: #ffbd77;
+}
+.course {
+  position: relative;
+  container-type: inline-size;
+}
+.course canvas {
+  display: block;
+  width: 100%;
+}
+.count-in {
+  position: absolute;
+  top: -22cqw;
+  left: 50%;
+  translate: -50%;
+  width: 19cqw;
+  line-height: 19cqw;
+  text-align: center;
+  border-radius: 50%;
+  font-weight: 900;
+  font-size: 13cqw;
+  background: #301348ef;
+  color: #ffdf62;
+  animation: arc-in 0.22s both;
+}
+.podium {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 0 2%;
+  background: radial-gradient(ellipse at 50% 60%, #fffcd7, #ffce80 65%, #f29459);
+  box-shadow: inset 0 5px #a04e443b;
+}
+.place {
+  width: 32%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-direction: column;
+  animation: arc-in 0.42s backwards;
+}
+.place span {
+  z-index: 1;
+  max-width: 98%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #382053;
+  color: white;
+  padding: 1cqw 2cqw;
+  font-size: 4cqw;
+  font-weight: 800;
+  border-radius: 2cqw;
+}
+.place i {
+  display: block;
+  width: 24cqw;
+  height: 24cqw;
+}
+.place b {
+  width: 100%;
+  height: 27%;
+  border: 1cqw solid #482554;
+  border-bottom: none;
+  border-radius: 3cqw 3cqw 0 0;
+  box-shadow:
+    inset 0 1.5cqw #ffffff88,
+    inset 0 -3cqw #65306133;
+  font-size: 10cqw;
+  line-height: 1.65;
+  text-align: center;
+  color: #402045;
+  background: linear-gradient(#f6fcff, #9fb3df);
+}
+.place-0 {
+  order: 2;
+  z-index: 1;
+}
+.place-0 b {
+  height: 37%;
+  background: linear-gradient(#fff890, #ffab25);
+}
+.place-0 i {
+  width: 28cqw;
+  height: 28cqw;
+}
+.place-1 {
+  order: 1;
+}
+.place-2 {
+  order: 3;
+}
+.place-2 b {
+  height: 21%;
+  background: linear-gradient(#ffcb90, #de754a);
+}
+@media (prefers-reduced-motion: reduce) {
+  .place,
+  .count-in {
+    animation: none;
+  }
 }
 .stadium {
   position: relative;

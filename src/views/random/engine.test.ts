@@ -23,7 +23,7 @@ it('shuffles a full pack and applies ace and suit choices', () => {
   expect(rank(0, true, true)).toBeLessThan(rank(39, true, true))
   expect(rank(52, true, true)).toBeGreaterThan(rank(39, true, true))
 })
-it('matches the podium with the only runner crossing the finish', () => {
+it('draws the entire field beyond the line before showing the podium', () => {
   const sprites = {} as HTMLImageElement
   for (const n of [2, 4, 12]) {
     const scene = race(
@@ -49,11 +49,11 @@ it('matches the podium with the only runner crossing the finish', () => {
       fillText: noop,
       measureText: () => ({ width: 20 }),
     } as unknown as CanvasRenderingContext2D
-    scene.paint(c, 1)
+    expect(scene.paint(c, 1)).toBe(n)
     const crossed = drawImage.mock.calls
       .filter((args) => args[0] === sprites)
-      .flatMap((args, i) => (args[5] + args[7] > 324 ? [i] : []))
-    expect(crossed).toEqual([scene.order[0]])
+      .flatMap((args, i) => (args[5] > 300 ? [i] : []))
+    expect(crossed).toHaveLength(n)
     expect(new Set(scene.order).size).toBe(n)
   }
 })

@@ -1,4 +1,4 @@
-import { racePlan, countdown } from './raceMotion'
+import { racePlan, countdown, finishLine } from './raceMotion'
 import { sprite } from './runners'
 import { fitLabel } from './wheelLabels'
 import { color } from './engine'
@@ -144,65 +144,57 @@ export function drop(names: string[], board: HTMLCanvasElement) {
     },
   }
 }
-function makeTrack(lane: number, count: number, context: C) {
+function makeTrack(h: number, context: C) {
   const tile = context.canvas.ownerDocument.createElement('canvas')
   tile.width = 720
-  tile.height = Math.round(lane * count * 2)
+  tile.height = h * 2
   const c = tile.getContext('2d')!
   c.scale(2, 2)
-  for (let i = 0; i < count; i++) {
-    const y = lane * i
-    c.fillStyle = i % 2 ? '#efa56f' : '#ffc184'
-    c.fillRect(0, y, 360, lane + 1)
-    c.fillStyle = '#bd643d55'
-    c.fillRect(0, y + 2, 360, 4)
-    c.fillStyle = '#fff2c6'
-    c.fillRect(0, y, 360, 2)
-    for (let j = 0; j < 22; j++) {
-      const left = (j * 79 + 1800) % 360
-      const top = y + 7 + ((j * 31 + i * 9) % (lane - 12))
-      c.fillStyle = j % 2 ? '#ffeaad99' : '#bd693955'
-      c.fillRect(left, top, 3 + (j % 8), 2)
-      if (j % 5 === 0) c.fillRect(left + 12, top + 3, 3, 2)
-    }
-    for (let j = 0; j < 4; j++) {
-      c.fillStyle = '#fff5cb'
-      c.fillRect(j * 120, y, 43, 3)
-    }
+  c.fillStyle = '#ffbd7e'
+  c.fillRect(0, 0, 360, h)
+  for (let j = 0; j < 180; j++) {
+    const x = (j * 79) % 360,
+      y = (j * 137 + j * j * 11) % h
+    c.fillStyle = ['#fff1bc91', '#c7684538', '#ffda9466'][j % 3]!
+    c.fillRect(x, y, 3 + (j % 11), 2)
+    if (j % 7 === 0) c.fillRect(x + 10, y + 3, 4, 2)
   }
-
+  for (const y of [0, h - 6]) {
+    c.fillStyle = '#cf744e'
+    c.fillRect(0, y, 360, 6)
+    c.fillStyle = '#ffeca2'
+    for (let i = 0; i < 6; i++) c.fillRect(60 * i, y, 30, 5)
+  }
   return tile
 }
 export function race(names: string[], sheets: HTMLImageElement[], ids: number[], seconds: number) {
   const plan = racePlan(names.length, seconds)
-  const lane = Math.min(95, 420 / names.length)
+  const { height: h, size, spacing } = plan
   const art = ids.map(sprite)
   let track: HTMLCanvasElement | undefined
   let captions: { label: string; w: number }[] | undefined
   return {
     order: plan.order,
     paint(c: C, p: number) {
-      const h = lane * names.length
       const time = Math.max(0, p * seconds - countdown)
-      const distance = 135 * time
-      const finish = 324 + Math.max(0, plan.duration - time) * 55
-      c.font = 'bold 12px sans-serif'
+      const distance = 135 * Math.min(time, plan.duration - plan.sprint)
+      const finish = finishLine - 9 + Math.max(0, plan.duration - plan.sprint - time) * 135
+      c.font = 'bold 13px sans-serif'
+      c.textAlign = 'center'
       captions ??= names.map((name, i) => {
-        const label = fitLabel(name, lane < 61 ? 66 : 108, (s) => c.measureText(s).width)
-        return {
-          label: label === name ? name : i + 1 + ' ' + label,
-          w: Math.min(
-            lane < 61 ? 84 : 144,
-            c.measureText(label === name ? name : i + 1 + ' ' + label).width + 14,
-          ),
-        }
+        const measure = (s: string) => c.measureText(s).width
+        const prefix =
+          measure(name) > spacing - 14 || names.indexOf(name) !== names.lastIndexOf(name)
+            ? i + 1 + ' '
+            : ''
+        const label = prefix + fitLabel(name, spacing - 14 - measure(prefix), measure)
+        return { label, w: Math.min(spacing - 4, measure(label) + 10) }
       })
       const offset = distance % 360
-      if (!track) track = makeTrack(lane, names.length, c)
+      if (!track) track = makeTrack(h, c)
       c.drawImage(track, -offset, 0, 360, h)
       c.drawImage(track, 360 - offset, 0, 360, h)
-      c.fillStyle = '#fff5ce'
-      c.fillRect(92 - distance, 0, 4, h)
+
       if (finish < 360)
         for (let j = 0; j < h / 9; j++) {
           c.fillStyle = j % 2 ? '#302341' : '#fffbe3'
@@ -210,12 +202,11 @@ export function race(names: string[], sheets: HTMLImageElement[], ids: number[],
           c.fillStyle = j % 2 ? '#fffbe3' : '#302341'
           c.fillRect(finish + 9, j * 9, 9, 9)
         }
+      const positions = art.map((_, i) => plan.sample(i, time))
       for (const [i, artwork] of art.entries()) {
-        const { nose, distance: travel, phase, kind, f, rank } = plan.sample(i, time)
-        const size = Math.min(lane * 0.8, 78)
-        const start = lane < 61 ? 88 : 9
-        const x = start + (nose - size - start) * Math.min(1, time / 1.6)
-        const y = (i + 1) * lane
+        const { x: cx, y: cy, distance: travel, phase, kind, f } = positions[i]!
+        const x = cx - size / 2
+        const y = cy + size / 2 + 12
         const stride = travel / 37 + phase
         const active = time > 0 && p < 1
         const trip = kind === 'trip'
@@ -286,9 +277,14 @@ export function race(names: string[], sheets: HTMLImageElement[], ids: number[],
           }
           c.restore()
         }
+      }
+      // Paint labels last so particles from nearby runners stay behind them.
+      for (const [i, { x: tx, y, kind, rank, crossed }] of positions.entries()) {
+        if (tx > 360 + spacing / 2) continue
         const { label, w } = captions[i]!
-        const tx = lane < 61 ? 43 : Math.max(w / 2 + 2, Math.min(x + size / 2, 358 - w / 2))
-        const ty = y - lane + (lane < 61 ? (lane - 18) / 2 : 1)
+        const ty = y - size / 2 - 13
+        const trip = kind === 'trip',
+          dash = kind === 'dash'
         pill(c, tx - w / 2, ty, w, 18, 7, '#361d4c')
         pill(
           c,
@@ -297,7 +293,7 @@ export function race(names: string[], sheets: HTMLImageElement[], ids: number[],
           w - 3,
           15,
           5,
-          (rank === 0 && p === 1) || dash
+          (rank === 0 && crossed) || dash
             ? '#ffe363'
             : trip
               ? '#ffb39f'
@@ -309,13 +305,7 @@ export function race(names: string[], sheets: HTMLImageElement[], ids: number[],
         c.fillStyle = '#321839'
         c.fillText(label, tx, ty + 13, w - 8)
       }
-      if (time === 0 && p > 0) {
-        const beat = (p * seconds * 3) / countdown
-        circle(c, 180, h / 2, 35 + (1 - (beat % 1)) * 8, '#351657ec')
-        c.font = '900 46px sans-serif'
-        c.fillStyle = '#ffe17a'
-        c.fillText(String(Math.max(1, 3 - Math.floor(beat))), 180, h / 2 + 16)
-      }
+      return positions.filter((r) => r.crossed).length
     },
   }
 }
