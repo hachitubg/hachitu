@@ -217,7 +217,7 @@ const displayPlayers = computed(() => {
   if (session.value.config.autoSort) {
     ps.sort((a, b) => totalScore(b.id) - totalScore(a.id))
   }
-  return ps
+  return ps.map((p) => ({ ...p, scoreText: totalScore(p.id).toLocaleString('vi-VN') }))
 })
 
 const roundSum = computed(() =>
@@ -657,14 +657,12 @@ const MEDAL = ['🥇', '🥈', '🥉']
             borderLeftColor: p.color,
             borderLeftWidth: '4px',
             backgroundColor: colorHex(p.color, 0.05),
-            flex: '1 1 0',
-            minHeight: '132px',
           }"
         >
           <!-- Hàng trên: tên | điểm | [-/input/+] -->
-          <div class="flex flex-row items-stretch flex-1 min-h-0">
+          <div class="score-line" :class="{ wide: p.scoreText.length > 8 }">
             <!-- Trái: tên -->
-            <div class="flex-1 min-w-0 flex flex-col justify-center px-3 py-2">
+            <div class="min-w-0 flex flex-col justify-center px-3 py-1">
               <span
                 class="font-display font-bold leading-tight truncate"
                 :class="nameSizeClass"
@@ -678,13 +676,18 @@ const MEDAL = ['🥇', '🥈', '🥉']
             </div>
 
             <!-- Giữa: điểm + delta -->
-            <div class="flex-1 flex flex-col items-center justify-center px-1 shrink-0">
+            <div
+              class="score-cell flex flex-col items-center justify-center px-1"
+              :class="scoreSizeClass"
+            >
               <span
-                class="font-display font-black tabular-nums leading-none"
-                :class="scoreSizeClass"
-                :style="{ color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)' }"
+                class="score-total font-display font-black tabular-nums leading-none"
+                :style="{
+                  '--digits': p.scoreText.length,
+                  color: 'color-mix(in srgb, ' + p.color + ' 54%, #211932)',
+                }"
               >
-                {{ totalScore(p.id).toLocaleString('vi-VN') }}
+                {{ p.scoreText }}
               </span>
               <Transition name="delta">
                 <span
@@ -1357,6 +1360,24 @@ input[type='number'] {
 .setting + .setting {
   border-top: 1px solid var(--color-border-default);
 }
+.player-row {
+  flex: 1 0 auto;
+}
+.score-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  flex: 1 0 auto;
+  min-height: 58px;
+}
+.score-cell {
+  container-type: inline-size;
+  min-width: 0;
+  white-space: nowrap;
+}
+.score-total {
+  /* Reserve space for the sign and grouping dots in the formatted total. */
+  font-size: min(1em, calc(135cqi / var(--digits)));
+}
 .player-row button,
 .player-row input {
   min-height: 40px;
@@ -1386,6 +1407,21 @@ input[type='number'] {
   background: #effbfa;
   border-color: #b6dfdb;
 }
+@media (max-width: 520px) {
+  .score-line.wide {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 4px;
+  }
+  .score-line.wide .score-cell {
+    grid-row: 2;
+    align-items: flex-start;
+    padding-left: 12px;
+  }
+  .score-line.wide > div:last-child {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+}
 @media (max-width: 400px) {
   .player-row > div:first-child > div {
     padding-inline: 5px;
@@ -1394,16 +1430,14 @@ input[type='number'] {
     padding-inline: 7px;
     gap: 4px;
   }
-  .player-row > div:first-child > div:nth-child(2) {
-    flex: 0.8;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
   .player-row input {
     max-width: 46px;
   }
 }
-@media (max-height: 500px) and (max-width: 480px) {
+@media (max-height: 660px) and (max-width: 480px) {
+  .score-line {
+    min-height: 52px;
+  }
   .round-actions {
     display: flex;
     padding: 5px;
