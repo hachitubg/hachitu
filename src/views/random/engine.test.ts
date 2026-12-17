@@ -33,6 +33,11 @@ it('matches the podium with the only runner crossing the finish', () => {
     const drawImage = vi.fn()
     const noop = () => undefined
     const c = {
+      canvas: {
+        ownerDocument: {
+          createElement: () => ({ getContext: () => ({ scale: noop, fillRect: noop }) }),
+        },
+      },
       drawImage,
       fillRect: noop,
       clearRect: noop,
@@ -43,7 +48,9 @@ it('matches the podium with the only runner crossing the finish', () => {
       measureText: () => ({ width: 20 }),
     } as unknown as CanvasRenderingContext2D
     scene.paint(c, 1)
-    const crossed = drawImage.mock.calls.flatMap((args, i) => (args[5] + args[7] > 324 ? [i] : []))
+    const crossed = drawImage.mock.calls
+      .filter((args) => args[0] === sprites)
+      .flatMap((args, i) => (args[5] + args[7] > 324 ? [i] : []))
     expect(crossed).toEqual([scene.order[0]])
     expect(new Set(scene.order).size).toBe(n)
   }

@@ -24,7 +24,8 @@ function toss() {
     1650,
     (p) => {
       angle.value = from + (end - from) * (1 - (1 - p) ** 1.4)
-      lift.value = Math.abs(Math.sin(p * Math.PI * 2.5)) * (1 - p) ** 1.3 * 124
+      const [start, impact] = p < 0.67 ? [0, 0.67] : p < 0.91 ? [0.67, 0.91] : [0.91, 1]
+      lift.value = 840 * (p - start!) * (impact! - p)
     },
     () => {
       side.value = next
@@ -38,7 +39,8 @@ const lo = ref(1),
   quantity = ref(1),
   unique = ref(true)
 const values = ref<number[]>([]),
-  display = ref('047'),
+  display = ref('000'),
+  reels = ref<HTMLElement>(),
   warning = ref('')
 function generate() {
   warning.value = ''
@@ -46,21 +48,28 @@ function generate() {
     const next = numbers(lo.value, hi.value, quantity.value, unique.value)
     const target = String(next[0])
     values.value = []
+    display.value = target.padStart(target.startsWith('-') ? 1 : 3, '0')
     let tick = -1
     play(
-      1900,
+      2300,
       (p) => {
-        const k = Math.floor(p * 24)
-        if (k === tick) return
-        tick = k
-        tone(255 + k * 10, 0.035)
-        display.value = target
-          .split('')
-          .map((v, i) => (p >= 0.45 + (0.55 * (i + 1)) / target.length ? v : pick(10)))
-          .join('')
+        const k = Math.floor(p * 18)
+        if (tick !== k) {
+          tone(220 + k * 15, 0.05)
+          tick = k
+        }
+        const columns = reels.value?.children
+        if (!columns) return
+        for (let j = 0; j < columns.length; j++) {
+          const strip = columns[j]?.firstElementChild as HTMLElement | null
+          if (!strip) continue
+          const t = Math.min(1, p / (0.57 + (0.43 * (j + 1)) / columns.length))
+          const distance = 20 + Number(display.value[j])
+          const y = distance * (1 - (1 - t) ** 2.3)
+          strip.style.transform = 'translate3d(0,' + -y * 100 + '%,0)'
+        }
       },
       () => {
-        display.value = String(next[0])
         values.value = next
         return next.join(', ')
       },
@@ -103,8 +112,10 @@ function orientation(i: number, value: number) {
         : (4 * (p - 0.82) * (1 - p)) / 0.52 ** 2
   return {
     transform:
-      'translateY(' +
-      -58 * bounce +
+      'translateX(' +
+      (i % 2 ? -1 : 1) * Math.sin(p * Math.PI) * 12 +
+      '%) translateY(' +
+      -48 * bounce +
       '%) rotateZ(' +
       ((i % 2 ? 18 : -17) + f * 360) +
       'deg) rotateX(' +
@@ -140,12 +151,14 @@ function roll() {
       @touchend="swipe"
       @click="!busy && toss()"
     >
+      <i class="shadow" :style="{ scale: 1 - lift / 200, opacity: 0.75 - lift / 180 }" />
       <div
         class="coin"
         :style="{ transform: 'translateY(-' + lift + 'px) rotateX(' + angle + 'deg)' }"
       >
-        <div />
-        <div>★</div>
+        <i v-for="i in 5" :key="i" :style="{ transform: 'translateZ(' + (i - 3) * 2 + 'px)' }" />
+        <div class="loot item0" />
+        <div class="loot item1" />
       </div>
     </div>
     <div class="result" aria-live="polite">
@@ -167,7 +180,18 @@ function roll() {
   </template>
   <template v-else-if="mode === 1">
     <div class="machine">
-      <output :class="{ long: display.length > 3 }">{{ display }}</output>
+      <div class="slots" :class="{ rolling: busy }">
+        <div class="marquee">✦ ★ ✦</div>
+        <output ref="reels" :class="{ long: display.length > 4 }" :aria-label="display">
+          <span v-for="(v, i) in display" :key="i" aria-hidden="true">
+            <template v-if="v === '-'">−</template>
+            <i v-else
+              ><b v-for="n in 30" :key="n">{{ (n - 1) % 10 }}</b></i
+            >
+          </span>
+        </output>
+        <div class="lever" />
+      </div>
     </div>
     <div class="result" v-if="values.length" aria-live="polite">{{ values.join(' · ') }}</div>
     <fieldset :disabled="busy">
@@ -182,32 +206,28 @@ function roll() {
     <button class="go" :disabled="busy" @click="generate">Quay số</button>
   </template>
   <template v-else>
-    <div class="tray" :class="{ many: amount > 4 }">
-      <div
-        class="die"
-        v-for="(value, i) in dice"
-        :key="i"
-        :style="orientation(i, value)"
-        :aria-label="String(value)"
-      >
-        <div
-          v-for="(rot, j) in rotations"
-          :key="j"
-          class="face"
-          :style="{
-            transform:
-              'rotateY(' +
-              -rot[1]! +
-              'deg) rotateX(' +
-              -rot[0]! +
-              'deg) translateZ(calc(var(--d) / 2))',
-          }"
-        >
-          <i
-            v-for="dot in dots[j]"
-            :key="dot"
-            :style="{ gridColumn: ((dot - 1) % 3) + 1, gridRow: Math.ceil(dot / 3) }"
-          />
+    <div class="tray" :class="{ many: amount > 4, rolling: busy }">
+      <div class="landing" v-for="(value, i) in dice" :key="i">
+        <div class="die" :style="orientation(i, value)" :aria-label="String(value)">
+          <div
+            v-for="(rot, j) in rotations"
+            :key="j"
+            class="face"
+            :style="{
+              transform:
+                'rotateY(' +
+                -rot[1]! +
+                'deg) rotateX(' +
+                -rot[0]! +
+                'deg) translateZ(calc(var(--d) / 2))',
+            }"
+          >
+            <i
+              v-for="dot in dots[j]"
+              :key="dot"
+              :style="{ gridColumn: ((dot - 1) % 3) + 1, gridRow: Math.ceil(dot / 3) }"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -221,9 +241,11 @@ function roll() {
           :aria-label="n + ' viên'"
           :aria-pressed="amount === n"
           @click="amount = n"
-        />
+        >
+          {{ n }}
+        </button>
       </div>
     </fieldset>
-    <button class="go" :disabled="busy" @click="roll">Tung lại</button>
+    <button class="go" :disabled="busy" @click="roll">Tung xúc xắc</button>
   </template>
 </template>

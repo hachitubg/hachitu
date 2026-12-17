@@ -64,24 +64,29 @@ function flip(id: number) {
 </script>
 <template>
   <div class="cardtable">
-    <img class="stands" src="/random/cottage.webp" alt="" />
     <div v-if="!cards.length" class="fan" :class="{ mixing }">
-      <i v-for="i in 9" :key="i" :style="{ transform: 'rotate(' + (i - 5) * 11 + 'deg)' }">🐾</i>
+      <i v-for="i in 9" :key="i" :style="{ transform: 'rotate(' + (i - 5) * 11 + 'deg)' }"
+        ><span class="loot item1"
+      /></i>
     </div>
-    <div v-else class="hands">
+    <div v-else class="hands" :class="{ single: cards.length === 1 }">
       <div v-for="(hand, j) in hands" :key="j">
         <b v-if="mode">Người {{ j + 1 }}</b>
         <div class="hand">
           <button
-            v-for="id in hand"
+            v-for="(id, k) in hand"
+            :style="{ '--delay': Math.min(12, j + k) * 40 + 'ms' }"
+            :aria-label="revealed.includes(id) ? face(id) : 'Lật lá ' + (k + 1)"
             :key="id"
             :class="{ shown: revealed.includes(id), red: id >= 26 }"
             @click="flip(id)"
           >
-            <template v-if="revealed.includes(id)"
-              >{{ id >= 52 ? '★' : faces[id % 13]
-              }}<strong>{{ id >= 52 ? 'Joker' : suits[Math.floor(id / 13)] }}</strong></template
-            ><template v-else>🐾</template>
+            <span class="reverse"><i class="loot item1" /></span>
+            <span class="front" aria-hidden="true">
+              <b>{{ id >= 52 ? '★' : faces[id % 13] }}</b>
+              <strong>{{ id >= 52 ? 'Joker' : suits[Math.floor(id / 13)] }}</strong>
+              <b>{{ id >= 52 ? '★' : faces[id % 13] }}</b>
+            </span>
           </button>
         </div>
       </div>

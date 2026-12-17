@@ -18,16 +18,18 @@ const exclude = ref(false)
 const winners = ref<string[]>([])
 const entrants = ref<string[]>([])
 const canvas = ref<HTMLCanvasElement>()
+const board = ref<HTMLCanvasElement>()
 const outcome = ref<number[]>([])
 const winner = computed(() => outcome.value[0])
-const progress = ref(0)
+const progress = ref<HTMLProgressElement>()
+const panorama = ref<HTMLImageElement>()
 const animals = new Image()
 animals.src = '/random/runners.webp'
 const ready = ref(false)
 let staged: ReturnType<typeof drop> | undefined
 const grid = ref<number[]>([])
 const opened = ref(-1)
-const angle = ref(0)
+let angle = 0
 const max = computed(() => limits[mode.value]!)
 const spinning = computed(() => mode.value === 0)
 const height = computed(() =>
@@ -54,7 +56,10 @@ function ctx() {
   c.setTransform(2, 0, 0, 2, 0, 0)
   return c
 }
-function wheel(a: number) {
+function wheel(finalAngle = 0) {
+  const a = 0
+  ctx().clearRect(0, 0, 360, 360)
+  canvas.value!.style.transform = ''
   const c = ctx(),
     n = entrants.value.length,
     s = (Math.PI * 2) / n
@@ -89,7 +94,7 @@ function wheel(a: number) {
     c.fillStyle = '#201331'
     c.textAlign = 'right'
     c.font = 'bold ' + Math.min(17, Math.max(8, 530 / n)) + 'px sans-serif'
-    const upside = Math.sin(a + i * s) < 0
+    const upside = Math.sin(finalAngle + i * s) < 0
     if (upside) {
       c.rotate(Math.PI)
       c.textAlign = 'left'
@@ -99,18 +104,6 @@ function wheel(a: number) {
     c.rotate(s)
   }
   c.restore()
-  c.font = '36px serif'
-  c.textAlign = 'center'
-  c.fillText('⭐', 180, 192)
-  c.beginPath()
-  c.moveTo(164, 1)
-  c.lineTo(196, 1)
-  c.lineTo(180, 41)
-  c.closePath()
-  c.fillStyle = '#ed3452'
-  c.fill()
-  c.strokeStyle = '#701c36'
-  c.stroke()
 }
 function shuffle() {
   grid.value = shuffled(entrants.value.map((_, i) => i))
@@ -125,15 +118,16 @@ function reshuffle() {
 async function prepare() {
   ready.value = false
   outcome.value = []
-  progress.value = 0
+  if (progress.value) progress.value.value = 0
   message.value = ''
   await nextTick()
   if (!sub.value) return
   if (mode.value === 2) shuffle()
   else if (spinning.value) {
-    angle.value = 0
-    wheel(0)
+    angle = 0
+    wheel()
   } else if (mode.value === 1) {
+    if (panorama.value) panorama.value.style.transform = ''
     try {
       await animals.decode()
     } catch {
@@ -143,7 +137,7 @@ async function prepare() {
     if (canvas.value && mode.value === 1) race(entrants.value, animals).paint(ctx(), 0)
   } else {
     try {
-      staged = drop(entrants.value)
+      staged = drop(entrants.value, board.value!)
       staged.paint(ctx(), 0)
     } catch (e) {
       message.value = (e as Error).message
@@ -180,7 +174,7 @@ async function run(slot = -1) {
     }
     if (!sub.value || !ready.value) return
     outcome.value = []
-    progress.value = 0
+    if (progress.value) progress.value.value = 0
     const n = entrants.value.length
     let order: number[],
       duration = 0
@@ -189,37 +183,47 @@ async function run(slot = -1) {
       if (opened.value >= 0) shuffle()
       opened.value = slot < 0 ? pick(n) : slot
       order = [grid.value[opened.value]!]
-      duration = 650
+      duration = 720
+      await nextTick()
+      if (!sub.value) return
+      document.querySelector('.boxes .open')?.scrollIntoView({ block: 'nearest' })
       paint = () => {}
     } else if (spinning.value) {
       const i = pick(n),
-        start = angle.value,
+        start = angle,
         full = Math.PI * 2
       const end = (Math.floor(start / full) + 7 - i / n) * full
+      wheel(end)
+      canvas.value!.style.transform = 'rotate(' + start + 'rad)'
       order = [i]
       duration = 4800
       paint = (p) => {
-        angle.value = start + (end - start) * (1 - (1 - p) ** 4)
-        wheel(angle.value)
+        angle = start + (end - start) * (1 - (1 - p) ** 4)
+        canvas.value!.style.transform = 'rotate(' + angle + 'rad)'
       }
     } else {
       const scene =
-        mode.value === 1 ? race(entrants.value, animals) : (staged ?? drop(entrants.value))
+        mode.value === 1
+          ? race(entrants.value, animals)
+          : (staged ?? drop(entrants.value, board.value!))
       staged = undefined
       order = scene.order
       duration = mode.value === 1 ? 8500 : 5300
       const c = ctx()
-      paint = (p) => scene.paint(c, p)
+      paint = (p) => {
+        scene.paint(c, p)
+        if (panorama.value)
+          panorama.value.style.transform =
+            'translate3d(' + -18 * Math.max(0, (p - 0.2) / 0.8) + '%,0,0)'
+      }
     }
     let last = 0
     play(
       duration,
       (p) => {
-        progress.value = p
+        if (progress.value) progress.value.value = p
         paint(p)
-        const tick = Math.floor(
-          (spinning.value ? angle.value / Math.PI : p) * (spinning.value ? 3 : 18),
-        )
+        const tick = Math.floor((spinning.value ? angle / Math.PI : p) * (spinning.value ? 3 : 18))
         if (tick !== last) {
           last = tick
           tone(265 + (tick % 4) * 75, 0.045)
@@ -243,7 +247,7 @@ const action = computed(
 </script>
 <template>
   <template v-if="!sub">
-    <div class="panel">
+    <div class="panel entries">
       <div class="line">
         <b>Mỗi dòng một lựa chọn</b>
         <div>
@@ -271,9 +275,7 @@ const action = computed(
     <h2>Cách chọn</h2>
     <div class="modes">
       <button v-for="(m, i) in modes" :key="m" :aria-pressed="mode === i" @click="mode = i">
-        <span
-          :style="{ backgroundPosition: (i % 2 ? '100%' : '0') + ' ' + (i > 1 ? '100%' : '0') }"
-        />{{ m }}
+        <span aria-hidden="true" :class="['loot item3', 'animal', 'loot item6', 'orb'][i]" />{{ m }}
       </button>
     </div>
     <label class="line">Loại người đã trúng<input v-model="exclude" type="checkbox" /></label>
@@ -283,7 +285,7 @@ const action = computed(
     <button class="go" :disabled="count < 2 || count > max" @click="enter">Tiếp tục</button>
   </template>
   <template v-else>
-    <div v-if="mode === 2" class="boxes">
+    <div v-if="mode === 2" class="boxes" :class="{ few: grid.length <= 4 }">
       <button
         v-for="(id, i) in grid"
         :key="id"
@@ -292,11 +294,24 @@ const action = computed(
         :class="{ open: opened === i }"
         @click="run(i)"
       >
-        <span v-if="opened === i">{{ entrants[id] }}</span>
+        <i aria-hidden="true" class="loot" :class="opened === i ? 'item7' : 'item6'" />
+        <span>{{ opened === i ? entrants[id] : i + 1 }}</span>
       </button>
     </div>
     <div v-else class="arena" :class="['wheel', 'track', '', 'forest'][mode]">
-      <img v-if="mode === 1" src="/random/stands.webp" class="stands" alt="" />
+      <div v-if="mode === 1" class="stadium">
+        <img ref="panorama" src="/random/stands.webp" alt="" />
+      </div>
+      <template v-if="spinning"><i class="pointer" /><i class="loot item1 hub" /></template>
+      <canvas
+        v-if="mode === 3"
+        class="board"
+        aria-hidden="true"
+        ref="board"
+        width="720"
+        height="1120"
+      />
+      <i v-if="mode === 3" class="loot item8 cup" />
       <canvas ref="canvas" width="720" :height="2 * height" :aria-label="sub" />
       <img v-if="mode === 1" src="/random/fence.webp" class="stands" alt="" />
       <div
@@ -320,7 +335,7 @@ const action = computed(
         />
       </div>
       <div v-if="winner !== undefined && mode === 1" class="podium">
-        <h2>🏆 {{ entrants[winner] }} về nhất!</h2>
+        <h2><i class="loot item8" aria-hidden="true" /> {{ entrants[winner] }} về nhất!</h2>
         <div class="winners">
           <div v-for="(id, i) in outcome.slice(0, 3)" :key="id" :style="{ order: [2, 1, 3][i] }">
             <span
@@ -339,7 +354,7 @@ const action = computed(
       >
     </div>
     <template v-if="busy"
-      ><progress :value="progress" max="1" />
+      ><progress ref="progress" value="0" max="1" />
       <div class="actions">
         <button @click="paused = !paused">{{ paused ? 'Tiếp tục' : 'Tạm dừng' }}</button
         ><button @click="skip">Xem kết quả</button>
@@ -347,7 +362,7 @@ const action = computed(
     >
     <template v-else>
       <div v-if="winner !== undefined" class="result" role="status">
-        🏆 {{ entrants[winner] }}
+        <i class="loot item8" aria-hidden="true" /> {{ entrants[winner] }}
         <details v-if="mode === 1 && outcome.length > 3">
           <summary>Xếp hạng</summary>
           <p v-for="(id, i) in outcome" :key="id">{{ i + 1 }}. {{ entrants[id] }}</p>

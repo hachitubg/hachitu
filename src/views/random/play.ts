@@ -32,7 +32,12 @@ export function usePlay(result: (s: string) => void) {
     prev = performance.now()
     tone(400)
     function step(now: number) {
-      if (!paused.value) elapsed += Math.max(0, Math.min(65, now - prev))
+      if (paused.value && !finish) {
+        prev = now
+        frame = requestAnimationFrame(step)
+        return
+      }
+      elapsed += Math.max(0, Math.min(65, now - prev))
       prev = now
       const p = finish || reduced.value === 'reduce' ? 1 : Math.min(1, elapsed / ms)
       update(p)
