@@ -3,13 +3,41 @@ import { computed, onMounted, ref, nextTick } from 'vue'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { tone, usePlay } from './play'
 import { pick, color } from './engine'
+import { fitLabel, searchKey } from './wheelLabels'
 import { turn, delta, velocity, coast, selected, type Sample } from './wheelMotion'
 import { drawWheel, floatingLimit, numberLimit, paintFor } from './wheelArt'
 const props = defineProps<{ entries: string[]; exclude: boolean }>()
 const emit = defineEmits<{ result: [string]; back: [] }>()
 const names = ref(props.entries.slice())
 const n = computed(() => names.value.length)
-const wins = ref<string[]>([])
+const wins = ref<{ name: string; slot: number }[]>([])
+const shortNames = computed(() =>
+  names.value.map((name) =>
+    fitLabel(name, n.value <= 5 ? 14 : n.value <= 8 ? 10 : 6, (s) => Array.from(s).length),
+  ),
+)
+const showing = ref(false)
+const popup = ref<HTMLDialogElement>()
+const view = ref<'Danh sách' | 'Đã chọn' | 'Kết quả'>('Danh sách')
+const query = ref('')
+const rows = computed(() => {
+  const list =
+    view.value === 'Đã chọn'
+      ? wins.value.map((row, i) => ({ ...row, order: i + 1 })).reverse()
+      : names.value.map((name, i) => ({ name, slot: i, order: i + 1 }))
+  const key = searchKey(query.value)
+  return key
+    ? list.filter((row) => searchKey(row.name).includes(key) || String(row.order) === key)
+    : list
+})
+async function open(which: typeof view.value) {
+  view.value = which
+  query.value = ''
+  showing.value = true
+  await nextTick()
+  popup.value?.showModal()
+}
+
 const winner = ref<number>()
 const done = computed(() => props.exclude && winner.value !== undefined && n.value === 2)
 const { busy, paused, skip, play } = usePlay((name) => emit('result', name))
@@ -146,7 +174,7 @@ function cancel(e: PointerEvent) {
   if (held.value) {
     const previous = drag.priorWinner
     if (previous !== undefined && props.exclude) {
-      names.value.splice(previous, 0, wins.value[wins.value.length - 1]!)
+      names.value.splice(previous, 0, wins.value[wins.value.length - 1]!.name)
       drawWheel(disc.value!, names.value)
     }
     winner.value = previous
@@ -168,7 +196,7 @@ function spin(speed: number) {
       angle = motion.end % turn
       winner.value = selected(angle, n.value)
       const name = names.value[winner.value]!
-      if (props.exclude) wins.value.push(name)
+      wins.value.push({ name, slot: winner.value })
       return name
     },
   )
@@ -203,9 +231,9 @@ function keyboard(e: KeyboardEvent) {
       <i v-if="winner !== undefined" class="spotlight" :style="{ '--half': 180 / n + 'deg' }" />
       <div v-if="n <= floatingLimit" class="names" ref="labels" aria-hidden="true">
         <b
-          v-for="(name, i) in names"
+          v-for="(name, i) in shortNames"
           :key="i"
-          :style="{ width: n <= 5 ? '23%' : n <= 8 ? '17%' : '13%' }"
+          :style="{ width: n <= 5 ? '25%' : n <= 8 ? '17%' : '12%' }"
           >{{ name }}</b
         >
       </div>
@@ -236,34 +264,86 @@ function keyboard(e: KeyboardEvent) {
       />
     </div>
   </div>
-  <div class="readout" :class="{ result: winner !== undefined }" role="status">
-    <template v-if="winner !== undefined"
-      ><i class="loot item8" aria-hidden="true" /> {{ n > numberLimit ? winner + 1 + '. ' : ''
-      }}{{ names[winner] }}</template
-    >
-    <template v-else-if="busy || held"
-      ><span aria-hidden="true"
-        >{{ n > numberLimit ? current + 1 + '. ' : '' }}{{ names[current] }}</span
-      ></template
-    >
-    <template v-else>↻ Giữ và vuốt theo vành để xoay</template>
+  <div class="wheel-panel">
+    <div role="status">
+      <button
+        v-if="winner !== undefined"
+        class="readout result"
+        aria-haspopup="dialog"
+        @click="open('Kết quả')"
+      >
+        <i class="loot item8" aria-hidden="true" /><span
+          >{{ n > numberLimit ? winner + 1 + '. ' : '' }}{{ names[winner] }}</span
+        ><b aria-hidden="true">›</b>
+      </button>
+      <div v-else class="readout">
+        <span v-if="busy || held" aria-hidden="true"
+          >{{ n > numberLimit ? current + 1 + '. ' : '' }}{{ names[current] }}</span
+        >
+        <span v-else>↻ Giữ và vuốt theo vành để xoay</span>
+      </div>
+    </div>
+    <div v-if="busy" class="actions">
+      <button @click="paused = !paused">{{ paused ? 'Tiếp tục' : 'Tạm dừng' }}</button>
+      <button @click="skip">Xem kết quả</button>
+    </div>
+    <div v-else class="actions tools">
+      <button aria-haspopup="dialog" @click="open('Danh sách')">
+        Danh sách <b>{{ n }}</b>
+      </button>
+      <button aria-haspopup="dialog" @click="open('Đã chọn')">
+        Đã chọn <b>{{ wins.length }}</b>
+      </button>
+    </div>
+    <small v-if="done">Đã hết lượt. Xem mục còn lại trong Danh sách.</small>
   </div>
-  <div v-if="busy" class="actions">
-    <button @click="paused = !paused">{{ paused ? 'Tiếp tục' : 'Tạm dừng' }}</button
-    ><button @click="skip">Xem kết quả</button>
-  </div>
-  <div v-if="done" class="panel">Còn lại {{ names[1 - winner!] }}</div>
-  <div class="legend roster" v-memo="[n, winner]">
-    <span v-for="(name, i) in names" :key="i" :class="{ selected: winner === i }"
-      ><i :style="{ background: paintFor(i, n)[1] }" />{{ n > numberLimit ? i + 1 + '. ' : ''
-      }}{{ name }}</span
-    >
-  </div>
-  <details v-if="wins.length">
-    <summary>Đã chọn ({{ wins.length }})</summary>
-    <p v-for="(s, i) in wins" :key="i">{{ i + 1 }}. {{ s }}</p>
-  </details>
-  <button @click="emit('back')">Đổi danh sách</button>
+  <dialog
+    class="wheel-dialog"
+    @close="showing = false"
+    ref="popup"
+    aria-labelledby="wheel-heading"
+    @click.self="popup?.close()"
+  >
+    <div v-if="showing" class="dialog-body">
+      <div class="line">
+        <h2 id="wheel-heading">{{ view }}</h2>
+        <button aria-label="Đóng" @click="popup?.close()">×</button>
+      </div>
+      <template v-if="view === 'Kết quả'">
+        <p class="full">{{ winner === undefined ? '' : names[winner] }}</p>
+      </template>
+      <template v-else>
+        <input
+          type="search"
+          v-if="(view === 'Danh sách' ? n : wins.length) > 6"
+          v-model="query"
+          placeholder="Tìm theo tên hoặc số thứ tự"
+          aria-label="Tìm kiếm"
+        />
+        <div class="entries-scroll" :key="view + query">
+          <p v-if="!rows.length">
+            {{ query ? 'Không tìm thấy kết quả.' : 'Chưa có lượt quay nào.' }}
+          </p>
+          <div
+            v-for="row in rows"
+            :key="row.order"
+            class="entry"
+            :class="{ highlight: view === 'Danh sách' && winner === row.slot }"
+          >
+            <b :style="view === 'Danh sách' ? { background: paintFor(row.slot, n)[0] } : {}">{{
+              row.order
+            }}</b>
+            <div>
+              {{ row.name
+              }}<small v-if="view === 'Danh sách' && winner === row.slot">Vừa trúng</small
+              ><small v-else-if="view === 'Danh sách' && done">Còn lại</small>
+            </div>
+          </div>
+        </div>
+        <button v-if="view === 'Danh sách'" class="go" @click="emit('back')">Đổi danh sách</button>
+      </template>
+    </div>
+  </dialog>
 </template>
 <style scoped>
 .random .fortune {
@@ -322,15 +402,17 @@ function keyboard(e: KeyboardEvent) {
   position: absolute;
   left: 50%;
   top: 50%;
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
   color: #361432;
   line-height: 1.2;
   text-align: center;
   font-weight: 900;
-  font-size: clamp(12px, 4.7cqw, 23px);
+  font-size: clamp(11px, 4cqw, 21px);
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   text-shadow: 0 1px #fff9;
 }
 .medal {
@@ -401,23 +483,104 @@ function keyboard(e: KeyboardEvent) {
   font-size: clamp(15px, 4.6vw, 20px);
   font-weight: 800;
 }
+
+.wheel-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wheel-panel > div {
+  min-width: 0;
+}
+.random .wheel-panel .readout {
+  width: 100%;
+  height: 64px;
+  min-width: 0;
+  font-size: clamp(14px, 4vw, 18px);
+  padding: 6px 10px;
+}
 .readout span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  min-width: 0;
 }
-.roster {
-  justify-content: flex-start;
-  gap: 6px;
+.readout b {
+  font-size: 23px;
 }
-.roster span {
-  border: 1px solid #e1d5f0;
-  border-radius: 12px;
+.random .tools button {
   background: white;
-  padding: 5px 9px;
+  padding: 5px 2px;
+  font-size: clamp(13px, 3.7vw, 16px);
 }
-.roster .selected {
-  background: #fff4bd;
-  border-color: #ffd259;
+.tools b {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 2px 7px;
+  background: #f0e7ff;
+  color: #6433ac;
+  font-size: 13px;
+}
+.random dialog.wheel-dialog {
+  padding: 0;
+  max-height: 88dvh;
+  overflow: hidden;
+  text-align: left;
+}
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  max-height: 86dvh;
+  padding: 16px;
+  gap: 10px;
+}
+.dialog-body .line button {
+  font-size: 22px;
+}
+.entries-scroll,
+.full {
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.entry {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+  padding: 11px 6px;
+  border-top: 1px solid #ede6f7;
+}
+.entry b {
+  min-width: 34px;
+  text-align: center;
+  background: #ede3ff;
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 3px;
+}
+.entry div {
+  min-width: 0;
+  flex: 1;
+  white-space: pre-wrap;
+}
+.entry small {
+  display: block;
+  color: #6729ae;
+  font-weight: 700;
+}
+.highlight {
+  background: #fff6d7;
+}
+.full {
+  font-size: 20px;
+  line-height: 1.5;
+  padding: 12px;
+  background: #fff5d3;
+  border-radius: 10px;
+  white-space: pre-wrap;
 }
 </style>

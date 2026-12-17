@@ -1105,3 +1105,25 @@
 .random .tray.many .landing {
   --d: min(15cqw, 70px);
 }
+/* Keep the wheel centered while the controls and results change. */
+.random .shell:has(.fortune) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: clamp(430px, calc(92dvh - 215px), 710px);
+  padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+  align-items: stretch;
+}
+.random .shell:has(.fortune)::before {
+  content: none;
+}
+.random .shell:has(.fortune) > header {
+  margin-bottom: 0;
+}
+.random .shell:has(.fortune) > .wheel-panel {
+  width: 100%;
+  margin: 0;
+}
+.random .shell:has(.fortune) > .fortune {
+  width: min(100%, max(265px, calc(92dvh - 246px)));
+}
