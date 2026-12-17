@@ -1,3 +1,4 @@
+import { badgeRadius, fitLabel } from './wheelLabels'
 import { turn } from './wheelMotion'
 const paints = [
   ['#ffadc3', '#ff657f'],
@@ -56,26 +57,35 @@ export function drawWheel(canvas: HTMLCanvasElement, names: string[]) {
     c.strokeStyle = '#fff4cd'
     c.lineWidth = n > 40 ? 0.65 : 2
     c.stroke()
+    c.restore()
+  }
+  // Paint labels after all sectors so neighboring slices cannot cover a badge.
+  for (let i = 0; i < n; i++) {
+    c.save()
+    c.rotate(i * slice - Math.PI / 2)
     if (n <= floatingLimit) {
       c.beginPath()
       c.arc(0, 0, 150, -slice * 0.43, slice * 0.43)
       c.strokeStyle = '#fff8df9c'
       c.lineWidth = 2
       c.stroke()
-      c.fillStyle = '#ffffffad'
-      c.font = 'bold 17px sans-serif'
-      c.fillText('✦', 139, 0)
     } else {
+      const numbered = n > numberLimit
+      const x = numbered ? badgeRadius(i, n) : 108
+      c.translate(x, 0)
+      if (i > n / 2) c.rotate(Math.PI)
+      const size = numbered ? (n > 60 ? 12 : 16) : n > 18 ? 15 : 17
+      c.font = '800 ' + size + 'px system-ui'
+      const text = numbered ? String(i + 1) : fitLabel(names[i]!, 99, (t) => c.measureText(t).width)
+      if (numbered) {
+        const width = c.measureText(text).width + 5
+        c.fillStyle = '#fff9eacc'
+        c.beginPath()
+        c.roundRect(-width / 2, -size * 0.52, width, size * 1.04, 4)
+        c.fill()
+      }
       c.fillStyle = '#311238'
-      c.font = '800 ' + Math.min(18, Math.max(7, 660 / n)) + 'px system-ui'
-      const flip = i > n / 2
-      if (flip) c.rotate(Math.PI)
-      c.fillText(
-        n > numberLimit ? String(i + 1) : names[i]!,
-        (flip ? -1 : 1) * (n > numberLimit ? 136 : 106),
-        0,
-        104,
-      )
+      c.fillText(text, 0, 0)
     }
     c.restore()
   }
