@@ -2,6 +2,7 @@
 import { computed, ref, watch, nextTick, onMounted } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { lines, shuffled, color, pick } from './engine'
+import WheelGame from './WheelGame.vue'
 import { drop, race } from './arena'
 import { tone, usePlay } from './play'
 const sub = defineModel<string>({ required: true })
@@ -29,7 +30,6 @@ const ready = ref(false)
 let staged: ReturnType<typeof drop> | undefined
 const grid = ref<number[]>([])
 const opened = ref(-1)
-let angle = 0
 const max = computed(() => limits[mode.value]!)
 const spinning = computed(() => mode.value === 0)
 const height = computed(() =>
@@ -56,55 +56,6 @@ function ctx() {
   c.setTransform(2, 0, 0, 2, 0, 0)
   return c
 }
-function wheel(finalAngle = 0) {
-  const a = 0
-  ctx().clearRect(0, 0, 360, 360)
-  canvas.value!.style.transform = ''
-  const c = ctx(),
-    n = entrants.value.length,
-    s = (Math.PI * 2) / n
-  c.save()
-  c.translate(180, 180)
-  c.beginPath()
-  c.arc(0, 0, 165, 0, 2 * Math.PI)
-  c.fillStyle = '#9e4126'
-  c.fill()
-  c.beginPath()
-  c.arc(0, 0, 162, 0, 2 * Math.PI)
-  c.fillStyle = '#ffb326'
-  c.fill()
-  for (let i = 0; i < 36; i++) {
-    c.beginPath()
-    c.arc(155 * Math.cos(a + (i * Math.PI) / 18), 155 * Math.sin(a + (i * Math.PI) / 18), 4, 0, 7)
-    c.fillStyle = i % 2 ? '#fff4bd' : 'white'
-    c.fill()
-  }
-  c.rotate(a - Math.PI / 2 - s / 2)
-  for (const [i, name] of entrants.value.entries()) {
-    c.beginPath()
-    c.moveTo(0, 0)
-    c.arc(0, 0, 147, 0, s)
-    c.closePath()
-    c.fillStyle = color(i)
-    c.fill()
-    c.strokeStyle = '#60245188'
-    c.stroke()
-    c.save()
-    c.rotate(s / 2)
-    c.fillStyle = '#201331'
-    c.textAlign = 'right'
-    c.font = 'bold ' + Math.min(17, Math.max(8, 530 / n)) + 'px sans-serif'
-    const upside = Math.sin(finalAngle + i * s) < 0
-    if (upside) {
-      c.rotate(Math.PI)
-      c.textAlign = 'left'
-    }
-    c.fillText(n > 36 ? String(i + 1) : name, upside ? -131 : 131, 5, 100)
-    c.restore()
-    c.rotate(s)
-  }
-  c.restore()
-}
 function shuffle() {
   grid.value = shuffled(entrants.value.map((_, i) => i))
   opened.value = -1
@@ -121,12 +72,9 @@ async function prepare() {
   if (progress.value) progress.value.value = 0
   message.value = ''
   await nextTick()
-  if (!sub.value) return
+  if (!sub.value || spinning.value) return
   if (mode.value === 2) shuffle()
-  else if (spinning.value) {
-    angle = 0
-    wheel()
-  } else if (mode.value === 1) {
+  else if (mode.value === 1) {
     if (panorama.value) panorama.value.style.transform = ''
     try {
       await animals.decode()
@@ -185,22 +133,9 @@ async function run(slot = -1) {
       order = [grid.value[opened.value]!]
       duration = 720
       await nextTick()
-      if (!sub.value) return
+      if (!sub.value || spinning.value) return
       document.querySelector('.boxes .open')?.scrollIntoView({ block: 'nearest' })
       paint = () => {}
-    } else if (spinning.value) {
-      const i = pick(n),
-        start = angle,
-        full = Math.PI * 2
-      const end = (Math.floor(start / full) + 7 - i / n) * full
-      wheel(end)
-      canvas.value!.style.transform = 'rotate(' + start + 'rad)'
-      order = [i]
-      duration = 4800
-      paint = (p) => {
-        angle = start + (end - start) * (1 - (1 - p) ** 4)
-        canvas.value!.style.transform = 'rotate(' + angle + 'rad)'
-      }
     } else {
       const scene =
         mode.value === 1
@@ -223,7 +158,7 @@ async function run(slot = -1) {
       (p) => {
         if (progress.value) progress.value.value = p
         paint(p)
-        const tick = Math.floor((spinning.value ? angle / Math.PI : p) * (spinning.value ? 3 : 18))
+        const tick = Math.floor(p * 18)
         if (tick !== last) {
           last = tick
           tone(265 + (tick % 4) * 75, 0.045)
@@ -284,6 +219,13 @@ const action = computed(
     </p>
     <button class="go" :disabled="count < 2 || count > max" @click="enter">Tiếp tục</button>
   </template>
+  <WheelGame
+    v-else-if="spinning"
+    :entries="entrants"
+    :exclude="exclude"
+    @result="emit('result', $event)"
+    @back="sub = ''"
+  />
   <template v-else>
     <div v-if="mode === 2" class="boxes" :class="{ few: grid.length <= 4 }">
       <button
@@ -298,11 +240,10 @@ const action = computed(
         <span>{{ opened === i ? entrants[id] : i + 1 }}</span>
       </button>
     </div>
-    <div v-else class="arena" :class="['wheel', 'track', '', 'forest'][mode]">
+    <div v-else class="arena" :class="mode === 1 ? 'track' : 'forest'">
       <div v-if="mode === 1" class="stadium">
         <img ref="panorama" src="/random/stands.webp" alt="" />
       </div>
-      <template v-if="spinning"><i class="pointer" /><i class="loot item1 hub" /></template>
       <canvas
         v-if="mode === 3"
         class="board"
@@ -347,7 +288,7 @@ const action = computed(
         </div>
       </div>
     </div>
-    <div v-if="mode === 3 || (spinning && entrants.length > 36)" class="legend">
+    <div v-if="mode === 3" class="legend">
       <span v-for="(s, i) in entrants" :key="i"
         ><i :style="{ background: color(i) }" />{{ entrants.length > 8 ? i + 1 + '. ' : ''
         }}{{ s }}</span

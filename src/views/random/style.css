@@ -581,33 +581,10 @@
     filter: drop-shadow(0 0 7px #ffb328);
     z-index: -1;
   }
-  & .wheel,
-  .boxes {
+  & .boxes {
     background:
       radial-gradient(circle, #7244c6aa, #220c5188),
       url(/random/forest.webp) center/cover;
-  }
-  & .wheel canvas {
-    filter: drop-shadow(0 4px #462644);
-  }
-  & .pointer,
-  .hub {
-    position: absolute;
-    z-index: 1;
-    left: 50%;
-    translate: -50% -50%;
-  }
-  & .pointer {
-    top: 6%;
-    width: 11%;
-    aspect-ratio: 1;
-    background: linear-gradient(90deg, #ff9360 50%, #ed3158 50%);
-    clip-path: polygon(0 0, 100% 0, 50% 100%);
-    border: 3px solid #ffda76;
-  }
-  & .hub {
-    width: 18%;
-    top: 50%;
   }
   & .podium h2 {
     font-size: clamp(16px, 5vw, 23px);
