@@ -56,17 +56,22 @@ function toggleSound() {
         </button>
       </header>
       <template v-if="mode < 0">
-        <img
-          class="art"
-          src="/random/home.webp"
-          alt="CT tung xu và xúc xắc"
-          width="475"
-          height="268"
-        />
-        <nav>
-          <button v-for="(item, i) in menu" :key="item" @click="mode = i">
-            <span :class="'mini i' + i" aria-hidden="true">{{ ['', '', '📋', '🃏', '🎲'][i] }}</span
-            >{{ item }}<span class="chev">›</span>
+        <nav aria-label="Trò chơi">
+          <button v-for="(item, i) in menu" :key="item" :class="'pick' + i" @click="mode = i">
+            <template v-if="i === 2">
+              <img class="art" src="/random/home.webp" alt="" width="475" height="268" />
+              <span class="shine" aria-hidden="true">✦</span>
+              <span class="caption"
+                ><b>{{ item }}</b
+                ><small>Đua thú · Thả bi · Vòng quay · Lật ô</small></span
+              >
+            </template>
+            <template v-else
+              ><span aria-hidden="true" class="loot" :class="'item' + [0, 2, 3, 4, 5][i]" />{{
+                item
+              }}</template
+            >
+            <span class="chev" aria-hidden="true">›</span>
           </button>
         </nav>
       </template>
