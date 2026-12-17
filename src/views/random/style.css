@@ -582,8 +582,7 @@
     z-index: -1;
   }
   & .wheel,
-  .boxes,
-  .machine {
+  .boxes {
     background:
       radial-gradient(circle, #7244c6aa, #220c5188),
       url(/random/forest.webp) center/cover;
@@ -798,112 +797,6 @@
     flex-wrap: wrap;
     margin-bottom: 8px;
   }
-  & .machine {
-    display: grid;
-    place-items: center;
-    height: clamp(300px, 42dvh, 415px);
-    perspective: 850px;
-    touch-action: pan-x;
-    cursor: pointer;
-  }
-  & .machine:before {
-    content: '';
-    position: absolute;
-    width: 180%;
-    aspect-ratio: 1;
-    background: repeating-conic-gradient(#ffe4fb10 0deg 12deg, transparent 12deg 24deg);
-    animation: arc-spin 48s linear infinite;
-    pointer-events: none;
-  }
-  & .machine {
-    height: clamp(215px, 33dvh, 315px);
-    cursor: default;
-    container-type: inline-size;
-  }
-  & .slots {
-    position: relative;
-    background: linear-gradient(#ea93ff, #732acc 40%, #943df6 85%, #521593);
-    border: 4px solid #381543;
-    box-shadow:
-      inset 0 0 0 4px #ffce5a,
-      0 5px #451661,
-      0 12px 24px #17073499;
-    padding: 6% 4%;
-    width: 76%;
-    border-radius: 18px;
-    margin: 9% 5% 0 0;
-  }
-  & .marquee {
-    position: absolute;
-    left: 15%;
-    width: 70%;
-    bottom: 97%;
-    text-align: center;
-    font-size: 7cqw;
-    letter-spacing: 0.1em;
-    color: #fff296;
-    text-shadow: 0 3px #b44620;
-    background: #e64762;
-    border-radius: 36px 36px 0 0;
-    border: 4px solid #ffd260;
-  }
-  & .rolling .marquee {
-    animation: arc-lights 0.33s alternate infinite;
-  }
-  & .lever {
-    position: absolute;
-    top: 4%;
-    left: 102%;
-    height: 56%;
-    width: 7%;
-    background: linear-gradient(90deg, #e97d21, #ffff91, #d45608);
-    border-radius: 6px;
-    transform-origin: bottom;
-  }
-  & .lever:after {
-    content: '';
-    position: absolute;
-    width: 220%;
-    aspect-ratio: 1;
-    left: -60%;
-    top: -10%;
-    background: radial-gradient(circle at 30% 23%, #fff, #ff4c56 24%, #9d1535 75%);
-    border-radius: 50%;
-    border: 2px solid #452342;
-  }
-  & .rolling .lever {
-    animation: arc-pull 0.6s;
-  }
-  & .machine output {
-    position: relative;
-    display: flex;
-    overflow: hidden;
-    background: #3c1e42;
-    border: 4px solid #3c1e42;
-    border-radius: 10px;
-    gap: 3px;
-    font: bold 18cqw/1.35 monospace;
-    text-align: center;
-  }
-  & .machine output.long {
-    font-size: 12cqw;
-    line-height: 2;
-  }
-  & .machine output span {
-    flex: 1;
-    min-width: 0;
-    height: 1.35em;
-    overflow: hidden;
-    background: linear-gradient(#e0b486, #fff9df 25% 75%, #e0b486);
-  }
-  & .machine output.long span {
-    height: 2em;
-  }
-  & .machine output :is(i, b) {
-    display: block;
-    height: 100%;
-    font-style: normal;
-  }
   & .tray,
   .cardtable {
     border: 5px solid #47234a;
@@ -1035,17 +928,6 @@
   70% {
     translate: 40% -10%;
     rotate: 20deg;
-  }
-}
-@keyframes arc-lights {
-  to {
-    color: white;
-    text-shadow: 0 0 12px #fff336;
-  }
-}
-@keyframes arc-pull {
-  50% {
-    transform: rotateX(100deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1226,9 +1108,6 @@
     }
     & .legend {
       max-height: 28dvh;
-    }
-    & .machine {
-      height: 350px;
     }
     & .boxes {
       max-height: 72dvh;

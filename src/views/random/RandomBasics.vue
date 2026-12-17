@@ -1,56 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import StepCount from './StepCount.vue'
-import { numbers, pick } from './engine'
+import { pick } from './engine'
 import { usePlay, tone } from './play'
-defineProps<{ mode: number }>()
 const emit = defineEmits<{ result: [string] }>()
 const { busy, play } = usePlay((s) => emit('result', s))
-const lo = ref(1),
-  hi = ref(100),
-  quantity = ref(1),
-  unique = ref(true)
-const values = ref<number[]>([]),
-  display = ref('000'),
-  reels = ref<HTMLElement>(),
-  warning = ref('')
-function generate() {
-  warning.value = ''
-  try {
-    const next = numbers(lo.value, hi.value, quantity.value, unique.value)
-    const target = String(next[0])
-    values.value = []
-    display.value = target.padStart(target.startsWith('-') ? 1 : 3, '0')
-    let tick = -1
-    play(
-      2300,
-      (p) => {
-        const k = Math.floor(p * 18)
-        if (tick !== k) {
-          tone(220 + k * 15, 0.05)
-          tick = k
-        }
-        const columns = reels.value?.children
-        if (!columns) return
-        for (let j = 0; j < columns.length; j++) {
-          const strip = columns[j]?.firstElementChild as HTMLElement | null
-          if (!strip) continue
-          const t = Math.min(1, p / (0.57 + (0.43 * (j + 1)) / columns.length))
-          const distance = 20 + Number(display.value[j])
-          const y = distance * (1 - (1 - t) ** 2.3)
-          strip.style.transform = 'translate3d(0,' + -y * 100 + '%,0)'
-        }
-      },
-      () => {
-        values.value = next
-        return next.join(', ')
-      },
-    )
-  } catch {
-    warning.value =
-      'Dùng số nguyên từ −999999 đến 999999, cận dưới không lớn hơn cận trên. Nếu không trùng, số lượng không được vượt khoảng chọn.'
-  }
-}
 const dice = ref([5, 4, 3])
 const sum = computed(() => dice.value.reduce((a, b) => a + b, 0))
 const amount = computed({
@@ -116,74 +70,45 @@ function roll() {
 }
 </script>
 <template>
-  <template v-if="mode === 1">
-    <div class="machine">
-      <div class="slots" :class="{ rolling: busy }">
-        <div class="marquee">✦ ★ ✦</div>
-        <output ref="reels" :class="{ long: display.length > 4 }" :aria-label="display">
-          <span v-for="(v, i) in display" :key="i" aria-hidden="true">
-            <template v-if="v === '-'">−</template>
-            <i v-else
-              ><b v-for="n in 30" :key="n">{{ (n - 1) % 10 }}</b></i
-            >
-          </span>
-        </output>
-        <div class="lever" />
-      </div>
-    </div>
-    <div class="result" v-if="values.length" aria-live="polite">{{ values.join(' · ') }}</div>
-    <fieldset :disabled="busy">
-      <div class="actions">
-        <label>Từ<input v-model.number="lo" type="number" /></label
-        ><label>Đến<input v-model.number="hi" type="number" /></label>
-      </div>
-      <StepCount v-model="quantity" label="Số lượng" :max="100" />
-      <label class="line">Không trùng<input type="checkbox" v-model="unique" /></label>
-    </fieldset>
-    <p role="alert" v-if="warning">{{ warning }}</p>
-    <button class="go" :disabled="busy" @click="generate">Quay số</button>
-  </template>
-  <template v-else>
-    <div class="tray" :class="{ many: amount > 4, rolling: busy }">
-      <div class="landing" v-for="(value, i) in dice" :key="i">
-        <div class="die" :style="orientation(i, value)" :aria-label="String(value)">
-          <div
-            v-for="(rot, j) in rotations"
-            :key="j"
-            class="face"
-            :style="{
-              transform:
-                'rotateY(' +
-                -rot[1]! +
-                'deg) rotateX(' +
-                -rot[0]! +
-                'deg) translateZ(calc(var(--d) / 2))',
-            }"
-          >
-            <i
-              v-for="dot in dots[j]"
-              :key="dot"
-              :style="{ gridColumn: ((dot - 1) % 3) + 1, gridRow: Math.ceil(dot / 3) }"
-            />
-          </div>
+  <div class="tray" :class="{ many: amount > 4, rolling: busy }">
+    <div class="landing" v-for="(value, i) in dice" :key="i">
+      <div class="die" :style="orientation(i, value)" :aria-label="String(value)">
+        <div
+          v-for="(rot, j) in rotations"
+          :key="j"
+          class="face"
+          :style="{
+            transform:
+              'rotateY(' +
+              -rot[1]! +
+              'deg) rotateX(' +
+              -rot[0]! +
+              'deg) translateZ(calc(var(--d) / 2))',
+          }"
+        >
+          <i
+            v-for="dot in dots[j]"
+            :key="dot"
+            :style="{ gridColumn: ((dot - 1) % 3) + 1, gridRow: Math.ceil(dot / 3) }"
+          />
         </div>
       </div>
     </div>
-    <div class="result" aria-live="polite">{{ busy ? 'Đang tung…' : 'Tổng ' + sum }}</div>
-    <fieldset :disabled="busy">
-      <StepCount label="Số xúc xắc" v-model="amount" :max="6" />
-      <div class="dots">
-        <button
-          v-for="n in 6"
-          :key="n"
-          :aria-label="n + ' viên'"
-          :aria-pressed="amount === n"
-          @click="amount = n"
-        >
-          {{ n }}
-        </button>
-      </div>
-    </fieldset>
-    <button class="go" :disabled="busy" @click="roll">Tung xúc xắc</button>
-  </template>
+  </div>
+  <div class="result" aria-live="polite">{{ busy ? 'Đang tung…' : 'Tổng ' + sum }}</div>
+  <fieldset :disabled="busy">
+    <StepCount label="Số xúc xắc" v-model="amount" :max="6" />
+    <div class="dots">
+      <button
+        v-for="n in 6"
+        :key="n"
+        :aria-label="n + ' viên'"
+        :aria-pressed="amount === n"
+        @click="amount = n"
+      >
+        {{ n }}
+      </button>
+    </div>
+  </fieldset>
+  <button class="go" :disabled="busy" @click="roll">Tung xúc xắc</button>
 </template>
