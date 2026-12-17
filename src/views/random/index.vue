@@ -4,6 +4,7 @@ import { useStorage } from '@vueuse/core'
 import { Icon } from '@iconify/vue'
 import { sound, tone } from './play'
 import Basics from './RandomBasics.vue'
+const Coin = defineAsyncComponent(() => import('./RandomCoin.vue'))
 const Cards = defineAsyncComponent(() => import('./RandomCards.vue'))
 const Contest = defineAsyncComponent(() => import('./RandomContest.vue'))
 const menu = ['Tung xu', 'Quay số', 'Danh sách', 'Bốc bài', 'Xúc xắc 3D']
@@ -77,6 +78,7 @@ function toggleSound() {
       </template>
       <Contest v-else-if="mode === 2" v-model="sub" @result="record" />
       <Cards v-else-if="mode === 3" @result="record" />
+      <Coin v-else-if="mode === 0" @result="record" />
       <Basics v-else :mode="mode" @result="record" />
       <dialog ref="dialog">
         <div class="line">
