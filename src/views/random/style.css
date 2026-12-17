@@ -169,26 +169,6 @@
     accent-color: #8528d8;
     width: 100%;
   }
-  & .face {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-    padding: 10%;
-    gap: 8%;
-    border-radius: 13%;
-    background: linear-gradient(130deg, #fffef5, #ffe4b7);
-    box-shadow: inset 0 0 5px #a07d58;
-    backface-visibility: hidden;
-  }
-  & .face i {
-    background: #261b22;
-    border-radius: 50%;
-    box-shadow: inset 1px 2px 2px #0008;
-  }
-  & .face:nth-child(odd) i {
-    background: #d92c34;
-  }
   & dialog {
     margin: auto;
     max-height: 75dvh;
@@ -418,7 +398,6 @@
   }
   & .arena,
   .machine,
-  .tray,
   .coin-scene,
   .cardtable {
     position: relative;
@@ -600,28 +579,6 @@
   }
 }
 .random {
-  & .tray,
-  .cardtable {
-    background: radial-gradient(#087064, #002e2b);
-    box-shadow: inset 0 0 24px #001b22;
-    border: 7px ridge #ffbf5d;
-  }
-  & .tray {
-    aspect-ratio: 1.18;
-    display: flex;
-    align-content: center;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 15% 25%;
-    --d: clamp(52px, 17vw, 82px);
-    perspective: 900px;
-  }
-  & .tray.many {
-    --d: clamp(44px, 14vw, 68px);
-    gap: 17% 15%;
-  }
-  & .tray,
   .cardtable {
     border: 5px solid #47234a;
     background: radial-gradient(#228e81, #094854);
@@ -629,21 +586,6 @@
       inset 0 0 0 4px #ffc269,
       inset 0 0 0 7px #954f37,
       inset 0 0 38px #081424;
-  }
-  & .die {
-    width: var(--d);
-    height: var(--d);
-    transform-style: preserve-3d;
-    position: relative;
-  }
-  & .face {
-    border-radius: 7%;
-    box-shadow:
-      inset 0 0 5px #ac8261,
-      0 0 1px #ffe1b0;
-  }
-  & .face:nth-child(even) {
-    background: linear-gradient(#f6dbb0, #efbe90);
   }
   & .dots {
     justify-content: center;
@@ -675,21 +617,6 @@
   }
 }
 .random {
-  & .landing {
-    position: relative;
-    perspective: 580px;
-  }
-  & .landing:before {
-    content: '';
-    position: absolute;
-    inset: 55% -32% -43%;
-    background: radial-gradient(ellipse, #001629aa, transparent 68%);
-    border-radius: 50%;
-  }
-  & .rolling .landing:before {
-    animation: arc-shadow 1.55s both;
-  }
-  & .tray:before,
   .cardtable:before {
     content: '';
     position: absolute;
@@ -701,12 +628,6 @@
     font-size: 19px;
     letter-spacing: 3px;
     color: #b5ffe042;
-  }
-  & .tray:before {
-    content: '';
-  }
-  & .cardtable:has(.hands):before {
-    content: '';
   }
   & progress {
     appearance: none;
@@ -725,21 +646,6 @@
   & .modes .orb {
     width: clamp(30px, 10vw, 42px);
     margin-inline: 3px;
-  }
-}
-@keyframes arc-shadow {
-  25% {
-    transform: scale(0.6);
-    opacity: 0.4;
-  }
-  50%,
-  80% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  65% {
-    transform: scale(0.8);
-    opacity: 0.7;
   }
 }
 @media (max-width: 360px) {
@@ -789,16 +695,14 @@
     & nav .loot {
       width: 102px;
     }
-    & .shell:not(:has(nav)) > :is(.entries, .arena, .tray, .machine, .coin-scene, .cardtable) {
+    & .shell:not(:has(nav)) > :is(.entries, .arena, .machine, .coin-scene, .cardtable) {
       grid-column: 1;
       grid-row: 2/-1;
       align-self: center;
       width: 100%;
       min-width: 0;
     }
-    &
-      .shell
-      > :not(nav, header, dialog, .entries, .arena, .tray, .machine, .coin-scene, .cardtable) {
+    & .shell > :not(nav, header, dialog, .entries, .arena, .machine, .coin-scene, .cardtable) {
       grid-column: 2;
       min-width: 0;
       align-self: start;
@@ -814,17 +718,8 @@
   inset: 0;
   z-index: -1;
 }
-.random .tray {
-  container-type: inline-size;
-}
-.random .tray .landing {
-  --d: min(20cqw, 86px);
-}
-.random .tray.many .landing {
-  --d: min(15cqw, 70px);
-}
 /* Keep the wheel centered while the controls and results change. */
-.random .shell:has(.fortune, .derby, .prize-game, .cardtable) {
+.random .shell:has(.fortune, .derby, .prize-game, .cardtable, .dice-game) {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -832,16 +727,16 @@
   padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
   align-items: stretch;
 }
-.random .shell:has(.fortune, .derby, .prize-game, .cardtable)::before {
+.random .shell:has(.fortune, .derby, .prize-game, .cardtable, .dice-game)::before {
   content: none;
 }
-.random .shell:has(.fortune, .derby, .prize-game, .cardtable) > header {
+.random .shell:has(.fortune, .derby, .prize-game, .cardtable, .dice-game) > header {
   margin-bottom: 0;
 }
-.random .shell:has(.fortune, .derby, .prize-game, .cardtable) > .wheel-panel {
+.random .shell:has(.fortune, .derby, .prize-game, .cardtable, .dice-game) > .wheel-panel {
   width: 100%;
   margin: 0;
 }
-.random .shell:has(.fortune, .derby, .prize-game, .cardtable) > .fortune {
+.random .shell:has(.fortune, .derby, .prize-game, .cardtable, .dice-game) > .fortune {
   width: min(100%, max(265px, calc(92dvh - 246px)));
 }
