@@ -583,8 +583,7 @@
   }
   & .wheel,
   .boxes,
-  .machine,
-  .coin-scene {
+  .machine {
     background:
       radial-gradient(circle, #7244c6aa, #220c5188),
       url(/random/forest.webp) center/cover;
@@ -799,8 +798,7 @@
     flex-wrap: wrap;
     margin-bottom: 8px;
   }
-  & .coin-scene,
-  .machine {
+  & .machine {
     display: grid;
     place-items: center;
     height: clamp(300px, 42dvh, 415px);
@@ -808,8 +806,7 @@
     touch-action: pan-x;
     cursor: pointer;
   }
-  & .coin-scene:before,
-  .machine:before {
+  & .machine:before {
     content: '';
     position: absolute;
     width: 180%;
@@ -817,38 +814,6 @@
     background: repeating-conic-gradient(#ffe4fb10 0deg 12deg, transparent 12deg 24deg);
     animation: arc-spin 48s linear infinite;
     pointer-events: none;
-  }
-  & .coin {
-    width: min(48%, 170px);
-    aspect-ratio: 1;
-    transform-style: preserve-3d;
-    position: relative;
-    top: 13%;
-  }
-  & .coin .loot {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    backface-visibility: hidden;
-    transform: translateZ(5px);
-  }
-  & .coin .item1 {
-    transform: rotateX(180deg) translateZ(5px);
-  }
-  & .coin i {
-    position: absolute;
-    inset: 11%;
-    background: #b86014;
-    border: 2px solid #703c0c;
-    border-radius: 50%;
-  }
-  & .shadow {
-    position: absolute;
-    width: 38%;
-    height: 6%;
-    border-radius: 50%;
-    background: radial-gradient(ellipse, #1a062e 10%, transparent 68%);
-    bottom: 11%;
   }
   & .machine {
     height: clamp(215px, 33dvh, 315px);
@@ -1264,9 +1229,6 @@
     }
     & .machine {
       height: 350px;
-    }
-    & .coin-scene {
-      height: 410px;
     }
     & .boxes {
       max-height: 72dvh;

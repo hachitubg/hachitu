@@ -6,34 +6,6 @@ import { usePlay, tone } from './play'
 defineProps<{ mode: number }>()
 const emit = defineEmits<{ result: [string] }>()
 const { busy, play } = usePlay((s) => emit('result', s))
-const sides = ref(['Mặt ngửa', 'Mặt sấp']),
-  counts = ref([0, 0]),
-  side = ref(0),
-  angle = ref(0),
-  lift = ref(0)
-const touchStart = ref(0)
-function swipe(e: TouchEvent) {
-  if (touchStart.value - (e.changedTouches[0]?.clientY ?? touchStart.value) > 36) toss()
-}
-function toss() {
-  if (busy.value || sides.value.some((s) => !s.trim())) return
-  const next = pick(2),
-    from = angle.value,
-    end = (Math.floor(from / 360) + 7) * 360 + 180 * next
-  play(
-    1650,
-    (p) => {
-      angle.value = from + (end - from) * (1 - (1 - p) ** 1.4)
-      const [start, impact] = p < 0.67 ? [0, 0.67] : p < 0.91 ? [0.67, 0.91] : [0.91, 1]
-      lift.value = 840 * (p - start!) * (impact! - p)
-    },
-    () => {
-      side.value = next
-      counts.value[next]!++
-      return sides.value[next]!
-    },
-  )
-}
 const lo = ref(1),
   hi = ref(100),
   quantity = ref(1),
@@ -144,41 +116,7 @@ function roll() {
 }
 </script>
 <template>
-  <template v-if="mode === 0">
-    <div
-      class="coin-scene"
-      @touchstart="touchStart = $event.touches[0]?.clientY ?? 0"
-      @touchend="swipe"
-      @click="!busy && toss()"
-    >
-      <i class="shadow" :style="{ scale: 1 - lift / 200, opacity: 0.75 - lift / 180 }" />
-      <div
-        class="coin"
-        :style="{ transform: 'translateY(-' + lift + 'px) rotateX(' + angle + 'deg)' }"
-      >
-        <i v-for="i in 5" :key="i" :style="{ transform: 'translateZ(' + (i - 3) * 2 + 'px)' }" />
-        <div class="loot item0" />
-        <div class="loot item1" />
-      </div>
-    </div>
-    <div class="result" aria-live="polite">
-      {{ busy ? 'Đang tung…' : counts[0] || counts[1] ? sides[side] : 'Chạm để tung xu' }}
-    </div>
-    <div class="actions">
-      <label v-for="(_, i) in sides" :key="i" class="panel"
-        ><input
-          v-model="sides[i]"
-          maxlength="36"
-          :aria-label="i ? 'Mặt sấp' : 'Mặt ngửa'"
-          :disabled="busy"
-        /><strong>{{ counts[i] }}</strong></label
-      >
-    </div>
-    <button class="go" :disabled="busy || sides.some((s) => !s.trim())" @click="toss">
-      {{ counts[0] || counts[1] ? 'Tung lại' : 'Tung xu' }}
-    </button>
-  </template>
-  <template v-else-if="mode === 1">
+  <template v-if="mode === 1">
     <div class="machine">
       <div class="slots" :class="{ rolling: busy }">
         <div class="marquee">✦ ★ ✦</div>
