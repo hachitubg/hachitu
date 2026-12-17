@@ -3,7 +3,7 @@ import SiteBrand from '@/components/SiteBrand.vue'
 import ToolSwitch from '@/components/ToolSwitch.vue'
 import ToolSheet from '@/components/ToolSheet.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
-import { ref, computed, watch, watchEffect } from 'vue'
+import { ref, computed, watch, watchEffect, nextTick } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useLocalStorage } from '@vueuse/core'
 import { toPng } from 'html-to-image'
@@ -127,7 +127,7 @@ function closeConfigAndEndGame() {
 }
 
 function selectNewPlayerColor(hex: string) {
-  newPlayerColor.value = hex
+  preferredColor.value = hex
   colorPickerOpen.value = null
 }
 
@@ -167,7 +167,13 @@ const editingPlayerName = ref('')
 
 // add player during game
 const newPlayerName = ref('')
-const newPlayerColor = ref('')
+const preferredColor = ref('')
+const newPlayerColor = computed(() => {
+  const used = session.value.players.map((p) => p.color)
+  return preferredColor.value && !used.includes(preferredColor.value)
+    ? preferredColor.value
+    : nextColor(used)
+})
 
 function initInputs() {
   editedInputs.value = {}
@@ -277,6 +283,21 @@ function setInput(playerId: string, val: string) {
   currentInputs.value[playerId] = isNaN(n) ? 0 : n
 }
 
+function toggleSign(playerId: string, event: MouseEvent) {
+  const input = (event.currentTarget as HTMLElement).closest('.player-row')?.querySelector('input')
+  const text = currentInputTexts.value[playerId] ?? ''
+  const negative = text.startsWith('-')
+  const magnitude = text.replace(/^-?0*/, '')
+  setInput(playerId, negative ? magnitude || '0' : '-' + magnitude)
+  // iOS needs focus inside the tap handler. Move the caret after Vue updates the value.
+  input?.focus()
+  nextTick(() => {
+    if (!input || document.activeElement !== input) return
+    if (input.value === '0') input.select()
+    else input.setSelectionRange(input.value.length, input.value.length)
+  })
+}
+
 function commitInput(playerId: string) {
   currentInputTexts.value[playerId] = String(currentInputs.value[playerId] ?? 0)
 }
@@ -333,8 +354,8 @@ function removePlayer(id: string) {
 }
 
 function openAddPlayer() {
-  const used = session.value.players.map((p) => p.color)
-  newPlayerColor.value = nextColor(used)
+  preferredColor.value = ''
+  colorPickerOpen.value = null
   newPlayerName.value = ''
   showManagePlayers.value = true
 }
@@ -347,6 +368,8 @@ function addPlayerDuringGame() {
     color: newPlayerColor.value,
   }
   session.value.players.push(p)
+  preferredColor.value = ''
+  colorPickerOpen.value = null
   session.value.rounds.forEach((r) => {
     r[p.id] = 0
   })
@@ -691,7 +714,9 @@ const MEDAL = ['🥇', '🥈', '🥉']
               </button>
               <input
                 type="text"
-                inputmode="text"
+                inputmode="numeric"
+                enterkeyhint="done"
+                @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                 pattern="-?[0-9]*"
                 autocomplete="off"
                 autocorrect="off"
@@ -715,20 +740,32 @@ const MEDAL = ['🥇', '🥈', '🥉']
           </div>
 
           <!-- Hàng dưới: quick buttons full-width -->
-          <div class="grid grid-cols-6 gap-1.5 px-3 pb-2.5 pt-0.5">
-            <button
-              v-for="delta in [-10, -5, -3, 3, 5, 10]"
-              :key="delta"
-              class="py-1.5 font-display font-bold text-xs tracking-wide border bg-bg-surface transition active:scale-95 select-none"
-              :class="
-                delta < 0
-                  ? 'border-border-default text-accent-coral hover:border-accent-coral hover:bg-accent-coral/5'
-                  : 'border-border-default text-accent-sky hover:border-accent-sky hover:bg-accent-sky/5'
-              "
-              @click="changeInput(p.id, delta)"
-            >
-              {{ delta > 0 ? '+' : '' }}{{ delta }}
-            </button>
+          <div class="grid grid-cols-7 gap-1.5 px-3 pb-2.5 pt-0.5">
+            <template v-for="delta in [-10, -5, -3, 0, 3, 5, 10]" :key="delta">
+              <button
+                v-if="delta === 0"
+                type="button"
+                class="sign-toggle"
+                :aria-label="'Đổi dấu điểm của ' + p.name"
+                :aria-pressed="currentInputTexts[p.id]?.startsWith('-') ?? false"
+                @pointerdown.prevent
+                @click="toggleSign(p.id, $event)"
+              >
+                ±
+              </button>
+              <button
+                v-else
+                class="py-1.5 font-display font-bold text-xs tracking-wide border bg-bg-surface transition active:scale-95 select-none"
+                :class="
+                  delta < 0
+                    ? 'border-border-default text-accent-coral hover:border-accent-coral hover:bg-accent-coral/5'
+                    : 'border-border-default text-accent-sky hover:border-accent-sky hover:bg-accent-sky/5'
+                "
+                @click="changeInput(p.id, delta)"
+              >
+                {{ delta > 0 ? '+' : '' }}{{ delta }}
+              </button>
+            </template>
           </div>
         </div>
       </div>
@@ -1186,6 +1223,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
                 <button
                   class="size-7 rounded-full border-2 border-white shadow-sm shrink-0 transition hover:scale-110 ring-offset-1"
                   :class="colorPickerOpen === 'new' ? 'ring-2 ring-accent-coral' : ''"
+                  aria-label="Chọn màu người chơi mới"
                   :style="{ backgroundColor: newPlayerColor }"
                   @click="colorPickerOpen = colorPickerOpen === 'new' ? null : 'new'"
                 />
@@ -1223,6 +1261,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
               />
               <button
                 class="border border-accent-coral bg-accent-coral px-3 py-2 text-sm font-display font-semibold text-bg-surface transition hover:brightness-95 disabled:opacity-40"
+                aria-label="Thêm người chơi mới"
                 :disabled="!newPlayerName.trim()"
                 @click="addPlayerDuringGame"
               >
@@ -1329,7 +1368,21 @@ input[type='number'] {
   font-size: 14px;
   letter-spacing: 0;
 }
-.player-row .grid button:nth-child(n + 4) {
+.player-row input {
+  font-size: 16px;
+}
+.player-row .grid .sign-toggle {
+  background: var(--color-bg-elevated);
+  color: var(--color-accent-coral);
+  font-size: 20px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.player-row .grid .sign-toggle[aria-pressed='true'] {
+  background: var(--color-accent-coral);
+  color: white;
+}
+.player-row .grid button:nth-child(n + 5) {
   background: #effbfa;
   border-color: #b6dfdb;
 }
