@@ -1,0 +1,798 @@
+.random {
+  min-height: 100dvh;
+  background:
+    radial-gradient(#8355ba19 1px, transparent 1px) 0 0/16px 16px,
+    linear-gradient(#eadeff, #faf8ff);
+  padding: clamp(6px, 2vw, 24px);
+  color: #301643;
+  overflow-wrap: anywhere;
+  & .shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 500px;
+    margin: auto;
+    background: #faf7ff;
+    border: 1px solid white;
+    border-radius: 24px;
+    padding: max(12px, env(safe-area-inset-top)) clamp(12px, 3vw, 20px)
+      max(18px, env(safe-area-inset-bottom));
+    box-shadow: 0 10px 40px #5012911f;
+  }
+  & :is(header, .line, .step, .actions, .segments, .dots, nav button, .legend) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & header {
+    padding: 3px 0 6px;
+  }
+  & header :is(img, button) {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    padding: 0;
+    font-size: 24px;
+  }
+  & header button:not(:first-child) {
+    background: transparent;
+    border: none;
+  }
+  & header svg {
+    width: 23px;
+    height: 23px;
+  }
+  & h1 {
+    font-size: clamp(20px, 6vw, 28px);
+    flex: 1;
+    letter-spacing: -0.6px;
+    font-weight: 850;
+  }
+  & h2 {
+    font-size: 19px;
+    font-weight: 750;
+  }
+  & button {
+    font-size: 16px;
+    font-weight: 700;
+    min-height: 44px;
+    border-radius: 13px;
+    padding: 7px 13px;
+    background: #eee6fc;
+    border: 1px solid #d6c2f3;
+    color: #361951;
+    touch-action: manipulation;
+  }
+  & button:disabled {
+    opacity: 0.48;
+  }
+  & button:active:not(:disabled) {
+    translate: 0 2px;
+  }
+  & .go {
+    background: linear-gradient(110deg, #a322ed, #6d11cc);
+    box-shadow: 0 4px #471286;
+    color: white;
+    border-color: #6711c7;
+    min-height: 54px;
+    font-size: 19px;
+    margin-bottom: 4px;
+  }
+  & .art,
+  .stands,
+  canvas {
+    width: 100%;
+    display: block;
+  }
+  & .art,
+  .arena,
+  .machine,
+  .tray,
+  .coin-scene,
+  .cardtable {
+    border-radius: 18px;
+    overflow: hidden;
+    position: relative;
+  }
+  & nav {
+    display: grid;
+    gap: 10px;
+  }
+  & nav button {
+    padding: 6px 16px;
+    height: clamp(58px, 9dvh, 84px);
+    background: white;
+    box-shadow: 0 3px #ddccf6;
+    gap: 18px;
+    font-size: clamp(18px, 5vw, 22px);
+  }
+  & .chev {
+    margin-left: auto;
+    font-size: 32px;
+  }
+  & .mini {
+    font-size: 36px;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    aspect-ratio: 1;
+  }
+  & .i0,
+  .i1 {
+    border-radius: 50%;
+    background: url(/random/coin.webp) center/160%;
+  }
+  & .i1 {
+    background-image: url(/random/machine.webp);
+    background-size: 120%;
+  }
+  & .panel,
+  .result,
+  dialog {
+    border-radius: 16px;
+    background: white;
+    border: 1px solid #e0cff4;
+    padding: 12px;
+  }
+  & .result {
+    font-size: 21px;
+    font-weight: 800;
+    text-align: center;
+    max-height: 230px;
+    overflow: auto;
+  }
+  & :is(details, small) {
+    font-size: 14px;
+    color: #614673;
+  }
+  & summary {
+    cursor: pointer;
+    font-weight: 650;
+  }
+  & .line {
+    justify-content: space-between;
+    min-height: 44px;
+  }
+  & fieldset {
+    display: grid;
+    gap: 8px;
+  }
+  & label {
+    font-weight: 650;
+  }
+  & :is(input:not([type='checkbox']), textarea) {
+    padding: 10px;
+    font-size: 16px;
+    border: 1px solid #d9c4f2;
+    background: white;
+    width: 100%;
+    border-radius: 11px;
+    display: block;
+    margin: 6px 0;
+  }
+  & input[type='checkbox'] {
+    width: 24px;
+    height: 24px;
+    accent-color: #8120d9;
+  }
+  & .actions > *,
+  & .segments > * {
+    flex: 1;
+    min-width: 0;
+  }
+  & .segments button {
+    padding: 4px;
+    font-size: 14px;
+  }
+  & .panel button {
+    border: 0;
+    background: transparent;
+    color: #6623a0;
+    padding: 4px 6px;
+    font-size: 14px;
+  }
+  & label.panel {
+    text-align: center;
+    font-size: 24px;
+  }
+  & label.panel input {
+    text-align: center;
+  }
+  & .step output {
+    font-size: 19px;
+    text-align: center;
+    width: 38px;
+    font-weight: 700;
+  }
+  & .step button {
+    font-size: 21px;
+    background: #7a1acb;
+    color: white;
+    padding: 0;
+    width: 44px;
+  }
+  & .modes,
+  .boxes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  & .modes button {
+    background: white;
+    padding: 4px;
+    overflow: hidden;
+    box-shadow: 0 3px #dbcaee;
+  }
+  & .modes span {
+    display: block;
+    aspect-ratio: 2.7;
+    background: url(/random/modes.webp) 0 0/204% auto;
+    border-radius: 10px;
+    margin-bottom: 5px;
+  }
+  & :is(.segments, .modes) [aria-pressed='true'] {
+    background: #8220dc;
+    color: white;
+    outline: 2px solid #8220dc;
+  }
+  & .arena {
+    isolation: isolate;
+    background: #daf3ff;
+  }
+  & .wheel {
+    background: linear-gradient(#8ed7ff, #fff6dc);
+  }
+  & .forest {
+    background: #160e39 url(/random/forest.webp) center/100% 100%;
+  }
+  & .track {
+    background: #feb879;
+  }
+  & .podium,
+  .reveal {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    background: #270a49a3;
+    backdrop-filter: blur(3px);
+    gap: 10px;
+  }
+  & .podium h2,
+  .reveal strong {
+    background: #fff2c4;
+    color: #46183d;
+    border: 3px solid #ffbf32;
+    box-shadow: 0 4px #71351d;
+    padding: 8px 16px;
+    border-radius: 14px;
+    font-size: 23px;
+    max-width: 92%;
+    text-align: center;
+  }
+  & .winners {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    width: 96%;
+    gap: 3px;
+  }
+  & .winners > div {
+    width: 31%;
+    text-align: center;
+  }
+  & .animal {
+    display: block;
+    width: 90%;
+    margin: auto;
+    aspect-ratio: 1;
+    background: url(/random/runners.webp) left top/400%;
+    image-rendering: pixelated;
+  }
+  & .winners b {
+    display: block;
+    padding: 8px 4px;
+    background: #eee6ff;
+    min-height: 64px;
+    border: 3px solid #572947;
+    border-radius: 10px;
+  }
+  & .winners > div:first-child b {
+    background: #ffda56;
+    min-height: 96px;
+  }
+  & .winners > div:last-child:not(:nth-child(2)) b {
+    background: #ffad71;
+    min-height: 48px;
+  }
+  & .reveal i {
+    width: 140px;
+    height: 70px;
+    background: radial-gradient(circle at 28% 35%, white, var(--ball) 22%, #210d56 105%);
+    border: 4px solid #ffd16c;
+    border-radius: 90px 90px 0 0;
+    box-shadow: 0 10px 42px #ffdb52;
+  }
+  & .reveal i:last-child {
+    rotate: 180deg;
+  }
+  & .reveal strong {
+    font-size: 28px;
+    max-height: 45%;
+    overflow: auto;
+  }
+  & .legend {
+    flex-wrap: wrap;
+    justify-content: center;
+    font-weight: 650;
+    font-size: 14px;
+    max-height: 90px;
+    overflow: auto;
+  }
+  & .legend i {
+    display: inline-block;
+    border-radius: 50%;
+    width: 14px;
+    height: 14px;
+    margin-right: 5px;
+    box-shadow: inset -2px -2px 3px #25163766;
+  }
+  & progress {
+    accent-color: #8528d8;
+    width: 100%;
+  }
+  & .boxes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 60dvh;
+    overflow: auto;
+  }
+  & .boxes button {
+    aspect-ratio: 1;
+    background: #ecdeff url(/random/chest.webp) center/cover;
+    opacity: 1;
+  }
+  & .boxes .open {
+    background: #ffe396;
+    color: #3d1b45;
+    font-weight: 750;
+    box-shadow: inset 0 0 18px #ff9b15;
+  }
+  & .machine {
+    aspect-ratio: 1.12;
+    background: url(/random/machine.webp) center/cover;
+  }
+  & .machine output {
+    position: absolute;
+    top: 38%;
+    left: 14%;
+    width: 66%;
+    height: 25%;
+    display: grid;
+    place-items: center;
+    background: #fff4ce;
+    border: 4px solid #442344;
+    border-radius: 8px;
+    font: bold clamp(34px, 12vw, 64px) monospace;
+    letter-spacing: 0.31em;
+    padding-left: 0.31em;
+  }
+  & .machine output.long {
+    letter-spacing: 0;
+    padding: 0;
+    font-size: clamp(25px, 8vw, 40px);
+  }
+  & .coin-scene {
+    background: linear-gradient(#6cb5ff, #ffe3a4);
+    aspect-ratio: 1.12;
+    display: grid;
+    place-items: center;
+    perspective: 800px;
+  }
+  & .coin-scene::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 24%;
+    background: url(/random/coin.webp) bottom/cover;
+  }
+  & .coin {
+    width: 47%;
+    aspect-ratio: 1;
+    transform-style: preserve-3d;
+  }
+  & .coin div {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(#fff19c, #ffb31e);
+    border: 6px solid #ffe379;
+    box-shadow:
+      0 6px #aa550e,
+      0 0 24px #fff995;
+    backface-visibility: hidden;
+    display: grid;
+    place-items: center;
+    color: #aa550e;
+    font-size: 76px;
+  }
+  & .coin div:first-child {
+    background: url(/random/coin.webp) 48% 47%/168%;
+  }
+  & .coin div:last-child {
+    transform: rotateX(180deg);
+  }
+  & .tray,
+  .cardtable {
+    background: radial-gradient(#087064, #002e2b);
+    box-shadow: inset 0 0 24px #001b22;
+    border: 7px ridge #ffbf5d;
+  }
+  & .tray {
+    aspect-ratio: 1.18;
+    display: flex;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 15% 19%;
+    --d: clamp(52px, 17vw, 82px);
+    perspective: 900px;
+  }
+  & .tray.many {
+    --d: clamp(44px, 14vw, 68px);
+    gap: 17% 12%;
+  }
+  & .die {
+    transform-style: preserve-3d;
+    position: relative;
+    width: var(--d);
+    height: var(--d);
+    background: #e3be8c;
+    box-shadow: 8px 20px 20px #001b20a1;
+  }
+  & .face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+    padding: 10%;
+    gap: 8%;
+    border-radius: 13%;
+    background: linear-gradient(130deg, #fffef5, #ffe4b7);
+    box-shadow: inset 0 0 5px #a07d58;
+    backface-visibility: hidden;
+  }
+  & .face i {
+    background: #261b22;
+    border-radius: 50%;
+    box-shadow: inset 1px 2px 2px #0008;
+  }
+  & .face:nth-child(odd) i {
+    background: #d92c34;
+  }
+  & .dots {
+    justify-content: center;
+  }
+  & .dots button {
+    width: 34px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: none;
+  }
+  & .dots button:before {
+    content: '';
+    background: #cfb5f9;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+  }
+  & .dots [aria-pressed='true']:before {
+    background: #8220dc;
+    scale: 1.4;
+  }
+  & .fan {
+    height: 186px;
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  & .fan i,
+  .hand button {
+    border: 4px double #fff8d7;
+    background: #57238b;
+    color: #fff3bb;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 5px #190b2a66;
+  }
+  & .fan i {
+    width: 21%;
+    aspect-ratio: 0.7;
+    position: absolute;
+    transform-origin: 50% 135%;
+    font-size: 30px;
+  }
+  & .hands {
+    padding: 10px;
+    color: white;
+    text-align: center;
+    max-height: 44dvh;
+    overflow: auto;
+  }
+  & .hand {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  & .hand button {
+    padding: 5px;
+    width: 62px;
+    height: 88px;
+    font-size: 21px;
+  }
+  & .hand .shown {
+    background: #fff9e8;
+    color: #241532;
+  }
+  & .hand .red.shown {
+    color: #b81c38;
+  }
+  & .hand strong {
+    font-size: 19px;
+  }
+  & dialog {
+    margin: auto;
+    max-height: 75dvh;
+    color: inherit;
+    width: min(92vw, 440px);
+  }
+  & dialog::backdrop {
+    background: #25094277;
+  }
+  & .log {
+    padding: 12px 0;
+    border-bottom: 1px solid #e3dcff;
+  }
+  & .log small {
+    display: block;
+  }
+  & [role='alert'] {
+    color: #97254b;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .random :is(.open, .shown, .winners, .reveal strong, .result) {
+    animation: random-pop 0.45s ease-out;
+  }
+  .random .reveal i {
+    animation: random-split 0.58s ease-out;
+  }
+  .random .mixing i {
+    animation: random-mix 0.62s ease;
+  }
+}
+@keyframes random-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotateY(90deg);
+  }
+}
+@keyframes random-split {
+  from {
+    translate: 0 55px;
+    scale: 0.4;
+  }
+}
+@keyframes random-mix {
+  50% {
+    transform: translateX(44%) rotate(18deg);
+  }
+}
+.random {
+  & .podium {
+    background:
+      url(/random/fence.webp) center bottom/100% auto no-repeat,
+      linear-gradient(transparent 12%, #fff7c729 28%, #fff5b9 41%, transparent 60%),
+      url(/random/stands.webp) center top/100% 41% no-repeat,
+      repeating-linear-gradient(0deg, #92c94d 0 10px, #a2d555 10px 21px);
+    backdrop-filter: none;
+  }
+  & .podium h2 {
+    max-height: 29%;
+    overflow: auto;
+  }
+  & .winners b {
+    max-height: 100px;
+    overflow: auto;
+  }
+  & .confetti {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    overflow: hidden;
+  }
+  & .confetti i {
+    top: -14px;
+    position: absolute;
+    width: 7px;
+    height: 12px;
+    animation: random-fall linear forwards;
+  }
+  & .arena {
+    max-width: min(100%, 48dvh);
+    margin: auto;
+    width: 100%;
+  }
+  & .wheel {
+    max-width: 100%;
+  }
+  & .reveal {
+    background: radial-gradient(#ffbb3388, #37125888 48%, #14052b44);
+  }
+  & .reveal strong {
+    position: relative;
+    z-index: 1;
+  }
+  & progress {
+    appearance: none;
+    background: #ded2f1;
+    border-radius: 12px;
+    overflow: hidden;
+    height: 13px;
+  }
+  & progress::-webkit-progress-bar {
+    background: #ded2f1;
+  }
+  & progress::-webkit-progress-value {
+    background: repeating-linear-gradient(125deg, #8122cb 0 13px, #992fe7 13px 23px);
+  }
+  & .machine output {
+    top: 38%;
+    height: 31%;
+    background: linear-gradient(#f8dead, #fff4ce 23%, #fffbe2 70%, #f3d8b6);
+  }
+  & .hand button {
+    width: 76px;
+    height: 106px;
+  }
+  & .hand strong {
+    font-size: 26px;
+  }
+  & .cardtable .stands {
+    max-height: 110px;
+    object-fit: cover;
+    object-position: bottom;
+  }
+  & .step button:disabled {
+    opacity: 0.4;
+  }
+}
+@keyframes random-fall {
+  to {
+    transform: translate(15px, 680px) rotate(580deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .random .reveal i {
+    animation: reveal-top 0.85s cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+  .random .reveal i:last-child {
+    animation: reveal-bottom 0.85s cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+  .random .reveal strong {
+    animation: random-pop 0.42s 0.38s both;
+  }
+  .random .winners > div:first-child .animal {
+    animation: victory-hop 0.72s ease-in-out 3;
+  }
+}
+@keyframes victory-hop {
+  50% {
+    translate: 0 -12px;
+  }
+}
+@keyframes reveal-top {
+  0% {
+    translate: 0 270px;
+    scale: 0.12;
+  }
+  46% {
+    translate: 0 42px;
+    scale: 1;
+  }
+  85% {
+    translate: 0 -15px;
+  }
+}
+@keyframes reveal-bottom {
+  0% {
+    translate: 0 130px;
+    scale: 0.12;
+  }
+  46% {
+    translate: 0 -42px;
+    scale: 1;
+  }
+  85% {
+    translate: 0 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .random .confetti {
+    display: none;
+  }
+}
+.random .coin-scene {
+  touch-action: pan-x;
+}
+.random .hand .shown strong {
+  line-height: 1;
+}
+.random .winners > div {
+  min-width: 0;
+}
+.random .winners b,
+.random .podium h2,
+.random .reveal strong {
+  overflow-wrap: anywhere;
+}
+.random .reveal strong {
+  min-width: 120px;
+}
+@media (max-width: 365px) {
+  .random .step output {
+    width: 26px;
+  }
+  .random .step {
+    gap: 5px;
+  }
+  .random header button,
+  .random header a {
+    flex: none;
+  }
+  .random .go {
+    font-size: 16px;
+  }
+  .random .segments button {
+    font-size: 13px;
+  }
+  .random .panel .line {
+    flex-wrap: wrap;
+  }
+  .random .modes button {
+    font-size: 15px;
+  }
+}
+.random .winners > div:first-child .animal {
+  position: relative;
+}
+.random .winners > div:first-child .animal::after {
+  content: '👑';
+  position: absolute;
+  top: -18%;
+  left: 50%;
+  rotate: 10deg;
+  font-size: clamp(19px, 6vw, 28px);
+}
+.random .podium {
+  justify-content: space-evenly;
+  padding-bottom: 11%;
+}
+.random .podium h2 {
+  position: relative;
+  z-index: 1;
+}
+.random .track .winners b {
+  font-size: 14px;
+}

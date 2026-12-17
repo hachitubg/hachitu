@@ -11,6 +11,7 @@ export const periods = {
   night: 'Ban đêm',
 }
 export const apps: Record<string, [string, string]> = {
+  '/random': ['Random', 'dice'],
   '/werewolf-host': ['Quản trò Ma Sói', 'wolf'],
   '/truth-or-dare': ['Thật hay Thách', 'cards'],
   '/hachi-studio': ['Chỉnh sửa ảnh', 'camera'],
