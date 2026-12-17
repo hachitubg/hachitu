@@ -1,6 +1,6 @@
 import { it, expect, vi, afterEach } from 'vitest'
 import { rank, lines, numbers, face, shuffled } from './engine'
-import { simulate } from './marbles'
+import { simulate, playback } from './marbles'
 import { race } from './arena'
 afterEach(() => vi.restoreAllMocks())
 it('trims pasted lines but preserves repeated entries and internal spaces', () => {
@@ -72,4 +72,11 @@ it('uses the first crossing of the cup after all contacts', () => {
     expect(frames[frames.length - 1]![id]!.y).toBeGreaterThanOrEqual(503)
     expect(Math.abs(frames[frames.length - 1]![id]!.x - 180)).toBeLessThanOrEqual(25)
   }
+})
+it('slows near the cup without skipping the last frame', () => {
+  const steps = Array.from({ length: 101 }, (_, i) => playback(i / 100))
+  expect(steps[0]).toBe(0)
+  expect(steps[100]).toBe(1)
+  expect(steps.every((p, i) => !i || p > steps[i - 1]!)).toBe(true)
+  expect(1 - steps[99]!).toBeLessThan(steps[1]! / 2)
 })

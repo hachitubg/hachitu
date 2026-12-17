@@ -19,7 +19,7 @@
       max(18px, env(safe-area-inset-bottom));
     box-shadow: 0 10px 40px #5012911f;
   }
-  & :is(header, .line, .step, .actions, .segments, .dots, nav button, .legend) {
+  & :is(header, .line, .step, .actions, .segments, .dots, nav button) {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -165,22 +165,6 @@
     padding: 0;
     width: 44px;
   }
-  & .legend {
-    flex-wrap: wrap;
-    justify-content: center;
-    font-weight: 650;
-    font-size: 14px;
-    max-height: 90px;
-    overflow: auto;
-  }
-  & .legend i {
-    display: inline-block;
-    border-radius: 50%;
-    width: 14px;
-    height: 14px;
-    margin-right: 5px;
-    box-shadow: inset -2px -2px 3px #25163766;
-  }
   & progress {
     accent-color: #8528d8;
     width: 100%;
@@ -292,8 +276,7 @@
     border: 1px solid #e3d8f5;
   }
   & nav,
-  .modes,
-  .boxes {
+  .modes {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
@@ -380,7 +363,7 @@
   & nav button:nth-child(even) .loot {
     animation-delay: -1.6s;
   }
-  & :is(nav, .modes, .boxes) button:enabled:hover {
+  & :is(nav, .modes) button:enabled:hover {
     transform: translateY(-3px);
   }
   & .modes button {
@@ -437,8 +420,7 @@
   .machine,
   .tray,
   .coin-scene,
-  .cardtable,
-  .boxes {
+  .cardtable {
     position: relative;
     overflow: hidden;
     border-radius: 20px;
@@ -543,11 +525,6 @@
     filter: drop-shadow(0 0 7px #ffb328);
     z-index: -1;
   }
-  & .boxes {
-    background:
-      radial-gradient(circle, #7244c6aa, #220c5188),
-      url(/random/forest.webp) center/cover;
-  }
   & .reveal {
     gap: 0;
     background: radial-gradient(#ffcf5966, #1e0048c9);
@@ -575,42 +552,6 @@
     width: 7px;
     height: 12px;
     animation: arc-fall linear forwards;
-  }
-  & .boxes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 16px;
-    overflow-y: auto;
-    max-height: 56dvh;
-  }
-  & .boxes.few {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  & .boxes button {
-    background: #dbc6ff24;
-    color: white;
-    border: 1px solid #eedaff59;
-    padding: 6px;
-    opacity: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    box-shadow: 0 4px #230840;
-  }
-  & .boxes .loot {
-    width: 80%;
-    max-width: 116px;
-  }
-  & .boxes .open {
-    background: #ffda78;
-    color: #411859;
-  }
-  & .open i {
-    animation: arc-hop 0.62s;
-  }
-  & .boxes span {
-    max-width: 100%;
-    overflow: auto;
-    max-height: 80px;
   }
 }
 @keyframes arc-fall {
@@ -913,12 +854,6 @@
     width: clamp(30px, 10vw, 42px);
     margin-inline: 3px;
   }
-  & .legend span {
-    max-width: 100%;
-  }
-  & .boxes .open span {
-    animation: arc-in 0.35s 0.24s backwards;
-  }
 }
 @keyframes arc-shadow {
   25% {
@@ -982,9 +917,7 @@
     & nav .loot {
       width: 102px;
     }
-    &
-      .shell:not(:has(nav))
-      > :is(.entries, .arena, .boxes, .tray, .machine, .coin-scene, .cardtable) {
+    & .shell:not(:has(nav)) > :is(.entries, .arena, .tray, .machine, .coin-scene, .cardtable) {
       grid-column: 1;
       grid-row: 2/-1;
       align-self: center;
@@ -993,18 +926,7 @@
     }
     &
       .shell
-      > :not(
-        nav,
-        header,
-        dialog,
-        .entries,
-        .arena,
-        .boxes,
-        .tray,
-        .machine,
-        .coin-scene,
-        .cardtable
-      ) {
+      > :not(nav, header, dialog, .entries, .arena, .tray, .machine, .coin-scene, .cardtable) {
       grid-column: 2;
       min-width: 0;
       align-self: start;
@@ -1016,15 +938,6 @@
     & .cardtable .hands {
       min-height: 340px;
       max-height: 65dvh;
-    }
-    & .arena.forest {
-      max-width: min(100%, max(320px, 45dvh));
-    }
-    & .legend {
-      max-height: 28dvh;
-    }
-    & .boxes {
-      max-height: 72dvh;
     }
   }
 }
@@ -1043,7 +956,7 @@
   --d: min(15cqw, 70px);
 }
 /* Keep the wheel centered while the controls and results change. */
-.random .shell:has(.fortune, .derby) {
+.random .shell:has(.fortune, .derby, .prize-game) {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1051,16 +964,16 @@
   padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
   align-items: stretch;
 }
-.random .shell:has(.fortune, .derby)::before {
+.random .shell:has(.fortune, .derby, .prize-game)::before {
   content: none;
 }
-.random .shell:has(.fortune, .derby) > header {
+.random .shell:has(.fortune, .derby, .prize-game) > header {
   margin-bottom: 0;
 }
-.random .shell:has(.fortune, .derby) > .wheel-panel {
+.random .shell:has(.fortune, .derby, .prize-game) > .wheel-panel {
   width: 100%;
   margin: 0;
 }
-.random .shell:has(.fortune, .derby) > .fortune {
+.random .shell:has(.fortune, .derby, .prize-game) > .fortune {
   width: min(100%, max(265px, calc(92dvh - 246px)));
 }
