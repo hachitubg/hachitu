@@ -39,7 +39,7 @@ export function simulate(n: number) {
       180 +
       ((i % 12) - (Math.min(n - Math.floor(i / 12) * 12, 12) - 1) / 2) *
         Math.min(28, 285 / Math.min(12, n)),
-    y: 41 - Math.floor(i / 12) * 24,
+    y: 53 - Math.floor(i / 12) * (radius * 2 + 2),
     vx: pick(161) - 80,
     vy: pick(30),
   }))
@@ -122,4 +122,10 @@ export function simulate(n: number) {
     if (winner >= 0) break
   }
   return { balls, frames, winner, radius }
+}
+
+// Ease only the last part of playback. The contact simulation is unchanged.
+export function playback(p: number) {
+  const tail = Math.max(0, (p - 0.65) / 0.35)
+  return p === 1 ? 1 : (p - 0.14 * tail * tail) / 0.86
 }

@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch, nextTick, onMounted } from 'vue'
+import { computed, ref } from 'vue'
 import { useStorage } from '@vueuse/core'
-import { lines, shuffled, color, pick } from './engine'
+import { lines } from './engine'
 import WheelGame from './WheelGame.vue'
 import RaceGame from './RaceGame.vue'
-import { drop } from './arena'
-import { tone, usePlay } from './play'
+import PrizeGame from './PrizeGame.vue'
 const sub = defineModel<string>({ required: true })
 const emit = defineEmits<{ result: [string] }>()
-const { play, busy, paused, skip, cancel } = usePlay((s) => emit('result', s))
 const modes = ['Vòng quay', 'Đua thú', 'Lật ô', 'Thả bi']
 const limits = [100, 12, 100, 48]
 const mode = ref(1),
@@ -17,21 +15,9 @@ const lists = useStorage<{ name: string; text: string }[]>('random.saved', [])
 const names = computed(() => lines(text.value))
 const message = ref('')
 const exclude = ref(false)
-const winners = ref<string[]>([])
-const entrants = ref<string[]>([])
-const canvas = ref<HTMLCanvasElement>()
-const board = ref<HTMLCanvasElement>()
-const outcome = ref<number[]>([])
-const winner = computed(() => outcome.value[0])
-const progress = ref<HTMLProgressElement>()
-const ready = ref(false)
-let staged: ReturnType<typeof drop> | undefined
-const grid = ref<number[]>([])
-const opened = ref(-1)
 const max = computed(() => limits[mode.value]!)
 const spinning = computed(() => mode.value === 0)
 const count = computed(() => names.value.length)
-const active = ref(false)
 function save() {
   if (!text.value.trim()) return
   const name = prompt('Tên danh sách')?.trim()
@@ -46,117 +32,11 @@ async function paste() {
     message.value = 'Nhấn giữ ô nhập để dán danh sách.'
   }
 }
-function ctx() {
-  const c = canvas.value!.getContext('2d')!
-  c.setTransform(2, 0, 0, 2, 0, 0)
-  return c
-}
-function shuffle() {
-  grid.value = shuffled(entrants.value.map((_, i) => i))
-  opened.value = -1
-  outcome.value = []
-  tone()
-}
-function reshuffle() {
-  if (exclude.value && winner.value !== undefined) entrants.value.splice(winner.value, 1)
-  shuffle()
-}
-async function prepare() {
-  ready.value = false
-  outcome.value = []
-  if (progress.value) progress.value.value = 0
-  message.value = ''
-  await nextTick()
-  if (!sub.value || mode.value < 2) return
-  if (mode.value === 2) shuffle()
-  else {
-    try {
-      staged = drop(entrants.value, board.value!)
-      staged.paint(ctx(), 0)
-    } catch (e) {
-      message.value = (e as Error).message
-      return
-    }
-  }
-  ready.value = true
-}
 function enter() {
   window.scrollTo(0, 0)
-  winners.value = []
-  entrants.value = names.value.slice()
+  message.value = ''
   sub.value = modes[mode.value]!
 }
-watch(
-  sub,
-  () => {
-    if (sub.value) void prepare()
-    else cancel()
-  },
-  { flush: 'post' },
-)
-onMounted(() => {
-  if (sub.value) void prepare()
-})
-async function run(slot = -1) {
-  if (busy.value || active.value || !ready.value) return
-  active.value = true
-  window.scrollTo(0, 0)
-  try {
-    if (winner.value !== undefined && exclude.value) {
-      entrants.value.splice(winner.value, 1)
-      await prepare()
-    }
-    if (!sub.value || !ready.value) return
-    outcome.value = []
-    if (progress.value) progress.value.value = 0
-    const n = entrants.value.length
-    let order: number[],
-      duration = 0
-    let paint: (p: number) => void
-    if (mode.value === 2) {
-      if (opened.value >= 0) shuffle()
-      opened.value = slot < 0 ? pick(n) : slot
-      order = [grid.value[opened.value]!]
-      duration = 720
-      await nextTick()
-      if (!sub.value || mode.value < 2) return
-      document.querySelector('.boxes .open')?.scrollIntoView({ block: 'nearest' })
-      paint = () => {}
-    } else {
-      const scene = staged ?? drop(entrants.value, board.value!)
-      staged = undefined
-      order = scene.order
-      duration = 5300
-      const c = ctx()
-      paint = (p) => scene.paint(c, p)
-    }
-    let last = 0
-    play(
-      duration,
-      (p) => {
-        if (progress.value) progress.value.value = p
-        paint(p)
-        const tick = Math.floor(p * 18)
-        if (tick !== last) {
-          last = tick
-          tone(265 + (tick % 4) * 75, 0.045)
-        }
-      },
-      () => {
-        outcome.value = order
-        if (exclude.value) winners.value.push(entrants.value[order[0]!]!)
-        return entrants.value[order[0]!]!
-      },
-    )
-  } catch (e) {
-    message.value = (e as Error).message
-  } finally {
-    active.value = false
-  }
-}
-const action = computed(
-  () => ['Quay', 'Đua', 'Lật', 'Thả'][mode.value] + (winner.value === undefined ? ' ngay' : ' lại'),
-)
 </script>
 <template>
   <template v-if="!sub">
@@ -199,96 +79,25 @@ const action = computed(
   </template>
   <RaceGame
     v-else-if="mode === 1"
-    :entries="entrants"
+    :entries="names"
     :exclude="exclude"
     @result="emit('result', $event)"
     @back="sub = ''"
   />
   <WheelGame
     v-else-if="spinning"
-    :entries="entrants"
+    :entries="names"
     :exclude="exclude"
     @result="emit('result', $event)"
     @back="sub = ''"
   />
-  <template v-else>
-    <div v-if="mode === 2" class="boxes" :class="{ few: grid.length <= 4 }">
-      <button
-        v-for="(id, i) in grid"
-        :key="id"
-        :aria-label="'Ô ' + (i + 1)"
-        :disabled="busy || winner !== undefined"
-        :class="{ open: opened === i }"
-        @click="run(i)"
-      >
-        <i aria-hidden="true" class="loot" :class="opened === i ? 'item7' : 'item6'" />
-        <span>{{ opened === i ? entrants[id] : i + 1 }}</span>
-      </button>
-    </div>
-    <div v-else class="arena forest">
-      <canvas
-        v-if="mode === 3"
-        class="board"
-        aria-hidden="true"
-        ref="board"
-        width="720"
-        height="1120"
-      />
-      <i v-if="mode === 3" class="loot item8 cup" />
-      <canvas ref="canvas" width="720" height="1120" :aria-label="sub" />
-      <div
-        v-if="winner !== undefined && mode === 3"
-        class="reveal"
-        :style="{ '--ball': color(winner) }"
-      >
-        <i /><strong>{{ entrants[winner] }}</strong
-        ><i />
-      </div>
-      <div v-if="winner !== undefined" class="confetti" aria-hidden="true">
-        <i
-          v-for="j in 38"
-          :key="j"
-          :style="{
-            left: ((j * 47) % 100) + '%',
-            background: color(j),
-            animationDelay: (j % 9) * 0.08 + 's',
-            animationDuration: 1 + (j % 7) * 0.16 + 's',
-          }"
-        />
-      </div>
-    </div>
-    <div v-if="mode === 3" class="legend">
-      <span v-for="(s, i) in entrants" :key="i"
-        ><i :style="{ background: color(i) }" />{{ entrants.length > 8 ? i + 1 + '. ' : ''
-        }}{{ s }}</span
-      >
-    </div>
-    <template v-if="busy"
-      ><progress ref="progress" value="0" max="1" />
-      <div class="actions">
-        <button @click="paused = !paused">{{ paused ? 'Tiếp tục' : 'Tạm dừng' }}</button
-        ><button @click="skip">Xem kết quả</button>
-      </div></template
-    >
-    <template v-else>
-      <div v-if="winner !== undefined" class="result" role="status">
-        <i class="loot item8" aria-hidden="true" /> {{ entrants[winner] }}
-      </div>
-      <div v-if="winner !== undefined && exclude && entrants.length <= 2" class="panel">
-        Còn lại {{ entrants[1 - winner] }}
-      </div>
-      <div v-else class="actions">
-        <button v-if="mode === 2" @click="reshuffle">Xáo lại</button>
-        <button class="go" :disabled="!ready" @click="run()">
-          {{ mode === 2 ? 'Ngẫu nhiên' : action }}
-        </button>
-      </div>
-      <details v-if="winners.length">
-        <summary>Đã chọn ({{ winners.length }})</summary>
-        <p v-for="(v, i) in winners" :key="i">{{ i + 1 }}. {{ v }}</p>
-      </details>
-      <button @click="sub = ''">Đổi danh sách</button>
-    </template>
-  </template>
+  <PrizeGame
+    v-else
+    :flip="mode === 2"
+    :entries="names"
+    :exclude="exclude"
+    @result="emit('result', $event)"
+    @back="sub = ''"
+  />
   <p v-if="message" role="alert">{{ message }}</p>
 </template>

@@ -2,7 +2,7 @@ import { racePlan, countdown, finishLine } from './raceMotion'
 import { sprite } from './runners'
 import { fitLabel } from './wheelLabels'
 import { color } from './engine'
-import { pegs, gears, rails, rotor, step, simulate } from './marbles'
+import { pegs, gears, rails, rotor, step, simulate, playback } from './marbles'
 type C = CanvasRenderingContext2D
 const tau = Math.PI * 2
 function circle(c: C, x: number, y: number, r: number, fill: string | CanvasGradient) {
@@ -46,14 +46,35 @@ export function drop(names: string[], board: HTMLCanvasElement) {
   const bg = board.getContext('2d')!
   bg.scale(2, 2)
   bg.lineCap = 'round'
+  const wash = bg.createLinearGradient(0, 0, 0, 480)
+  wash.addColorStop(0, '#814af53d')
+  wash.addColorStop(0.65, '#482b9b44')
+  wash.addColorStop(1, '#1cc7fe28')
+  bg.fillStyle = wash
+  bg.fillRect(0, 0, 360, 560)
   for (const v of pegs) {
-    circle(bg, v.x, v.y, 8, '#fead3433')
+    circle(bg, v.x, v.y, 10, '#fead3426')
     orb(bg, v.x, v.y, 5, '#ffb539')
   }
   for (const line of rails) {
     stroke(bg, line, 15, '#7023ff66')
     stroke(bg, line, 10, '#aa41ff')
     stroke(bg, line, 4, '#fff3ff')
+  }
+  for (const g of gears) {
+    circle(bg, g.x, g.y, 50, '#29134d')
+    circle(bg, g.x, g.y, 47, '#6847a4')
+    circle(bg, g.x, g.y, 45, '#180e38')
+    for (let i = 0; i < 24; i++) {
+      const t = (tau * i) / 24
+      circle(
+        bg,
+        g.x + 39 * Math.cos(t),
+        g.y + 39 * Math.sin(t),
+        i % 3 ? 1.25 : 2.5,
+        i % 3 ? '#ad9aff' : '#ffd064',
+      )
+    }
   }
   const light = bg.createRadialGradient(180, 503, 0, 180, 503, 66)
   light.addColorStop(0, '#fff090')
@@ -64,8 +85,15 @@ export function drop(names: string[], board: HTMLCanvasElement) {
     image.width = image.height = 112
     const pen = image.getContext('2d')!
     pen.scale(2, 2)
-    const glow = pen.createRadialGradient(28, 28, radius, 28, 28, 28)
-    glow.addColorStop(0, color(i) + 'bb')
+    const glow = pen.createRadialGradient(
+      28,
+      28,
+      radius,
+      28,
+      28,
+      balls.length > 12 ? radius + 6 : 28,
+    )
+    glow.addColorStop(0, color(i) + (balls.length > 12 ? '80' : 'bb'))
     glow.addColorStop(1, color(i) + '00')
     circle(pen, 28, 28, 28, glow)
     orb(pen, 28, 28, radius, color(i))
@@ -75,7 +103,8 @@ export function drop(names: string[], board: HTMLCanvasElement) {
     order: [winner],
     paint(c: C, p: number) {
       c.clearRect(0, 0, 360, 560)
-      const time = p * (frames.length - 1)
+      const time = playback(p) * (frames.length - 1)
+      let impact = 0
       const k = Math.floor(time)
       const fraction = time - k
       for (let i = 0; i < 40; i++)
@@ -87,16 +116,45 @@ export function drop(names: string[], board: HTMLCanvasElement) {
           '#ffe89999',
         )
       c.lineCap = 'round'
+      for (const [x, y, u, v] of rails) {
+        for (let j = 0; j < 6; j++) {
+          const t = (p * 3 + j / 6) % 1
+          circle(c, x! + (u! - x!) * t, y! + (v! - y!) * t, 2.6, '#ffd55a')
+        }
+      }
       for (const g of gears) {
         for (let j = 0; j < 4; j++) {
           const line = rotor(g, time * step, j)
-          stroke(c, line, 12, '#4a1b38')
-          stroke(c, line, 9, '#e97d32')
-          stroke(c, line, 3, '#ffcc69')
+          stroke(c, line, 15, '#ae5aff42')
+          stroke(c, line, 12, '#341546')
+          stroke(c, line, 9, g.d === 1 ? '#a667ff' : '#15bfcc')
+          stroke(c, line, 3, '#fff3db')
+          orb(c, line[2]!, line[3]!, 4, '#ffb845')
         }
-        orb(c, g.x, g.y, 10, '#ff9d32')
+        orb(c, g.x, g.y, 13, '#ff9d32')
+        circle(c, g.x, g.y, 7, '#562364')
+        c.beginPath()
+        for (let i = 0; i < 8; i++) {
+          const t = time * step * g.d * 2.2 + (i * tau) / 8,
+            r = i % 2 ? 3 : 7
+          c.lineTo(g.x + r * Math.cos(t), g.y + r * Math.sin(t))
+        }
+        c.fillStyle = '#fff893'
+        c.fill()
       }
       c.textAlign = 'center'
+      if (p === 0) {
+        stroke(c, [17, 68, 343, 68], 5, '#5a2ba1')
+        stroke(c, [17, 67, 343, 67], 2, '#74ffff')
+      }
+      for (let j = 0; j < 2; j++) {
+        const phase = (p * 7 + j / 2) % 1
+        c.beginPath()
+        c.ellipse(180, 503, 25 + phase * 16, 5 + phase * 7, 0, 0, tau)
+        c.strokeStyle = 'rgba(255,240,150,' + (1 - phase) + ')'
+        c.lineWidth = 2
+        c.stroke()
+      }
       stroke(c, [156, 505, 204, 505], 4, '#fff4ae')
       for (const [i, b] of balls.entries()) {
         const start = frames[k]![i]!
@@ -106,6 +164,14 @@ export function drop(names: string[], board: HTMLCanvasElement) {
           y: start.y + (end.y - start.y) * fraction,
         }
         const hue = color(b.id)
+        if (p > 0.86 && b.id === winner)
+          circle(c, pos.x, pos.y, radius + 4 + Math.sin(p * 60) * 2, '#fff8becc')
+        if (k > 1 && k + 1 < frames.length) {
+          const a = frames[k - 1]![i]!,
+            b = frames[k + 1]![i]!
+          if (Math.hypot(a.x + b.x - 2 * start.x, a.y + b.y - 2 * start.y) > 1.55)
+            impact = (i % 8) + 1
+        }
         if (balls.length <= 12) {
           // Sparks are emitted by direction changes at actual contacts.
           for (let j = 0; j < 15 && k - j > 1; j++) {
@@ -135,12 +201,15 @@ export function drop(names: string[], board: HTMLCanvasElement) {
         c.lineWidth = radius * 0.85
         c.stroke()
         c.drawImage(textures[b.id % 8]!, pos.x - 28, pos.y - 28, 56, 56)
-        if (names.length > 8) {
-          c.fillStyle = '#180d33'
-          c.font = 'bold 9px sans-serif'
-          c.fillText(String(b.id + 1), pos.x, pos.y + 3)
-        }
+        const font = radius === 6 ? 7 : 11
+        c.fillStyle = '#1d1039'
+        c.font = '900 ' + font + 'px sans-serif'
+        c.lineWidth = 1.5
+        c.strokeStyle = '#ffffffc9'
+        c.strokeText(String(b.id + 1), pos.x, pos.y + font * 0.35)
+        c.fillText(String(b.id + 1), pos.x, pos.y + font * 0.35)
       }
+      return impact
     },
   }
 }
