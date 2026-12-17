@@ -158,3 +158,50 @@ it('restores draft settings before the first round', () => {
     board.findAll<HTMLInputElement>('[role=switch]').map((input) => input.element.checked),
   ).toEqual([true, true])
 })
+
+it('opens numeric input and supports choosing the sign before or after typing', async () => {
+  board = createBoard()
+  const sign = board.get('[aria-label="Đổi dấu điểm của An"]')
+  expect(score('An').attributes('inputmode')).toBe('numeric')
+  await sign.trigger('click')
+  expect(score('An').element.value).toBe('-')
+  await score('An').setValue('-12')
+  await score('Bình').setValue('0')
+  await score('Chi').setValue('0')
+  expect(score('Dũng').element.value).toBe('12')
+  await sign.trigger('click')
+  expect(score('An').element.value).toBe('12')
+  expect(score('Dũng').element.value).toBe('-12')
+  await sign.trigger('click')
+  expect(score('An').element.value).toBe('-12')
+})
+it('advances to a free color for consecutive additions without closing the sheet', async () => {
+  board = createBoard()
+  await board.get('[title="Quản lý người chơi"]').trigger('click')
+  const input = document.querySelector<HTMLInputElement>(
+    'dialog input[placeholder="Tên người chơi mới..."]',
+  )!
+  const add = document.querySelector<HTMLButtonElement>(
+    'dialog [aria-label="Thêm người chơi mới"]',
+  )!
+  const swatch = document.querySelector<HTMLElement>(
+    'dialog [aria-label="Chọn màu người chơi mới"]',
+  )!
+  const seen = new Set<string>()
+  for (const name of ['Lan', 'Minh', 'Hà']) {
+    const color = swatch.style.backgroundColor
+    expect(seen.has(color)).toBe(false)
+    seen.add(color)
+    input.value = name
+    input.dispatchEvent(new Event('input'))
+    await board.vm.$nextTick()
+    add.click()
+    await board.vm.$nextTick()
+  }
+  const players = JSON.parse(localStorage.getItem('hachitu-score-board')!).players
+  expect(players.slice(-3).map((p: { color: string }) => p.color)).toEqual([
+    '#c88b18',
+    '#3f7ea6',
+    '#0f766e',
+  ])
+})
