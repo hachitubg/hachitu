@@ -45,7 +45,7 @@ function resetLayout() {
 const boardStyle = computed(() => {
   const width = Math.max(
     1,
-    Math.min(availableWidth.value - 32, (availableHeight.value - 24) * ratio.value, 420),
+    Math.min(availableWidth.value - 32, (availableHeight.value - 24) * ratio.value, 1100),
   )
   return { width: `${width}px`, height: `${width / ratio.value}px`, background: paper.value }
 })
@@ -450,7 +450,7 @@ onScopeDispose(() => {
     <header>
       <button aria-label="Quay lại Studio" @click="exit"><Icon icon="lucide:arrow-left" /></button>
       <h2>
-        HACHI <span>GHÉP ẢNH · {{ filledCount }}/{{ customCells.length }}</span>
+        Ghép ảnh <span>· {{ filledCount }}/{{ customCells.length }}</span>
       </h2>
       <button :disabled="busy" class="save" @click="save">
         <Icon icon="lucide:download" />{{ busy ? 'Đang xử lý' : 'Lưu' }}
@@ -652,8 +652,8 @@ onScopeDispose(() => {
 
 <style scoped>
 .collage-studio {
-  width: min(100%, 480px);
-  height: min(100dvh, 920px);
+  width: 100%;
+  height: 100dvh;
   background: var(--color-bg-surface);
   display: flex;
   flex-direction: column;
@@ -670,7 +670,7 @@ header {
 header h2 {
   font-family: var(--font-display);
   font-size: 17px;
-  letter-spacing: 0.1em;
+  font-weight: 700;
 }
 header h2 span {
   font-size: 10px;
@@ -695,7 +695,9 @@ button:disabled {
   cursor: default;
 }
 .save {
-  color: var(--color-accent-coral);
+  color: white;
+  background: var(--color-accent-coral);
+  padding-inline: 16px;
   font-weight: 600;
 }
 .collage-body {
@@ -871,7 +873,7 @@ details > input {
   padding: max(8px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom));
 }
 .capture-overlay header {
-  width: min(100%, 480px);
+  width: 100%;
 }
 .capture-area {
   flex: 1;
@@ -879,7 +881,7 @@ details > input {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(100%, 480px);
+  width: 100%;
 }
 .capture-frame {
   position: relative;
@@ -942,12 +944,6 @@ details > input {
   border-radius: 50%;
   background: var(--color-accent-coral);
   color: var(--color-bg-surface);
-}
-@media (min-width: 640px) {
-  .collage-studio {
-    height: min(900px, calc(100dvh - 48px));
-    border: 1px solid var(--color-border-default);
-  }
 }
 .collage-studio {
   position: relative;
@@ -1107,6 +1103,56 @@ details > input {
   }
   .editor-panel {
     max-height: 100px;
+  }
+}
+
+.board-wrap {
+  background: #1c1b21;
+}
+.hint,
+.collage-toolbar button {
+  font-size: 12px;
+}
+header {
+  padding: max(8px, env(safe-area-inset-top)) 15px 8px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+@media (min-width: 900px), (min-width: 601px) and (max-height: 550px) {
+  .collage-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(312px, 32vw, 460px);
+    grid-template-rows: auto auto auto auto 1fr;
+    padding: 0;
+    overflow: auto;
+  }
+  .board-wrap {
+    grid-row: 1/6;
+    min-height: 260px;
+    position: sticky;
+    top: 0;
+    max-height: calc(100dvh - 60px);
+  }
+  .collage-body > :not(.board-wrap, .notice) {
+    grid-column: 2;
+    margin: 8px 12px;
+    align-self: start;
+  }
+  .collage-body .collage-toolbar {
+    grid-row: 1;
+    border: 0;
+    border-bottom: 1px solid var(--color-border-default);
+  }
+  .editor-panel {
+    max-height: 40dvh;
+  }
+}
+@media (max-width: 365px) {
+  .slot-controls button {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .collage-body {
+    padding-inline: 5px;
   }
 }
 </style>

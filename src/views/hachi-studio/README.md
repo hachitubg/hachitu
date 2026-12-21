@@ -1,7 +1,8 @@
 # HACHI Studio
 
-Route: `/hachi-studio`. Camera trước/sau, chụp ảnh, nhập ảnh, 63 preset riêng và 12 LUT film thực,
-độ mạnh 0–100%, tỷ lệ 3:4 / 1:1 / 4:3, lưới bố cục và bấm bật/tắt ảnh gốc. Không có hẹn giờ.
+Ứng dụng tại `/hachi-studio` mở vào màn hình chọn ảnh trên cả máy tính và điện thoại. Có thể kéo thả, dán ảnh, thử ảnh mẫu hoặc chọn Chụp ảnh. Camera chỉ yêu cầu quyền khi người dùng chọn chụp. Ảnh mẫu `public/hachi-studio/coast.webp` do AI tạo.
+
+Trên máy tính, dùng Ctrl hoặc ⌘ với O để mở, S để lưu, Z để hoàn tác và Shift+Z để làm lại. Lịch sử lưu tối đa 40 trạng thái chỉnh trong phiên hiện tại. Công cụ xóa vật dùng lịch sử điểm ảnh riêng.
 
 ## Xử lý ảnh
 
@@ -11,7 +12,7 @@ Thư viện thực: [evanw/glfx.js](https://github.com/evanw/glfx.js), MIT. Bả
 
 Nút **Hiệu ứng** mở 32 preset có chỉnh mức/cỡ/tâm, tìm kiếm không dấu và nhóm Phong cảnh, Hoài niệm, Chất chơi, Biến dạng, Nghệ thuật, Ánh sáng. Gồm tilt-shift, triangle blur, zoom blur, vignette, sepia, noise, dot screen, ink, color halftone, hexagonal pixelate, swirl, bulge/pinch, Lens Blur, Edge Work, Vibrance và Curves. Các bản in hai màu, âm bản, solarize, cross-process và phác thảo là recipe tham số cho bộ lọc upstream; không phải 32 thuật toán độc lập. Lens Blur luôn để brightness = 0 để tránh lỗi trên GPU thiếu texture float. Không có hiệu ứng thời tiết động (mưa/tuyết) hoặc AI sinh ảnh trong bản này. Hạt film dùng nhiễu ngẫu nhiên upstream nên vị trí hạt có thể khác giữa preview và ảnh xuất.
 
-**Công cụ → Làm nét ảnh** dùng `unsharpMask`, có độ nét/bán kính và `denoise` trước hiệu ứng. Không phải super-resolution hoặc phục hồi ảnh AI. Chỉ hỗ trợ ảnh tĩnh trong Studio, không tác động camera/video. Hiệu ứng, giảm nhiễu và làm nét dùng một context glfx, một texture tái sử dụng; slider gộp cập nhật qua RAF hiện có. Khi kéo chữ không chạy lại toàn bộ bộ lọc.
+**Làm nét** (trên điện thoại chọn **Thêm → Làm nét ảnh**) dùng `unsharpMask`, có độ nét/bán kính và `denoise` trước hiệu ứng. Không phải super-resolution hoặc phục hồi ảnh AI. Chỉ hỗ trợ ảnh tĩnh trong Studio, không tác động camera/video. Hiệu ứng, giảm nhiễu và làm nét dùng một context glfx, một texture tái sử dụng; slider gộp cập nhật qua RAF hiện có. Khi kéo chữ không chạy lại toàn bộ bộ lọc.
 
 Pipeline: màu/LUT + crop/makeup/phông hiện tại → canvas glfx riêng → lớp chữ. Preview vẫn nhìn được toàn ảnh khi mở panel. Xem ảnh gốc tạm bỏ hiệu ứng. Xuất ảnh gọi cùng recipe, scale bán kính theo độ phân giải trước khi ghép chữ. Nếu WebGL lỗi/vượt kích thước hoặc mất context, có báo lỗi/Thử lại; không xuất âm thầm ảnh thiếu hiệu ứng. Texture/context được giải phóng khi rời app; context có thể tạo lại sau lỗi. Bản ảnh gốc trong phiên không bị ghi đè.
 
@@ -20,9 +21,9 @@ Kiểm chứng tự động: `utils/effects.test.ts` kiểm tra toàn bộ prese
 `data/looks.ts` chứa các công thức màu sRGB tự tạo, không sao chép LUT thương mại.
 `utils/renderer.ts` dùng WebGL để áp cùng một shader cho preview, thumbnail và ảnh JPEG xuất.
 Preset điều chỉnh exposure, contrast, saturation, warmth, tint và lifted blacks (fade).
-Thumbnail dùng cảnh minh họa được vẽ nội bộ, không phải ảnh người dùng.
+Ảnh thu nhỏ của bộ lọc dùng bản giảm kích thước của ảnh đang chỉnh. Khi chụp hoặc mở video, ứng dụng dùng cảnh minh họa.
 
-Preview tối đa 720px, camera cập nhật khoảng 15 fps để giảm tải. Ảnh nhập/chụp và xuất giới hạn
+Preview ảnh tĩnh tối đa 1280px, camera và video tối đa 720px, camera cập nhật khoảng 15 fps để giảm tải. Ảnh nhập/chụp và xuất giới hạn
 cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được mirror cả preview lẫn ảnh lưu.
 Ảnh xử lý trên thiết bị, không upload. Rời trang sẽ dừng camera và giải phóng URL/context.
 
@@ -39,8 +40,8 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 - 20 màu theo chủ thể: đồ ăn, chân dung, cảnh vật và fashion, bên cạnh 31 màu ban đầu.
 - Crop: tỷ lệ 3:4 / 1:1 / 4:3 / 9:16, zoom 1–3x và dịch khung; giữ nguyên nguồn ảnh.
 - Hai không gian: Camera chỉ chọn màu và chụp; Studio nhập ảnh/video, màu, chữ và crop.
-- Sau chụp có thể lưu ngay hoặc mở ảnh vào Studio. Chuyển giữa Camera/Studio dừng stream khi không dùng và giữ bản chỉnh đang làm.
-- Các bảng chỉnh sửa chỉ mở khi chạm nút. Camera không áp chữ hay crop từ Studio lên live preview.
+- Sau khi chụp, ảnh tự mở trong trình chỉnh sửa. Chuyển giữa Camera/Studio dừng stream khi không dùng và giữ bản chỉnh đang làm.
+- Bảng bộ lọc mở ngay khi nhập ảnh. Camera không áp chữ hay crop từ Studio lên live preview.
 - Chữ tối đa 160 ký tự: 5 font, 3 kiểu (thường/nền/viền), căn lề, cỡ chữ, màu tùy ý và độ rõ 0–100%.
 - Kéo chữ trực tiếp trên ảnh sau khi đóng bảng chỉnh sửa. Tọa độ chuẩn hóa theo khung và giữ nguyên khi xuất.
 - Cùng hàm vẽ chữ được dùng cho preview và file xuất. Tạm bỏ giao diện địa điểm theo phạm vi hiện tại.
@@ -64,7 +65,7 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 
 ## Tự chỉnh màu và nguồn tham khảo
 
-- Studio > Màu > Tự chỉnh màu: phơi sáng, tương phản, bão hòa, ấm/lạnh, tint, fade, sắc nét, tối góc.
+- Điều chỉnh: phơi sáng, tương phản, bão hòa, ấm/lạnh, tint, fade, sắc nét, tối góc.
 - Custom áp sau preset và Makeup; cùng tham số khi xem trước và xuất. Camera không áp custom của Studio.
 - Đặt lại custom giữ preset đang chọn. Đổi ảnh reset custom. Bấm ảnh gốc tạm bỏ màu/Makeup/custom để so sánh; bấm lần nữa quay lại ảnh chỉnh.
 - Lưu tối đa 20 công thức trên thiết bị bằng VueUse localStorage; công thức gồm preset, độ mạnh và custom.
@@ -79,7 +80,7 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 - `tools/prepare-luts.mjs` tái tạo asset; không chạy khi build/deploy. Asset đã có trong public, tải khi mở/chọn bộ màu. `utils/lut.ts` cache Image và kiểm tra kích thước.
 - Shader dùng nội suy trilinear và precision highp cho chỉ số LUT. Cùng texture/độ mạnh cho camera, thumbnail, preview và xuất ảnh/video.
 - Thumbnail tạo từ ảnh đang chỉnh (bản nhỏ), không upload ảnh. Khi chọn LUT đang tải, chặn lưu để không xuất sai màu.
-- Studio > Màu > Cân màu tự động: phân tích histogram sau preset/Makeup/crop và bỏ pixel trong suốt. Giới hạn tăng exposure theo vùng sáng 95%, mở vùng tối có chọn lọc; white balance chỉ ước lượng khi có đủ vùng gần trung tính.
+- Điều chỉnh > Cân màu tự động: phân tích histogram sau preset/Makeup/crop và bỏ pixel trong suốt. Giới hạn tăng exposure theo vùng sáng 95%, mở vùng tối có chọn lọc; white balance chỉ ước lượng khi có đủ vùng gần trung tính.
 - Custom có thêm Vùng tối/Vùng sáng. Công thức cũ thiếu hai giá trị này được áp với mặc định 0.
 - Auto không gọi API AI, không đo màu thiết bị, không nhận diện ý đồ nghệ thuật. Có Hoàn tác Auto và chỉnh tay sau đó; giữ preset đang chọn.
 - Kiểm thử `pnpm test:unit --run src/views/hachi-studio/utils/auto-color.test.ts`.
@@ -96,7 +97,7 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 
 ## Mờ hậu cảnh và nhóm Công cụ
 
-- Studio gom Crop, Mờ hậu cảnh, Xóa phông, Xóa vật trong nút Công cụ. Có nút quay lại nhóm khi mở công cụ con.
+- Studio gom Crop, Mờ hậu cảnh, Xóa phông, Xóa vật trong nút Thêm. Có nút quay lại nhóm khi mở công cụ con.
 - Mờ hậu cảnh cho ảnh có người: dùng chung mask MediaPipe với Xóa phông. Giữ foreground rõ và blur phần nền bằng WebGL, lấy mẫu ưu tiên vùng nền để giảm lem chủ thể.
 - Mức 0–100%, preset Nhẹ 20 / Chân dung 45 / Đậm 80, có bật/tắt. 0% giữ nguyên ảnh.
 - Preview và file lưu cùng bộ xử lý. Blur giữ nền và xuất JPEG với nguồn JPEG; cutout trong suốt vẫn xuất PNG.
@@ -104,10 +105,10 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 
 ## Hiển thị ảnh và crop trực tiếp
 
-- Ảnh nhập giữ tỷ lệ gốc; vùng trống dùng nền sáng, không kéo giãn ảnh hoặc tự che bớt ảnh để lấp khung.
-- Studio > Công cụ > Crop vào chế độ riêng, không mở modal che hoặc chặn ảnh.
+- Ảnh nhập giữ tỷ lệ gốc; vùng trống dùng nền tối, không kéo giãn ảnh hoặc tự che bớt ảnh để lấp khung.
+- Nút Cắt vào chế độ riêng, không mở modal che hoặc chặn ảnh.
 - Có thể kéo trên toàn vùng stage, kể cả vùng ngoài ảnh. Pointer capture giữ cử chỉ xuyên suốt; chụm hai ngón zoom 1–3x. Cơ chế chặn lộ vùng rỗng khi pan.
-- Có tỷ lệ Gốc, 3:4, 1:1, 4:3, 9:16; đặt lại, Xong, Hủy. Hủy/Escape khôi phục tỷ lệ và framing trước khi crop.
+- Có tỷ lệ Gốc, 4:5, 3:4, 16:9, 1:1, 4:3, 9:16; đặt lại, Xong, Hủy. Hủy/Escape khôi phục tỷ lệ và framing trước khi crop.
 - Khi zoom 1x và toàn bộ ảnh vừa khung, không còn vùng dư để pan; phóng to hoặc đổi tỷ lệ để dịch khung.
 - Nút Ảnh gốc dùng click và aria-pressed; không còn nhấn giữ, chặn callout/chọn chữ trên nút.
 - Kiểm thử: `pnpm test:unit --run src/views/hachi-studio/utils/crop.test.ts`.

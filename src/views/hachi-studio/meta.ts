@@ -3,7 +3,7 @@ import type { PageMeta } from '@/types/page'
 const meta: PageMeta = {
   name: 'Chỉnh sửa ảnh',
   description:
-    'Camera với 75 màu gồm LUT film thực; Studio có tự cân màu, tùy chỉnh màu, Makeup và công cụ ảnh.',
+    'Chỉnh sáng và màu, thử bộ lọc, cắt ảnh, thêm chữ, làm đẹp và ghép ảnh ngay trên thiết bị.',
   author: 'HACHITU',
   category: 'creative',
   showToolbar: false,
