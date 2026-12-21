@@ -2,8 +2,6 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn, useEventListener } from '@vueuse/core'
-import MotionToggle from '@/components/MotionToggle.vue'
-import { useMotion } from '@/composables/useMotion'
 import SkyTitle from '@/components/home/SkyTitle.vue'
 import PixelIcon from '@/components/home/PixelIcon.vue'
 import PixelYard from '@/components/home/yard/PixelYard.vue'
@@ -14,7 +12,6 @@ import ProjectRoom from '@/components/home/ProjectRoom.vue'
 import SkillBag from '@/components/home/SkillBag.vue'
 import { periodAt, periods } from '@/components/home/world'
 import { homepageSourceTribute } from '@/data/homepage'
-const { reduced } = useMotion()
 const titles = {
   arcade: 'Trò chơi & ứng dụng',
   profile: 'Giới thiệu Hà Chí Tú',
@@ -146,7 +143,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <main class="yard" :class="[period, { animated: !reduced }]">
+  <main class="yard" :class="period">
     <PixelYard
       :speech="speech"
       @ready="showYard"
@@ -156,7 +153,6 @@ onBeforeUnmount(() => {
       @activate="interact"
     />
     <SkyTitle @guide="open('links')" />
-    <MotionToggle />
     <output v-show="bubble" class="hint">{{ bubble }}</output>
     <dialog
       ref="dialog"

@@ -131,7 +131,7 @@ section.links {
   background: transparent;
   padding: 0;
 }
-.animated dialog[open] {
+dialog[open] {
   animation: appear 0.14s ease-out;
 }
 @keyframes appear {

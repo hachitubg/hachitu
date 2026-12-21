@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { useMotion } from '@/composables/useMotion'
-const { reduced } = useMotion()
 defineEmits<{ guide: [] }>()
 </script>
 <template>
-  <header class="sky-title" :class="{ animated: !reduced }">
+  <header class="sky-title">
     <h1 aria-label="HACHITU">
       <svg viewBox="-3 -3 47 14" aria-hidden="true" shape-rendering="crispEdges">
         <defs>
@@ -146,7 +144,7 @@ p::before {
 p::after {
   right: -12px;
 }
-.sky-title.animated {
+.sky-title {
   p {
     animation: greeting 0.65s ease-out both;
   }

@@ -44,15 +44,9 @@
     width: 23px;
     height: 23px;
   }
-  & .mode-name {
+  & h1 {
     min-width: 0;
     flex: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 3px 10px;
-  }
-  & h1 {
     font-size: clamp(20px, 6vw, 28px);
     letter-spacing: -0.6px;
     font-weight: 850;
@@ -613,17 +607,6 @@
 @keyframes arc-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-.random.reduced {
-  & *,
-  & *:before,
-  & *:after {
-    transition: none !important;
-    animation: none !important;
-  }
-  & .confetti {
-    display: none;
   }
 }
 .random {
