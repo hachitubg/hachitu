@@ -1,8 +1,6 @@
-import defaults from './decks.json'
 export type Kind = 'truth' | 'dare'
-export type Deck = (typeof defaults)[number]
+export type Deck = { name: string; truth: string[]; dare: string[] }
 export type Card = { type: Kind; text: string; name: string }
-export const presets = defaults
 export const key = 'hachitu.truth.decks.v1'
 export function parseDeck(raw: string): Deck {
   let data: Record<string, unknown>
@@ -33,7 +31,7 @@ export function parseDeck(raw: string): Deck {
       ),
     ]
   }
-  return { name, icon: '✨', hint: 'Bộ của mình', truth: lines('truth'), dare: lines('dare') }
+  return { name, truth: lines('truth'), dare: lines('dare') }
 }
 export function promptFor(topic: string) {
   return `Hãy tạo bộ bài Thật hay Thách bằng tiếng Việt về chủ đề “${topic.trim() || 'Hội bạn thân'}”. Viết 10 câu hỏi Thật và 10 thử thách vui, sáng tạo, không trùng nhau. Dùng tình huống cụ thể, làm được tại chỗ trong 30 giây, không nguy hiểm, không gây áp lực, không đụng chạm hay tiết lộ thông tin riêng tư. Tên bộ tối đa 48 ký tự, mỗi lá tối đa 400 ký tự. Chỉ trả về một đối tượng JSON hợp lệ, không Markdown, đúng cấu trúc sau:

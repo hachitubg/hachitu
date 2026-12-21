@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { createDraw, presets, parseDeck, promptFor } from './game'
+import { createDraw, poolFor, parseDeck, promptFor } from './game'
 describe('Thật hay Thách', () => {
-  it('offers six balanced packs and 120 distinct cards', () => {
-    expect(presets).toHaveLength(6)
-    expect(new Set(presets.flatMap((d) => [...d.truth, ...d.dare])).size).toBe(120)
+  it('starts without any built-in cards', () => {
+    expect(poolFor([], 'truth')).toEqual([])
+    expect(poolFor([], 'dare')).toEqual([])
   })
   it('accepts fenced AI output and removes duplicate lines', () => {
     const input = JSON.stringify({ name: ' Hội ', truth: ['A', ' A '], dare: ['B'] })
@@ -19,16 +19,19 @@ describe('Thật hay Thách', () => {
     expect(() => parseDeck('{"name":"A","truth":[1]}')).toThrow(/Thật/)
   })
   it('cycles without duplicates when mixing decks', () => {
-    const draw = createDraw(presets)
+    const draw = createDraw([
+      { name: 'Một', truth: ['A', 'B'], dare: ['C', 'D'] },
+      { name: 'Hai', truth: ['B', 'E'], dare: ['D', 'F'] },
+    ])
     for (const kind of ['truth', 'dare'] as const) {
-      const cards = new Set(Array.from({ length: 60 }, () => draw(kind)?.text))
-      expect(cards.size).toBe(60)
+      const cards = new Set(Array.from({ length: 3 }, () => draw(kind)?.text))
+      expect(cards.size).toBe(3)
       expect(cards.has(draw(kind)?.text)).toBe(true)
     }
   })
 })
 it('does not repeat the same card when redrawing across cycles', () => {
-  const draw = createDraw([{ name: 'Test', icon: '', hint: '', truth: ['A', 'B'], dare: ['C'] }])
+  const draw = createDraw([{ name: 'Test', truth: ['A', 'B'], dare: ['C'] }])
   let previous = draw('truth')
   for (let i = 0; i < 12; i++) {
     const card = draw('truth')

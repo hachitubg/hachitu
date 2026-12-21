@@ -4,7 +4,6 @@ import { useStorage, useClipboard } from '@vueuse/core'
 import {
   createDraw,
   parseDeck,
-  presets,
   promptFor,
   key,
   poolFor,
@@ -13,16 +12,16 @@ import {
   type Kind,
 } from './game'
 
-const custom = ref<Deck[]>([])
+const decks = ref<Deck[]>([])
 const storageError = ref('')
 try {
   const data = JSON.parse(localStorage.getItem(key) ?? '[]')
-  custom.value = data.map((d: unknown) => parseDeck(JSON.stringify(d)))
+  decks.value = data.map((d: unknown) => parseDeck(JSON.stringify(d)))
 } catch {
-  storageError.value = 'Không đọc được bộ riêng. Bạn vẫn chơi được các bộ gợi ý.'
+  storageError.value =
+    'Không đọc được bộ bài đã lưu. Hãy kiểm tra quyền lưu trữ của trình duyệt rồi tải lại trang.'
 }
-const decks = computed(() => [...custom.value, ...presets])
-const selected = ref([presets[0]!.name])
+const selected = ref(decks.value[0] ? [decks.value[0].name] : [])
 const chosen = computed(() => decks.value.filter((d) => selected.value.includes(d.name)))
 const sizes = computed(() => ({
   truth: poolFor(chosen.value, 'truth').length,
@@ -91,9 +90,9 @@ function fill(d?: Deck) {
   truth.value = d?.truth.join('\n') ?? ''
   dare.value = d?.dare.join('\n') ?? ''
 }
-function edit(d?: Deck) {
+function edit(d?: Deck, mode: 'manual' | 'ai' = 'manual') {
   editing.value = d?.name ?? ''
-  step.value = d ? 'manual' : 'ai'
+  step.value = mode
   raw.value = ''
   topic.value = ''
   fill(d)
@@ -120,7 +119,7 @@ function persist(list: Deck[]) {
   }
   try {
     localStorage.setItem(key, JSON.stringify(list))
-    custom.value = list
+    decks.value = list
     return true
   } catch {
     error.value = 'Không lưu được. Kiểm tra dung lượng và quyền lưu dữ liệu của trình duyệt.'
@@ -143,7 +142,7 @@ function save() {
       )
     )
       throw Error('Tên bộ bài đã có, bạn chọn tên khác nhé.')
-    if (!persist([d, ...custom.value.filter((x) => x.name !== editing.value)])) return
+    if (!persist([d, ...decks.value.filter((x) => x.name !== editing.value)])) return
     selected.value = [d.name]
     modal.value?.close()
     window.scrollTo(0, 0)
@@ -153,7 +152,7 @@ function save() {
 }
 function remove(d: Deck) {
   if (!confirm('Xóa bộ “' + d.name + '” khỏi máy này?')) return
-  if (!persist(custom.value.filter((x) => x.name !== d.name))) return
+  if (!persist(decks.value.filter((x) => x.name !== d.name))) return
   selected.value = selected.value.filter((n) => n !== d.name)
   modal.value?.close()
 }
@@ -171,16 +170,28 @@ function toggle(d: Deck) {
       <h1>Thật hay Thách</h1>
       <RouterLink to="/">Trang chủ</RouterLink>
     </header>
-    <section v-if="!turn">
+    <section v-if="storageError">
+      <p role="alert">{{ storageError }}</p>
+    </section>
+    <section v-else-if="!decks.length" class="empty">
+      <img src="/icons/truth-or-dare/180.png" width="76" height="76" alt="" />
+      <h2>Tạo bộ bài đầu tiên</h2>
+      <p class="help">Viết câu hỏi và thử thách cho hội bạn, rồi chuyền máy để chơi cùng nhau.</p>
+      <button class="primary full" @click="edit()">Tự nhập bộ bài</button>
+      <button class="lucky full" @click="edit(undefined, 'ai')">Tạo bằng AI</button>
+      <p class="help">Bộ bài chỉ lưu trong trình duyệt trên máy này.</p>
+    </section>
+    <section v-else-if="!turn">
       <button class="lucky full create" @click="edit()">＋ Tạo bộ bài riêng</button>
       <label class="two"
         ><input type="checkbox" v-model="both" />Lật cả Thật và Thách để chọn</label
       >
-      <p v-if="storageError" role="alert">{{ storageError }}</p>
+
       <div class="row">
         <h2>Chọn bộ bài</h2>
         <button
           class="small"
+          v-if="decks.length > 1"
           @click="selected = selected.length === decks.length ? [] : decks.map((d) => d.name)"
         >
           {{ selected.length === decks.length ? 'Bỏ chọn' : 'Chọn tất cả' }}
@@ -194,11 +205,10 @@ function toggle(d: Deck) {
           :class="{ selected: selected.includes(d.name) }"
         >
           <label
-            ><input type="checkbox" v-model="selected" :value="d.name" /><span aria-hidden="true">{{
-              d.icon
-            }}</span
+            ><input type="checkbox" v-model="selected" :value="d.name" /><span aria-hidden="true"
+              >✨</span
             ><b>{{ d.name }}</b
-            ><small>{{ d.hint }}</small></label
+            ><small>{{ d.truth.length }} Thật · {{ d.dare.length }} Thách</small></label
           >
           <button class="small" :aria-label="'Xem ' + d.name" @click="show(d)">
             Xem {{ d.truth.length + d.dare.length }} lá ›
@@ -278,7 +288,7 @@ function toggle(d: Deck) {
         <button aria-label="Đóng" @click="modal?.close()">✕</button>
       </div>
       <template v-if="preview">
-        <div v-if="custom.includes(preview)" class="row">
+        <div class="row">
           <button class="small" @click="edit(preview)">Chỉnh sửa</button
           ><button class="small" @click="remove(preview)">Xóa bộ bài</button>
         </div>
