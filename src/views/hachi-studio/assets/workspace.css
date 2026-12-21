@@ -603,3 +603,168 @@ input[type='range'] {
     font-size: 11px;
   }
 }
+.camera-stage[data-preview='true'] {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+.camera-stage[data-zoomed='true'] {
+  cursor: grab;
+}
+.camera-stage[data-zoomed='true']:active {
+  cursor: grabbing;
+}
+.original-tag {
+  position: absolute;
+  pointer-events: none;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #191820d9;
+  color: white;
+  border-radius: 20px;
+  padding: 6px 13px;
+  font-size: 13px;
+}
+.effect-center {
+  pointer-events: none;
+  position: absolute;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #21212d70;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+}
+.app-top .batch-open {
+  background: #f1ecff;
+  color: #5933af;
+}
+.preview-actions button {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.grade-picker {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.grade-picker button {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: #f5f4f9;
+  min-height: 38px;
+}
+.grade-picker [aria-pressed='true'] {
+  color: white;
+  background: #282532;
+}
+.custom-grade summary {
+  cursor: pointer;
+  color: #5f438f;
+  font-size: 13px;
+  padding: 10px 0;
+}
+@media (max-width: 899px), (max-height: 550px) {
+  .workspace .editor-sheet[data-panel='adjust'] {
+    height: auto;
+  }
+  .custom-grade {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .custom-grade .done-button,
+  .custom-grade details {
+    display: inline-flex;
+    vertical-align: top;
+    margin-right: 14px;
+    font-size: 12px;
+  }
+  .custom-grade details[open] {
+    display: block;
+  }
+  .custom-grade summary {
+    font-size: 12px;
+  }
+  .auto-color-row {
+    margin: 0 0 6px;
+  }
+  .auto-color-row button {
+    border: none;
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+  .sheet-content[data-tool='adjust'] .slider-label {
+    margin-top: 4px;
+  }
+  .custom-grade > div {
+    margin-bottom: 2px;
+  }
+  .studio-tools-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .studio-tools-grid button {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px;
+    min-height: 70px;
+  }
+  .studio-tools-grid button span,
+  .makeup-note {
+    display: none;
+  }
+  .sheet-content[data-tool='text'] .text-entry {
+    min-height: 44px;
+    height: 46px;
+    padding: 10px;
+  }
+  .app-top .desktop-extra {
+    display: none;
+  }
+  .preview-actions {
+    font-size: 11px;
+  }
+  .sheet-content .film-look > span {
+    font-size: 11px;
+  }
+}
+@media (min-width: 900px) and (min-height: 551px) {
+  .camera-dock .tool-shortcuts button {
+    padding: 7px 0;
+    gap: 4px;
+  }
+  .editor-sheet .collection-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-bottom: 8px;
+  }
+  .workspace .app-top {
+    gap: 6px;
+  }
+  .workspace .app-top button {
+    font-size: 13px;
+  }
+  .sheet-content .custom-grade > div {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .sheet-content .custom-grade .slider-label {
+    flex: none;
+    width: 152px;
+  }
+  .workspace .sheet-top {
+    padding-block: 4px;
+  }
+  .workspace .preview-actions {
+    gap: 4px;
+  }
+}

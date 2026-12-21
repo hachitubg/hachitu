@@ -15,7 +15,7 @@ defineEmits<{ retry: [] }>()
 const group = ref('Tất cả')
 const search = ref('')
 const panel = ref<HTMLElement>()
-const { y: scrollY } = useScroll(computed(() => panel.value?.closest('dialog')))
+const { y: scrollY } = useScroll(computed(() => panel.value?.closest<HTMLElement>('.editor-sheet')))
 const visible = computed(() =>
   effectPresets.filter(
     (p) =>
@@ -294,5 +294,70 @@ function reset() {
 .effects-error {
   padding: 12px;
   background: var(--color-bg-elevated);
+}
+@media (max-width: 899px), (max-height: 550px) {
+  .effects-grid {
+    display: flex;
+    overflow: auto;
+    gap: 6px;
+    padding: 4px 0;
+    scrollbar-width: thin;
+  }
+  .effects-grid button {
+    flex: 0 0 92px;
+    min-height: 78px;
+    align-items: center;
+    text-align: center;
+    padding: 6px 4px;
+  }
+  .effects-grid span,
+  .photo-effects-panel label[for='effect-x'],
+  .photo-effects-panel label[for='effect-y'],
+  #effect-x,
+  #effect-y {
+    display: none;
+  }
+  .effects-groups {
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .effects-groups button {
+    white-space: nowrap;
+  }
+  .effects-sharpen p {
+    display: none;
+  }
+}
+</style>
+<style scoped>
+@media (max-width: 899px), (max-height: 550px) {
+  .photo-effects-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .effects-search {
+    order: 2;
+  }
+  .effects-grid button {
+    justify-items: center;
+    gap: 4px;
+    min-height: 65px;
+  }
+  .effects-groups button {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+  .photo-effects-panel .slider-label {
+    margin-top: 0;
+  }
+  .photo-effects-panel input[type='range'] {
+    margin: 0;
+  }
+  .effects-reset,
+  .effects-sharpen {
+    order: 3;
+  }
 }
 </style>
