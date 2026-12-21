@@ -1,7 +1,7 @@
 import type { PageMeta } from '@/types/page'
 export default {
   name: 'Thật hay Thách',
-  description: 'Chơi trên một máy, xem trước 120 lá bài hoặc tạo bộ riêng bằng AI.',
+  description: 'Tự viết bộ bài hoặc tạo bằng AI, rồi chuyền máy chơi cùng bạn bè.',
   author: 'HACHITU',
   category: 'game',
   hidden: false,

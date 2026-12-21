@@ -398,3 +398,22 @@ article {
     animation: flip 0.36s ease-out;
   }
 }
+.empty {
+  text-align: center;
+}
+.empty img {
+  margin: 0 auto 16px;
+}
+.empty h2 {
+  font-size: 22px;
+}
+.empty .help {
+  max-width: 36ch;
+  margin: 10px auto;
+}
+.empty .lucky {
+  margin-top: 8px;
+}
+.pack:only-child {
+  grid-column: 1 / -1;
+}
