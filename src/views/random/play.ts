@@ -1,4 +1,3 @@
-import { useMotion } from '@/composables/useMotion'
 import { ref, onBeforeUnmount } from 'vue'
 import { useStorage } from '@vueuse/core'
 export const sound = useStorage('random.sound', true)
@@ -18,8 +17,7 @@ export function tone(hz = 520, duration = 0.07) {
 }
 export function usePlay(result: (s: string) => void) {
   const busy = ref(false),
-    paused = ref(false),
-    { reduced } = useMotion()
+    paused = ref(false)
   let frame = 0,
     elapsed = 0,
     prev = 0,
@@ -40,7 +38,7 @@ export function usePlay(result: (s: string) => void) {
       }
       elapsed += Math.max(0, Math.min(65, now - prev))
       prev = now
-      const p = finish || reduced.value ? 1 : Math.min(1, elapsed / ms)
+      const p = finish ? 1 : Math.min(1, elapsed / ms)
       update(p)
       if (p < 1) frame = requestAnimationFrame(step)
       else {

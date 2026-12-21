@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useMotion } from '@/composables/useMotion'
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { tone, sound } from './play'
@@ -28,7 +27,6 @@ const side = ref(0)
 const phase = ref<'idle' | 'holding' | 'flying'>('idle')
 const busy = computed(() => phase.value !== 'idle')
 const label = (i: number) => sides.value[i]?.trim() || defaults[i]!
-const { reduced } = useMotion()
 const canvas = ref<HTMLCanvasElement>()
 const grip = ref<HTMLElement>()
 const texture = new Image()
@@ -128,9 +126,8 @@ function fly(vx: number, vy: number) {
   let last = performance.now(),
     carry = 0,
     elapsed = 0
-  const quick = reduced.value
   function tick(now: number) {
-    carry += quick ? 6 : clamp((now - last) / 1000, 0, 0.075)
+    carry += clamp((now - last) / 1000, 0, 0.075)
     last = now
     let impact = 0
     while (carry >= step && !ball.rest) {
@@ -138,7 +135,6 @@ function fly(vx: number, vy: number) {
       carry -= step
       elapsed += step
       if (
-        !quick &&
         ball.y < floor - 15 &&
         Math.abs(ball.vy) > 340 &&
         (!trail.length || elapsed - trail[trail.length - 1]!.time > 0.014)
@@ -148,7 +144,7 @@ function fly(vx: number, vy: number) {
       }
       while (trail.length && elapsed - trail[0]!.time > 0.17) trail.shift()
     }
-    if (impact > 160 && !quick) {
+    if (impact > 160) {
       tone(1110 + impact * 0.4, 0.14)
       tone(1780, 0.08)
       if (sound.value && impact > 570) navigator.vibrate?.(13)

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useMotion } from '@/composables/useMotion'
 import { ref, computed, watch, onBeforeUnmount, onMounted } from 'vue'
 import { useImage, useElementSize, useDocumentVisibility } from '@vueuse/core'
 import { finishSplash, failSplash } from '@/utils/splash'
@@ -28,12 +27,11 @@ let mx = 0,
   dy = 0,
   chase = 0
 function look(e: PointerEvent) {
-  if (e.pointerType !== 'mouse' || reduced.value) return
+  if (e.pointerType !== 'mouse') return
   mx = (e.clientX / width.value - 0.5) * 4
   my = (e.clientY / height.value - 0.5) * 4
 }
 const visible = useDocumentVisibility()
-const { reduced } = useMotion()
 const lit = ref(false)
 watch(
   () => props.period,
@@ -53,18 +51,16 @@ let toss: { x: number; y: number; time: number } | undefined
 const dogButton = ref<HTMLButtonElement>()
 function point(key?: Actor) {
   hover = key
-  if (reduced.value) paint()
 }
 function activate(key: Actor) {
   if (key === 'lamp') {
     lit.value = !lit.value
     struck = elapsed
-    if (reduced.value) paint()
     return
   }
   if (key === 'dog') {
     toss = undefined
-    petting = !reduced.value
+    petting = true
     start = elapsed
   }
   emit('activate', key)
@@ -75,7 +71,7 @@ function fetchBall(event: MouseEvent) {
     s = scene.value
   const x = ((event.clientX - bounds.left) * s.w) / bounds.width,
     y = ((event.clientY - bounds.top) * s.h) / bounds.height
-  if (y > s.h * 0.6 && !reduced.value && !toss) {
+  if (y > s.h * 0.6 && !toss) {
     emit('quiet')
     toss = { x: Math.min(s.w - 15, Math.max(15, x)), y: Math.min(s.h - 6, y), time: elapsed }
   } else if (y < s.h * 0.38) activate('sky')
@@ -97,9 +93,9 @@ function paint(step = 0) {
   c.imageSmoothingEnabled = false
   if (!background.value || !background.value.src.endsWith(backdropUrl.value)) return
   const p = pixels(c),
-    t = reduced.value ? 2 : elapsed
-  dx = reduced.value ? 0 : dx + (mx - dx) * 0.12
-  dy = reduced.value ? 0 : dy + (my - dy) * 0.12
+    t = elapsed
+  dx = dx + (mx - dx) * 0.12
+  dy = dy + (my - dy) * 0.12
   landscape(p, s, props.period, background.value, t, dx, dy)
   const at = (x: number, y: number, draw: () => void) => {
     c.save()
@@ -119,8 +115,7 @@ function paint(step = 0) {
     )
     at(machine.x, machine.y, () => cabinet(p, img, t, hot('machine'), props.period))
   }
-  if (!reduced.value && elapsed - struck < 0.5)
-    p.glow(actors.lamp.x, actors.lamp.y - 10, 30, '#ffec9b88')
+  if (elapsed - struck < 0.5) p.glow(actors.lamp.x, actors.lamp.y - 10, 30, '#ffec9b88')
   // A small paper plane in the canopy opens the guide.
   at(sign.x, sign.y - 16 + sin(t * 2) * 2, () => {
     p.glow(0, 0, hot('sign') ? 23 : 13, '#ffbb4599')
@@ -137,7 +132,7 @@ function paint(step = 0) {
     const img = objects.value
     at(bag.x, bag.y, () => pack(p, img, hot('bag'), t))
   }
-  if (!reduced.value && !hot('dog') && !props.speech && !toss) chase += step
+  if (!hot('dog') && !props.speech && !toss) chase += step
   const phase = chase % 8
   const travel = Math.min(w * 0.13, 65)
   const progress = Math.min(1, phase / 2.5, Math.max(0, (6.5 - phase) / 2.5))
@@ -224,25 +219,18 @@ function refresh() {
     hover = undefined
     return
   }
-  if (reduced.value) {
-    toss = undefined
-    petting = false
-  }
   last = performance.now()
   paint()
-  if (!reduced.value) frame = requestAnimationFrame(tick)
+  frame = requestAnimationFrame(tick)
 }
 watch(
-  [scene, () => props.period, () => props.paused, visible, reduced],
+  [scene, () => props.period, () => props.paused, visible],
   () => {
     toss = undefined
     refresh()
   },
   { flush: 'post' },
 )
-watch([background, friends, objects, () => props.speech], () => {
-  if (!props.paused && reduced.value) paint()
-})
 let firstFrame = true
 watch(
   [background, friends, objects, width, height],
@@ -265,13 +253,7 @@ onMounted(refresh)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 </script>
 <template>
-  <div
-    ref="stage"
-    class="stage"
-    :class="{ animated: !reduced }"
-    @pointermove="look"
-    @click.self="fetchBall"
-  >
+  <div ref="stage" class="stage" @pointermove="look" @click.self="fetchBall">
     <canvas ref="surface" aria-hidden="true" />
     <button
       v-for="(a, id) in scene.actors"
@@ -361,7 +343,7 @@ button:focus-visible {
   border-right: 2px solid var(--color-accent-coral);
   border-bottom: 2px solid var(--color-accent-coral);
 }
-.stage.animated {
+.stage {
   .speech span {
     animation: pop 0.2s ease-out;
     transform-origin: bottom;

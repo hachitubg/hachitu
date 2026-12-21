@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useMotion } from '@/composables/useMotion'
 import { computed, onMounted, ref, nextTick } from 'vue'
 import { tone, usePlay } from './play'
 import { pick, color } from './engine'
@@ -21,7 +20,6 @@ const dialog = ref<InstanceType<typeof DrawDialog>>()
 const winner = ref<number>()
 const done = computed(() => props.exclude && winner.value !== undefined && n.value === 2)
 const { busy, paused, skip, play } = usePlay((name) => emit('result', name))
-const { reduced } = useMotion()
 const surface = ref<HTMLElement>()
 const disc = ref<HTMLCanvasElement>()
 const needle = ref<HTMLElement>()
@@ -50,14 +48,10 @@ function render(a: number) {
   if (crossed && time - lastClick > 56) {
     lastClick = time
     tone(625, 0.038)
-    if (!reduced.value)
-      needle.value?.animate(
-        [
-          { transform: 'rotate(' + -Math.sign(crossed) * 19 + 'deg)' },
-          { transform: 'rotate(0deg)' },
-        ],
-        { duration: 105, easing: 'ease-out' },
-      )
+    needle.value?.animate(
+      [{ transform: 'rotate(' + -Math.sign(crossed) * 19 + 'deg)' }, { transform: 'rotate(0deg)' }],
+      { duration: 105, easing: 'ease-out' },
+    )
   }
   angle = a
   disc.value!.style.transform = 'rotate(' + a + 'rad)'
