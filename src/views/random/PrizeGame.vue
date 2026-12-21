@@ -480,10 +480,4 @@ canvas[role='button'] {
       0 0 24px #ffbe51ac;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .prize-game * {
-    animation: none !important;
-    transition: none !important;
-  }
-}
 </style>

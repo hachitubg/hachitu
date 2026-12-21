@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { useMotion } from '@/composables/useMotion'
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
-import { usePreferredReducedMotion, useStorage } from '@vueuse/core'
+import { useStorage } from '@vueuse/core'
 import { tone, sound } from './play'
 import { pick } from './engine'
 import {
@@ -27,7 +28,7 @@ const side = ref(0)
 const phase = ref<'idle' | 'holding' | 'flying'>('idle')
 const busy = computed(() => phase.value !== 'idle')
 const label = (i: number) => sides.value[i]?.trim() || defaults[i]!
-const reduced = usePreferredReducedMotion()
+const { reduced } = useMotion()
 const canvas = ref<HTMLCanvasElement>()
 const grip = ref<HTMLElement>()
 const texture = new Image()
@@ -127,7 +128,7 @@ function fly(vx: number, vy: number) {
   let last = performance.now(),
     carry = 0,
     elapsed = 0
-  const quick = reduced.value === 'reduce'
+  const quick = reduced.value
   function tick(now: number) {
     carry += quick ? 6 : clamp((now - last) / 1000, 0, 0.075)
     last = now

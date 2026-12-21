@@ -1,11 +1,7 @@
 <script setup lang="ts">
+import { useMotion } from '@/composables/useMotion'
 import { ref, computed, watch, onBeforeUnmount, onMounted } from 'vue'
-import {
-  useImage,
-  useElementSize,
-  usePreferredReducedMotion,
-  useDocumentVisibility,
-} from '@vueuse/core'
+import { useImage, useElementSize, useDocumentVisibility } from '@vueuse/core'
 import { finishSplash, failSplash } from '@/utils/splash'
 import { layout, pixels, round, sin, PI, abs, cream, type Actor, type Period } from './pixels'
 import { landscape, breeze, cottage, cabinet, pack, butterfly } from './illustration'
@@ -36,9 +32,8 @@ function look(e: PointerEvent) {
   mx = (e.clientX / width.value - 0.5) * 4
   my = (e.clientY / height.value - 0.5) * 4
 }
-const visible = useDocumentVisibility(),
-  motion = usePreferredReducedMotion()
-const reduced = computed(() => motion.value === 'reduce')
+const visible = useDocumentVisibility()
+const { reduced } = useMotion()
 const lit = ref(false)
 watch(
   () => props.period,
@@ -270,7 +265,13 @@ onMounted(refresh)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 </script>
 <template>
-  <div ref="stage" class="stage" @pointermove="look" @click.self="fetchBall">
+  <div
+    ref="stage"
+    class="stage"
+    :class="{ animated: !reduced }"
+    @pointermove="look"
+    @click.self="fetchBall"
+  >
     <canvas ref="surface" aria-hidden="true" />
     <button
       v-for="(a, id) in scene.actors"
@@ -360,7 +361,7 @@ button:focus-visible {
   border-right: 2px solid var(--color-accent-coral);
   border-bottom: 2px solid var(--color-accent-coral);
 }
-@media (prefers-reduced-motion: no-preference) {
+.stage.animated {
   .speech span {
     animation: pop 0.2s ease-out;
     transform-origin: bottom;

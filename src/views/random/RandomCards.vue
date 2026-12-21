@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { useMotion } from '@/composables/useMotion'
 import { computed, ref, watch, nextTick } from 'vue'
 import { shuffled, rank, face, faces, suits } from './engine'
 import { tone, usePlay } from './play'
-import { usePreferredReducedMotion } from '@vueuse/core'
 import { dealFrom, deckGesture } from './deckGesture'
 import StepCount from './StepCount.vue'
 const emit = defineEmits<{ result: [string] }>()
@@ -52,7 +52,7 @@ function shuffle() {
 const settings = ref<HTMLDialogElement>()
 const fan = ref<HTMLElement>()
 const table = ref<HTMLElement>()
-const reduced = usePreferredReducedMotion()
+const { reduced } = useMotion()
 const modes = ['Bốc tự do', 'So bài', 'Chia bài']
 const count = computed(() => per.value * seats.value)
 const fanSize = computed(() => Math.min(9, pile.value.length || size.value))
@@ -111,7 +111,7 @@ async function draw(index = 0) {
   const area = table.value
   if (!area) return
   area.scrollTop = 0
-  if (!origin || reduced.value === 'reduce') return
+  if (!origin || reduced.value) return
   const bottom = area.getBoundingClientRect().bottom
   area.querySelectorAll<HTMLElement>('.playing').forEach((el, i) => {
     const box = el.getBoundingClientRect()
