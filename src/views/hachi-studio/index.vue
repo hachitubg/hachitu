@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { BatchOptions } from './utils/batch'
+import { usePhotoPreview } from './composables/usePhotoPreview'
+import { useMediaQuery } from '@vueuse/core'
 import SiteBrand from '@/components/SiteBrand.vue'
 import StudioStart from './components/StudioStart.vue'
 import {
@@ -43,6 +46,9 @@ import type { Framing } from './utils/crop'
 import { useBackground } from './composables/useBackground'
 import { useMouseScroll } from './composables/useMouseScroll'
 
+const BatchPhotos = defineAsyncComponent(() => import('./components/BatchPhotos.vue'))
+const batchOpen = ref(false)
+const compact = useMediaQuery('(max-width:899px), (max-height:550px)')
 const CollageStudio = defineAsyncComponent(() => import('./components/CollageStudio.vue'))
 const collageOpen = ref(false)
 const collageVisited = ref(false)
@@ -147,7 +153,13 @@ function deleteRecipe(id: string) {
 }
 const ratio = ref(3 / 4)
 const grid = ref(false)
-const comparing = ref(false)
+const pinned = ref(false)
+const comparing = computed({
+  get: (): boolean => pinned.value || holding.value,
+  set: (v: boolean) => {
+    pinned.value = v
+  },
+})
 const cropEditing = ref(false)
 const cropRatioKey = ref('original')
 function setCropRatio(value: number, key: string) {
@@ -452,6 +464,7 @@ const visibility = useDocumentVisibility()
 const welcome = computed(() => area.value === 'studio' && mode.value === 'demo')
 const locked = computed(
   () =>
+    batchOpen.value ||
     busy.value ||
     saving.value ||
     recording.value ||
@@ -459,6 +472,64 @@ const locked = computed(
     eraseMode.value ||
     cropEditing.value,
 )
+const original = shallowRef<typeof still.value>()
+const selectedGrade = ref<(typeof colorControls)[number]>(colorControls[0])
+const focusEffect = computed(
+  () =>
+    tool.value === 'effects' &&
+    [
+      'miniature',
+      'zoom',
+      'mono',
+      'comic',
+      'pixel',
+      'swirl',
+      'bulge',
+      'pinch',
+      'magazine',
+      'radialink',
+    ].includes(effectSettings.value.effect),
+)
+const canPreview = computed(
+  () => mode.value === 'photo' && area.value === 'studio' && !collageOpen.value && !locked.value,
+)
+let remainder = 0
+const {
+  holding,
+  sliding,
+  zoom,
+  transform,
+  reset: resetPreview,
+  scaleBy,
+} = usePhotoPreview(
+  stage,
+  canPreview,
+  (x, y) => {
+    if (focusEffect.value) {
+      effectSettings.value.centerX = Math.round(x * 100)
+      effectSettings.value.centerY = Math.round(y * 100)
+    } else if (tool.value === 'text' && compact.value) {
+      decorations.x = x
+      decorations.y = y
+      if (!decorations.text) document.getElementById('photo-text')?.focus()
+    }
+  },
+  (delta) => {
+    if (!compact.value || tool.value !== 'adjust') return
+    const { key, min, max, step } = selectedGrade.value
+    const value = adjustments[key] + (max - min) * delta + remainder
+    const next = Math.min(max, Math.max(min, Number((Math.round(value / step) * step).toFixed(2))))
+    remainder = next === min || next === max ? 0 : value - next
+    adjustments[key] = next
+  },
+)
+useEventListener(stage, 'pointerdown', () => {
+  remainder = 0
+})
+watch([ratio, stageWidth, stageHeight], resetPreview)
+watch(compact, () => {
+  pinned.value = false
+})
 const dragging = ref(false)
 function clearFeedback() {
   notice.value = ''
@@ -518,6 +589,8 @@ watch(notice, (value) => {
   if (value && !eraseMode.value) hideNotice()
 })
 function readyToEdit() {
+  original.value = still.value
+  resetPreview()
   comparing.value = false
   grid.value = false
   group.value = 'Tất cả'
@@ -536,7 +609,9 @@ function draw() {
       : mode.value === 'video'
         ? clip.value
         : mode.value === 'photo'
-          ? still.value
+          ? comparing.value
+            ? original.value
+            : still.value
           : demo.value
   if (!source || !canvas.value || welcome.value || collageOpen.value) return
   if (source instanceof HTMLVideoElement && source.readyState < 2) return
@@ -1156,16 +1231,10 @@ watch(uploadUrl, async (url) => {
     source.load()
     return
   }
-  const image = new Image()
-  image.src = url
   try {
-    await image.decode()
+    if (!upload.value) return
+    const raw = await decodePhoto(upload.value)
     if (version !== importVersion) return
-    const raw = document.createElement('canvas')
-    const scale = Math.min(1, 2560 / Math.max(image.naturalWidth, image.naturalHeight))
-    raw.width = Math.max(1, Math.round(image.naturalWidth * scale))
-    raw.height = Math.max(1, Math.round(image.naturalHeight * scale))
-    raw.getContext('2d')?.drawImage(image, 0, 0, raw.width, raw.height)
     stop()
     clip.value?.pause()
     resetEdits()
@@ -1217,58 +1286,92 @@ useEventListener(clip, 'error', () => {
   error.value = 'Không đọc được video. Hãy thử MP4 hoặc WebM.'
 })
 
-async function savePhoto() {
-  if (!still.value || mode.value !== 'photo' || saving.value) return
-  saving.value = true
-  error.value = ''
+async function decodePhoto(file: Blob) {
+  if (file.size > 30 * 1024 * 1024) throw Error('Ảnh vượt 30 MB')
+  const url = URL.createObjectURL(file)
   try {
-    const source = still.value
-    const size = Math.min(
-      2560,
-      source instanceof HTMLImageElement
-        ? Math.max(source.naturalWidth, source.naturalHeight)
-        : Math.max(source.width, source.height),
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const raw = document.createElement('canvas')
+    const scale = Math.min(1, 2560 / Math.max(image.naturalWidth, image.naturalHeight))
+    raw.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    raw.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const ctx = raw.getContext('2d')
+    if (!ctx) throw Error()
+    ctx.drawImage(image, 0, 0, raw.width, raw.height)
+    return raw
+  } catch {
+    throw Error('Không đọc được ảnh')
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+async function encodePhoto(file?: File, options?: BatchOptions) {
+  const master = !file
+  const source = file ? await decodePhoto(file) : still.value
+  if (!source || disposed) throw Error('Không có ảnh')
+  const crop = master || options?.crop
+  const size = Math.min(
+    2560,
+    source instanceof HTMLImageElement
+      ? Math.max(source.naturalWidth, source.naturalHeight)
+      : Math.max(source.width, source.height),
+  )
+  render(
+    exportCanvas,
+    source,
+    selected.value,
+    strength.value / 100,
+    crop ? ratio.value : source.width / source.height,
+    size,
+    master && photoMirrored.value,
+    crop ? framing : undefined,
+    master ? makeupEffect.value : undefined,
+    area.value === 'studio' ? adjustments : undefined,
+    master ? backgroundEffect.value : undefined,
+    activeLut.value,
+  )
+
+  const output = document.createElement('canvas')
+  output.width = exportCanvas.width
+  output.height = exportCanvas.height
+  const ctx = output.getContext('2d')
+  if (effectsEnabled.value && (master || options?.effects)) {
+    if (
+      !(await photoEffects.start()) ||
+      !photoEffects.apply(exportCanvas, output, effectSettings.value)
     )
-    render(
-      exportCanvas,
-      source,
-      selected.value,
-      strength.value / 100,
-      ratio.value,
-      size,
-      photoMirrored.value,
-      framing,
-      area.value === 'studio' ? makeupEffect.value : undefined,
-      area.value === 'studio' ? adjustments : undefined,
-      area.value === 'studio' ? backgroundEffect.value : undefined,
-      activeLut.value,
-    )
+      throw new Error('Chưa áp dụng được hiệu ứng. Hãy thử lại hoặc tắt hiệu ứng rồi lưu ảnh.')
+  } else ctx?.drawImage(exportCanvas, 0, 0)
+  if ((master || options?.text) && decorations.text) {
     await loadTextFont(decorations.font)
     await document.fonts.ready
-    const output = document.createElement('canvas')
-    output.width = exportCanvas.width
-    output.height = exportCanvas.height
-    const ctx = output.getContext('2d')
-    if (effectsEnabled.value) {
-      if (
-        !(await photoEffects.start()) ||
-        !photoEffects.apply(exportCanvas, output, effectSettings.value)
-      )
-        throw new Error('Chưa áp dụng được hiệu ứng. Hãy thử lại hoặc tắt hiệu ứng rồi lưu ảnh.')
-    } else ctx?.drawImage(exportCanvas, 0, 0)
     decorate(exportOverlay, output.width, output.height, decorations)
     ctx?.drawImage(exportOverlay, 0, 0)
-    const transparent =
-      area.value === 'studio' &&
+  }
+  const transparent = file
+    ? file.type === 'image/png' || file.type === 'image/webp'
+    : area.value === 'studio' &&
       (backgroundEffect.value
         ? backgroundEffect.value.blur !== undefined
           ? preserveAlpha.value
           : backgroundEffect.value.color === null
         : preserveAlpha.value)
-    const blob = await new Promise<Blob | null>((resolve) =>
-      output.toBlob(resolve, transparent ? 'image/png' : 'image/jpeg', 0.95),
-    )
-    if (!blob) throw new Error('Không thể tạo ảnh.')
+  const blob = await new Promise<Blob | null>((resolve) =>
+    output.toBlob(resolve, transparent ? 'image/png' : 'image/jpeg', 0.95),
+  )
+  if (!blob) throw new Error('Không thể tạo ảnh.')
+  return blob
+}
+
+async function savePhoto() {
+  if (!still.value || mode.value !== 'photo' || saving.value) return
+  saving.value = true
+  error.value = ''
+  try {
+    const blob = await encodePhoto()
+    const transparent = blob.type === 'image/png'
     downloadBlob.value = blob
     await nextTick()
     if (!downloadUrl.value) throw new Error('Không thể tải ảnh.')
@@ -1310,11 +1413,12 @@ function clearHistory() {
   cursor.value = 0
   lastControl = null
 }
-watch([edits, cropEditing], ([state]) => {
+watch([edits, cropEditing, sliding], ([state]) => {
   if (
     area.value !== 'studio' ||
     welcome.value ||
     cropEditing.value ||
+    sliding.value ||
     history.value[cursor.value] === state
   )
     return
@@ -1360,7 +1464,7 @@ function selectLook(id: string) {
   selected.value = looks.find((item) => item.id === id) ?? looks[0]!
 }
 useEventListener(window, 'keydown', (event: KeyboardEvent) => {
-  if (collageOpen.value) return
+  if (collageOpen.value || batchOpen.value) return
   const typing =
     event.target instanceof Element &&
     event.target.closest('input:not([type=range]),textarea,[contenteditable]')
@@ -1509,6 +1613,15 @@ onScopeDispose(() => {
 
 <template>
   <div class="studio-app font-body">
+    <BatchPhotos
+      v-if="batchOpen"
+      :render-photo="encodePhoto"
+      :has-text="!!decorations.text"
+      :has-effect="effectsEnabled"
+      :has-crop="ratio !== sourceAspect() || framing.zoom !== 1"
+      :look="selected.id === 'original' ? 'Gốc' : selected.name"
+      @close="batchOpen = false"
+    />
     <CollageStudio v-if="collageVisited" v-show="collageOpen" @close="closeCollage" />
     <div
       v-show="!collageOpen"
@@ -1549,6 +1662,14 @@ onScopeDispose(() => {
             <Icon icon="lucide:panels-top-left" width="20" />Ghép ảnh
           </button>
           <button
+            class="desktop-extra batch-open"
+            v-if="mode === 'photo' && !compact"
+            :disabled="locked || lutLoading"
+            @click="batchOpen = true"
+          >
+            <Icon icon="lucide:layers" width="19" />Áp dụng nhiều ảnh
+          </button>
+          <button
             class="top-save"
             :disabled="locked || lutLoading"
             @click="saveMedia"
@@ -1577,6 +1698,9 @@ onScopeDispose(() => {
       <main
         ref="stage"
         class="camera-stage"
+        @contextmenu="canPreview && $event.preventDefault()"
+        :data-preview="canPreview"
+        :data-zoomed="zoom > 1"
         :tabindex="cropEditing ? 0 : -1"
         :aria-label="cropEditing ? 'Kéo trong hoặc ngoài ảnh để crop.' : 'Khung hiển thị ảnh'"
         :class="{
@@ -1591,7 +1715,7 @@ onScopeDispose(() => {
           v-show="!welcome"
           class="media-frame"
           :class="{ 'is-cropping': cropEditing }"
-          :style="frameStyle"
+          :style="{ ...frameStyle, transform }"
         >
           <canvas ref="canvas" class="photo-canvas" aria-label="Ảnh xem trước với màu đã chọn" />
           <canvas
@@ -1634,6 +1758,14 @@ onScopeDispose(() => {
             class="hidden-video"
             aria-hidden="true"
           />
+          <span
+            v-if="focusEffect && !comparing"
+            class="effect-center"
+            :style="{
+              left: (effectSettings.effect === 'miniature' ? 50 : effectSettings.centerX) + '%',
+              top: effectSettings.centerY + '%',
+            }"
+          />
           <div v-if="grid || cropEditing" class="composition-grid" aria-hidden="true">
             <i /><i /><i /><i />
           </div>
@@ -1655,6 +1787,7 @@ onScopeDispose(() => {
             lutLoading ? 'Đang tải màu film…' : 'Đang chuẩn bị…'
           }}
         </div>
+        <div v-if="holding" class="original-tag">Ảnh gốc</div>
         <StudioStart
           v-if="welcome"
           :busy="busy"
@@ -1684,15 +1817,47 @@ onScopeDispose(() => {
         >
           <Icon icon="lucide:undo-2" width="18" style="transform: scaleX(-1)" />
         </button>
-        <span>{{
+        <span v-if="compact && mode === 'photo'">{{
+          holding
+            ? 'Ảnh gốc'
+            : focusEffect
+              ? 'Chạm ảnh để đặt tâm'
+              : tool === 'adjust' && zoom === 1
+                ? 'Vuốt ngang để chỉnh'
+                : zoom > 1
+                  ? 'Kéo để di chuyển'
+                  : 'Giữ ảnh để xem gốc'
+        }}</span>
+        <span v-else>{{
           comparing
-            ? 'Đang xem ảnh gốc'
+            ? 'Ảnh gốc'
             : mode === 'video'
               ? 'Video'
               : selected.id === 'original'
                 ? 'Gốc'
                 : selected.name
         }}</span>
+        <template v-if="canPreview">
+          <button v-if="!compact" aria-label="Thu nhỏ" :disabled="zoom <= 1" @click="scaleBy(0.8)">
+            <Icon icon="lucide:zoom-out" width="18" />
+          </button>
+          <button
+            v-if="zoom > 1 || !compact"
+            aria-label="Vừa khung"
+            title="Vừa khung"
+            @click="resetPreview"
+          >
+            {{ Math.round(zoom * 100) }}% <Icon v-if="zoom > 1" icon="lucide:shrink" width="15" />
+          </button>
+          <button
+            v-if="!compact"
+            aria-label="Phóng to"
+            :disabled="zoom >= 5"
+            @click="scaleBy(1.25)"
+          >
+            <Icon icon="lucide:zoom-in" width="18" />
+          </button>
+        </template>
         <button
           aria-label="Lưới bố cục"
           title="Lưới bố cục"
@@ -1704,6 +1869,7 @@ onScopeDispose(() => {
         <button
           :disabled="locked"
           class="compare-shortcut"
+          v-if="!compact || mode === 'video'"
           :aria-pressed="comparing"
           @click="toggleOriginal"
         >
@@ -1862,6 +2028,7 @@ onScopeDispose(() => {
         :inert="saving || recording || busy"
         ref="sheet"
         class="editor-sheet"
+        :data-panel="tool"
         aria-labelledby="sheet-title"
       >
         <div class="sheet-top">
@@ -1878,7 +2045,7 @@ onScopeDispose(() => {
             Xong <Icon icon="lucide:check" class="size-4" />
           </button>
         </div>
-        <div class="sheet-content">
+        <div class="sheet-content" :data-tool="tool">
           <PhotoEffectsPanel
             v-if="tool === 'effects' || tool === 'sharpen'"
             v-model="effectSettings"
@@ -1905,10 +2072,7 @@ onScopeDispose(() => {
                 <Icon icon="lucide:focus" class="size-6" /><strong>Làm nét ảnh</strong
                 ><span>Tăng chi tiết và giảm nhiễu</span>
               </button>
-              <button @click="openTool('crop')">
-                <Icon icon="lucide:crop" class="size-6" /><strong>Cắt ảnh</strong
-                ><span>Chọn tỷ lệ, phóng và dịch ảnh</span></button
-              ><button :disabled="mode !== 'photo'" @click="openTool('blur')">
+              <button :disabled="mode !== 'photo'" @click="openTool('blur')">
                 <Icon icon="lucide:focus" class="size-6" /><strong>Mờ hậu cảnh</strong
                 ><span>Giữ người nét, làm mờ nền</span></button
               ><button :disabled="mode !== 'photo'" @click="openTool('background')">
@@ -1919,9 +2083,7 @@ onScopeDispose(() => {
                 ><span>Tô và xóa các chi tiết nhỏ</span>
               </button>
             </div>
-            <p class="makeup-note">
-              Cắt được cả ảnh và video. Tách nền và xóa vật chỉ áp dụng cho ảnh.
-            </p></template
+            <p class="makeup-note">Tách nền và xóa vật chỉ áp dụng cho ảnh.</p></template
           >
           <template v-if="tool === 'blur'"
             ><div v-if="background.loading.value" class="makeup-loading" role="status">
@@ -2141,7 +2303,7 @@ onScopeDispose(() => {
                   />
                 </div>
               </fieldset>
-              <p class="makeup-note">Chọn Ảnh gốc để so sánh trước và sau khi chỉnh.</p>
+              <p class="makeup-note">Giữ ảnh để so sánh trước và sau khi chỉnh.</p>
             </template>
           </template>
           <template v-if="tool === 'adjust'">
@@ -2154,7 +2316,17 @@ onScopeDispose(() => {
               {{ autoReport }}
             </p>
             <div class="custom-grade">
-              <div v-for="control in colorControls" :key="control.key">
+              <div class="grade-picker" v-if="compact">
+                <button
+                  v-for="item in colorControls"
+                  :key="item.key"
+                  :aria-pressed="selectedGrade.key === item.key"
+                  @click="selectedGrade = item"
+                >
+                  {{ item.label }}
+                </button>
+              </div>
+              <div v-for="control in compact ? [selectedGrade] : colorControls" :key="control.key">
                 <label class="slider-label" :for="'grade-' + control.key"
                   >{{ control.label }}<span>{{ adjustments[control.key] }}</span></label
                 ><input
@@ -2167,15 +2339,18 @@ onScopeDispose(() => {
                 />
               </div>
               <button class="done-button" @click="resetColor">Đặt lại tùy chỉnh</button>
-              <form class="recipe-form" @submit.prevent="saveRecipe">
-                <input
-                  v-model="recipeName"
-                  maxlength="32"
-                  aria-label="Tên công thức màu"
-                  placeholder="Đặt tên màu của bạn…"
-                /><button :disabled="!recipeName.trim()">Lưu màu</button>
-              </form>
-              <p>Bấm Ảnh gốc để so sánh. Công thức được lưu trên thiết bị này.</p>
+              <details>
+                <summary>Lưu công thức màu</summary>
+                <form class="recipe-form" @submit.prevent="saveRecipe">
+                  <input
+                    v-model="recipeName"
+                    maxlength="32"
+                    aria-label="Tên công thức màu"
+                    placeholder="Đặt tên màu của bạn…"
+                  /><button :disabled="!recipeName.trim()">Lưu màu</button>
+                </form>
+                <p>Công thức được lưu trên thiết bị này.</p>
+              </details>
             </div></template
           >
           <template v-if="tool === 'color'">

@@ -144,3 +144,10 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 - Chuyển động chữ chỉ vẽ lại canvas overlay trên RAF, không render lại màu/makeup toàn ảnh mỗi pointermove. Các thao tác màu vẫn dùng pipeline sẵn có.
 - Font Lora, Roboto Mono, Dancing Script, Barlow Condensed được self-host tại `public/hachi-studio/fonts/`, có OFL theo từng font; thay các font hệ thống dễ khác nhau giữa điện thoại. Khi đổi font, chờ `document.fonts.load` rồi cập nhật preview; xuất ảnh chờ font đã chọn trước khi vẽ chữ. Font của website (Be Vietnam Pro/Anybody) tiếp tục được dùng.
 - Kiểm thử: `pnpm exec vitest run src/views/hachi-studio`; cần kiểm tra thêm cảm giác pinch và bàn phím ảo trên điện thoại thật trước khi deploy.
+
+## Xem chi tiết và áp dụng hàng loạt
+
+- Giữ ảnh để xem bản gốc cùng khung cắt. Nhả tay để xem lại bản chỉnh. Chụm hai ngón hoặc cuộn chuột để phóng ảnh từ 1× đến 5×, kéo để xem vùng khác. Bấm tỷ lệ để vừa khung. Phóng trong công cụ Cắt thay đổi ảnh xuất.
+- Trên điện thoại, mở Điều chỉnh, chọn một thông số và vuốt ngang khi ảnh đang ở 1×. Chạm để đặt tâm hiệu ứng hoặc vị trí chữ. Chạm trực tiếp vào chữ để kéo và thay đổi kích thước.
+- Trên PC, chọn Áp dụng nhiều ảnh. Mỗi ảnh được giải mã và xử lý lần lượt trên thiết bị, dùng chung bộ lọc, màu và tùy chọn hiệu ứng, chữ hoặc khung cắt. Vùng xóa, mặt và nền chỉ thuộc ảnh đang chỉnh. Có thể đưa ảnh đang chỉnh vào cùng tệp ZIP.
+- Giới hạn mỗi lần chọn 50 ảnh, 30 MB mỗi ảnh, 300 MB tổng dữ liệu ảnh đã xuất. Ảnh lỗi được liệt kê riêng, có thể tải các ảnh thành công. Không ghi đè tệp gốc.
