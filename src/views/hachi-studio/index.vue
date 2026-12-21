@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SiteBrand from '@/components/SiteBrand.vue'
-import PixelIcon from '@/components/home/PixelIcon.vue'
+import StudioStart from './components/StudioStart.vue'
 import {
   computed,
   defineAsyncComponent,
@@ -56,8 +56,7 @@ function openCollage() {
 }
 function closeCollage() {
   collageOpen.value = false
-  area.value = 'studio'
-  if (mode.value === 'camera') mode.value = still.value ? 'photo' : 'demo'
+  if (area.value === 'camera') switchArea('studio')
   void nextTick(draw)
 }
 
@@ -73,7 +72,7 @@ const effectsEnabled = computed(
   () => area.value === 'studio' && mode.value === 'photo' && hasEffects(effectSettings.value),
 )
 const stage = ref<HTMLElement>()
-const sheet = ref<HTMLDialogElement>()
+const sheet = ref<HTMLElement>()
 useMouseScroll(sheet)
 const { width: stageWidth, height: stageHeight } = useElementSize(stage)
 const frameStyle = computed(() => {
@@ -201,21 +200,35 @@ function beginCrop() {
   cropRatioKey.value =
     ratio.value === sourceAspect()
       ? 'original'
-      : ratio.value === 3 / 4
-        ? '3:4'
-        : ratio.value === 1
-          ? '1:1'
-          : ratio.value === 4 / 3
-            ? '4:3'
-            : ratio.value === 9 / 16
-              ? '9:16'
-              : 'custom'
+      : ratio.value === 4 / 5
+        ? '4:5'
+        : ratio.value === 16 / 9
+          ? '16:9'
+          : ratio.value === 3 / 4
+            ? '3:4'
+            : ratio.value === 1
+              ? '1:1'
+              : ratio.value === 4 / 3
+                ? '4:3'
+                : ratio.value === 9 / 16
+                  ? '9:16'
+                  : 'custom'
   cropEditing.value = true
   void nextTick(() => stage.value?.focus({ preventScroll: true }))
 }
 function toggleOriginal() {
   comparing.value = !comparing.value
 }
+useEventListener(
+  stage,
+  'wheel',
+  (event: WheelEvent) => {
+    if (!cropEditing.value || event.ctrlKey || !event.deltaY) return
+    event.preventDefault()
+    framing.zoom = Math.min(3, Math.max(1, framing.zoom - Math.sign(event.deltaY) * 0.1))
+  },
+  { passive: false },
+)
 useEventListener(stage, 'pointerdown', (event: PointerEvent) => {
   if (!cropEditing.value || saving.value || recording.value || !stage.value) return
   if (event.target instanceof HTMLElement && event.target.closest('button,a,input')) return
@@ -283,7 +296,7 @@ useEventListener(stage, 'keydown', (event: KeyboardEvent) => {
   }
 })
 const mode = ref<'demo' | 'camera' | 'photo' | 'video'>('demo')
-const area = ref<'camera' | 'studio'>('camera')
+const area = ref<'camera' | 'studio'>('studio')
 watch([selected, mode, area], () => {
   comparing.value = false
 })
@@ -292,6 +305,7 @@ const freshCapture = ref(false)
 const cameraSettings = shallowRef({ look: looks[0]!, strength: 100, ratio: 3 / 4 })
 const studioSettings = shallowRef({ look: looks[0]!, strength: 100, ratio: 3 / 4 })
 type Tool =
+  | 'adjust'
   | 'color'
   | 'crop'
   | 'text'
@@ -303,30 +317,29 @@ type Tool =
   | 'effects'
   | 'sharpen'
 const tool = ref<Tool | null>(null)
-const inlineEditor = computed(() =>
-  ['color', 'text', 'effects', 'sharpen'].includes(tool.value || ''),
-)
-const toolTitle = computed(() =>
-  tool.value === 'effects'
-    ? 'Hiệu ứng ảnh'
-    : tool.value === 'sharpen'
-      ? 'Làm nét ảnh'
-      : tool.value === 'color'
-        ? 'Màu của khoảnh khắc'
-        : tool.value === 'text'
-          ? 'Thêm một dòng cảm xúc'
-          : tool.value === 'makeup'
-            ? 'Makeup của bạn'
-            : tool.value === 'background'
-              ? 'Xóa phông'
-              : tool.value === 'erase'
-                ? 'Xóa vật nhỏ'
-                : tool.value === 'blur'
-                  ? 'Mờ hậu cảnh'
-                  : tool.value === 'tools'
-                    ? 'Công cụ Studio'
-                    : 'Chọn khung hình',
-)
+const tools = [
+  ['color', 'Bộ lọc', 'palette'],
+  ['adjust', 'Điều chỉnh', 'sliders-horizontal'],
+  ['crop', 'Cắt', 'crop'],
+  ['text', 'Chữ', 'edit-3'],
+  ['effects', 'Hiệu ứng', 'wand-sparkles'],
+  ['makeup', 'Làm đẹp', 'sparkles'],
+  ['sharpen', 'Làm nét', 'focus'],
+  ['tools', 'Thêm', 'ellipsis'],
+] as const
+const titles: Record<Tool, string> = {
+  color: 'Bộ lọc',
+  adjust: 'Điều chỉnh',
+  crop: 'Cắt ảnh',
+  text: 'Thêm chữ',
+  effects: 'Hiệu ứng',
+  sharpen: 'Làm nét ảnh',
+  makeup: 'Làm đẹp',
+  background: 'Xóa phông',
+  erase: 'Xóa vật nhỏ',
+  blur: 'Mờ hậu cảnh',
+  tools: 'Công cụ khác',
+}
 const background = useBackground()
 const blurEnabled = ref(false)
 const blurStrength = ref(45)
@@ -419,12 +432,13 @@ const demo = shallowRef<HTMLCanvasElement>()
 const photoMirrored = ref(false)
 const preserveAlpha = ref(false)
 const thumbnails = ref<Record<string, string>>({})
-const colorAdvanced = ref(false)
+
 const upload = shallowRef<Blob>()
 const uploadUrl = useObjectUrl(upload)
 const downloadBlob = shallowRef<Blob>()
 const downloadUrl = useObjectUrl(downloadBlob)
 const exportCanvas = document.createElement('canvas')
+const filmStrip = ref<HTMLElement>()
 const visibleLooks = computed(() =>
   looks.filter((item) => group.value === 'Tất cả' || item.group === group.value),
 )
@@ -435,6 +449,85 @@ const constraints = computed<MediaStreamConstraints>(() => ({
 const { start, stop, isSupported } = useUserMedia({ constraints, autoSwitch: false })
 let disposed = false
 const visibility = useDocumentVisibility()
+const welcome = computed(() => area.value === 'studio' && mode.value === 'demo')
+const locked = computed(
+  () =>
+    busy.value ||
+    saving.value ||
+    recording.value ||
+    eraseBusy.value ||
+    eraseMode.value ||
+    cropEditing.value,
+)
+const dragging = ref(false)
+function clearFeedback() {
+  notice.value = ''
+  error.value = ''
+}
+
+function leaveWorkspace(event: DragEvent) {
+  if (
+    event.relatedTarget instanceof Node &&
+    (event.currentTarget as HTMLElement).contains(event.relatedTarget)
+  )
+    return
+  dragging.value = false
+}
+function drop(event: DragEvent) {
+  dragging.value = false
+  const file = event.dataTransfer?.files[0]
+  if (file) loadFile(file)
+}
+useEventListener(window, 'paste', (event: ClipboardEvent) => {
+  if (
+    collageOpen.value ||
+    (event.target instanceof Element && event.target.closest('input,textarea,[contenteditable]'))
+  )
+    return
+  const file = event.clipboardData?.files[0]
+  if (file?.type.startsWith('image/')) {
+    event.preventDefault()
+    loadFile(file)
+  }
+})
+async function camera() {
+  if (locked.value) return
+  switchArea('camera')
+  await nextTick()
+  await openCamera()
+}
+async function trySample() {
+  error.value = ''
+  try {
+    const response = await fetch('/hachi-studio/coast.webp')
+    if (!response.ok) throw Error()
+    const file = new File([await response.blob()], 'coast.webp', { type: 'image/webp' })
+    if (welcome.value) loadFile(file)
+  } catch {
+    error.value = 'Chưa tải được ảnh mẫu. Hãy thử lại.'
+  }
+}
+const { start: hideNotice } = useTimeoutFn(
+  () => {
+    notice.value = ''
+  },
+  3500,
+  { immediate: false },
+)
+watch(notice, (value) => {
+  if (value && !eraseMode.value) hideNotice()
+})
+function readyToEdit() {
+  comparing.value = false
+  grid.value = false
+  group.value = 'Tất cả'
+  if (filmStrip.value) filmStrip.value.scrollLeft = 0
+  const categories = sheet.value?.querySelector('.collection-tabs')
+  if (categories) categories.scrollLeft = 0
+  tool.value = 'color'
+  if (sheet.value) sheet.value.scrollTop = 0
+  clearHistory()
+}
 
 function draw() {
   const source =
@@ -445,7 +538,7 @@ function draw() {
         : mode.value === 'photo'
           ? still.value
           : demo.value
-  if (!source || !canvas.value) return
+  if (!source || !canvas.value || welcome.value || collageOpen.value) return
   if (source instanceof HTMLVideoElement && source.readyState < 2) return
   try {
     render(
@@ -454,7 +547,7 @@ function draw() {
       selected.value,
       comparing.value ? 0 : strength.value / 100,
       ratio.value,
-      720,
+      mode.value === 'photo' ? 1280 : 720,
       mode.value === 'camera' ? facing.value === 'user' : photoMirrored.value,
       area.value === 'camera' ? { zoom: 1, x: 0, y: 0 } : framing,
       area.value === 'studio' && mode.value === 'photo' && !comparing.value
@@ -528,7 +621,7 @@ watch(
   { deep: true },
 )
 useRafFn(({ timestamp }) => {
-  if (visibility.value !== 'visible') return
+  if (visibility.value !== 'visible' || collageOpen.value) return
   if (previewDirty) {
     previewDirty = false
     textDirty = false
@@ -641,7 +734,8 @@ function openStudioImport() {
   chooseImage()
 }
 function openTool(next: Tool) {
-  if (area.value === 'camera' && next !== 'color') return
+  if (locked.value || (area.value === 'camera' && next !== 'color')) return
+  error.value = ''
   if (tool.value === next) {
     closeSheet()
     return
@@ -781,25 +875,10 @@ function paintErase(event: PointerEvent) {
 function retryMakeup() {
   if (still.value && mode.value === 'photo') void makeup.detect(still.value)
 }
-watch(tool, async (value) => {
+watch(tool, async () => {
   await nextTick()
-  if (sheet.value?.open) sheet.value.close()
-  if (value && !sheet.value?.open) {
-    if (value && ['color', 'text', 'effects', 'sharpen'].includes(value)) sheet.value?.show()
-    else sheet.value?.showModal()
-  } else if (!value && sheet.value?.open) sheet.value.close()
+  if (sheet.value) sheet.value.scrollTop = 0
 })
-function dismissBackdrop(event: MouseEvent) {
-  if (event.target !== sheet.value || !sheet.value) return
-  const box = sheet.value.getBoundingClientRect()
-  if (
-    event.clientX < box.left ||
-    event.clientX > box.right ||
-    event.clientY < box.top ||
-    event.clientY > box.bottom
-  )
-    closeSheet()
-}
 function resetCrop() {
   if (cropEditing.value) setCropRatio(sourceAspect(), 'original')
   Object.assign(framing, { zoom: 1, x: 0, y: 0 })
@@ -810,7 +889,7 @@ function deleteText() {
 }
 function saveMedia() {
   if (lutLoading.value) return
-  closeSheet()
+  comparing.value = false
   if (mode.value === 'video') void saveVideo()
   else void savePhoto()
 }
@@ -997,10 +1076,9 @@ async function openCamera() {
     await video.value.play()
     mode.value = 'camera'
     closeSheet()
-    photoMirrored.value = false
   } catch (reason) {
     stop()
-    mode.value = still.value ? 'photo' : 'demo'
+    mode.value = 'demo'
     const name = reason instanceof Error ? reason.name : ''
     error.value =
       name === 'NotAllowedError'
@@ -1034,8 +1112,8 @@ function capture() {
   freshCapture.value = true
   photoMirrored.value = facing.value === 'user'
   mode.value = 'photo'
-  stop()
-  notice.value = 'Đã chụp. Lưu ảnh hoặc mở Studio để chỉnh tiếp.'
+  switchArea('studio')
+  readyToEdit()
 }
 
 function chooseImage() {
@@ -1044,7 +1122,11 @@ function chooseImage() {
 function importImage(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
-  if (!file) return
+  input.value = ''
+  if (file) loadFile(file)
+}
+function loadFile(file: File) {
+  if (locked.value || collageOpen.value) return
   if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
     error.value = 'Hãy chọn một file ảnh hoặc video.'
     return
@@ -1053,8 +1135,8 @@ function importImage(event: Event) {
     error.value = 'Hãy chọn ảnh dưới 30 MB hoặc video dưới 120 MB.'
     return
   }
+  switchArea('studio')
   upload.value = file
-  input.value = ''
 }
 let importVersion = 0
 watch(uploadUrl, async (url) => {
@@ -1081,12 +1163,14 @@ watch(uploadUrl, async (url) => {
     if (version !== importVersion) return
     const raw = document.createElement('canvas')
     const scale = Math.min(1, 2560 / Math.max(image.naturalWidth, image.naturalHeight))
-    raw.width = Math.round(image.naturalWidth * scale)
-    raw.height = Math.round(image.naturalHeight * scale)
+    raw.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    raw.height = Math.max(1, Math.round(image.naturalHeight * scale))
     raw.getContext('2d')?.drawImage(image, 0, 0, raw.width, raw.height)
     stop()
     clip.value?.pause()
     resetEdits()
+    selected.value = looks[0]!
+    strength.value = 100
     still.value = raw
     ratio.value = raw.width / raw.height
     preserveAlpha.value = upload.value?.type === 'image/png'
@@ -1094,7 +1178,7 @@ watch(uploadUrl, async (url) => {
     mode.value = 'photo'
     studioMode.value = 'photo'
     area.value = 'studio'
-    closeSheet()
+    readyToEdit()
   } catch {
     error.value = 'Không đọc được ảnh này. Hãy thử JPEG, PNG hoặc WebP.'
   } finally {
@@ -1113,6 +1197,8 @@ useEventListener(clip, 'loadeddata', () => {
   }
   stop()
   resetEdits()
+  selected.value = looks[0]!
+  strength.value = 100
   still.value = undefined
   photoMirrored.value = false
   clipDuration.value = source.duration
@@ -1122,6 +1208,7 @@ useEventListener(clip, 'loadeddata', () => {
   area.value = 'studio'
   closeSheet()
   ratio.value = source.videoWidth / source.videoHeight
+  readyToEdit()
   draw()
 })
 useEventListener(clip, 'error', () => {
@@ -1197,10 +1284,110 @@ async function savePhoto() {
   }
 }
 
+// Store only edit parameters. Full-resolution pixels and masks stay outside the timeline.
+const edits = computed(() =>
+  JSON.stringify({
+    look: selected.value.id,
+    strength: strength.value,
+    adjustments,
+    framing,
+    ratio: ratio.value,
+    decorations,
+    effects: effectSettings.value,
+    makeup: makeup.settings,
+    background: background.enabled.value,
+    color: background.color.value,
+    blur: blurEnabled.value,
+    blurStrength: blurStrength.value,
+  }),
+)
+const history = ref<string[]>([])
+const cursor = ref(-1)
+let lastChange = 0
+let lastControl: Element | null = null
+function clearHistory() {
+  history.value = [edits.value]
+  cursor.value = 0
+  lastControl = null
+}
+watch([edits, cropEditing], ([state]) => {
+  if (
+    area.value !== 'studio' ||
+    welcome.value ||
+    cropEditing.value ||
+    history.value[cursor.value] === state
+  )
+    return
+  comparing.value = false
+  const active = document.activeElement
+  const now = performance.now()
+  const merge =
+    active?.matches('input,textarea') &&
+    active === lastControl &&
+    now - lastChange < 550 &&
+    cursor.value > 0
+  history.value.splice(cursor.value + (merge ? 0 : 1))
+  history.value.push(state)
+  if (history.value.length > 40) history.value.shift()
+  cursor.value = history.value.length - 1
+  lastControl = active
+  lastChange = now
+})
+function travel(direction: 1 | -1) {
+  const saved = history.value[cursor.value + direction]
+  if (!saved || locked.value) return
+  cursor.value += direction
+  lastControl = null
+  const state = JSON.parse(saved)
+  selectLook(state.look)
+  strength.value = state.strength
+  Object.assign(adjustments, state.adjustments)
+  Object.assign(framing, state.framing)
+  ratio.value = state.ratio
+  Object.assign(decorations, state.decorations)
+  effectSettings.value = state.effects
+  Object.assign(makeup.settings, state.makeup)
+  background.enabled.value = state.background
+  background.color.value = state.color
+  blurEnabled.value = state.blur
+  blurStrength.value = state.blurStrength
+  comparing.value = false
+  autoReport.value = ''
+  autoPrevious.value = undefined
+}
+
 function selectLook(id: string) {
   selected.value = looks.find((item) => item.id === id) ?? looks[0]!
 }
 useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+  if (collageOpen.value) return
+  const typing =
+    event.target instanceof Element &&
+    event.target.closest('input:not([type=range]),textarea,[contenteditable]')
+  if ((event.ctrlKey || event.metaKey) && !typing && !locked.value) {
+    const key = event.key.toLowerCase()
+    if (key === 'o') {
+      event.preventDefault()
+      openStudioImport()
+      return
+    }
+    if (!welcome.value && area.value === 'studio') {
+      if (key === 's') {
+        event.preventDefault()
+        saveMedia()
+        return
+      }
+      if (key === 'z') {
+        event.preventDefault()
+        travel(event.shiftKey ? 1 : -1)
+        return
+      }
+    }
+  }
+  if (event.key === 'Escape' && !tool.value && area.value === 'camera') {
+    switchArea('studio')
+    return
+  }
   if (tool.value && event.key === 'Escape') {
     event.preventDefault()
     closeSheet()
@@ -1227,78 +1414,89 @@ onMounted(() => {
   demo.value = demoScene()
   previewDirty = true
 })
-let thumbnailVersion = 0
-const thumbnailCache = new Map<string, string>()
-function yieldPreviewWork() {
-  return new Promise<void>((resolve) => {
-    thumbnailYieldResolvers.push(resolve)
-    resumeThumbnailYield()
-  })
-}
-const thumbnailYieldResolvers: (() => void)[] = []
-const { start: resumeThumbnailYield } = useTimeoutFn(
-  () => {
-    thumbnailYieldResolvers.splice(0).forEach((resolve) => resolve())
-  },
-  16,
-  { immediate: false },
-)
-watch(still, () => {
-  thumbnailCache.clear()
+// Only render thumbnails near the visible part of the strip. A single GPU job
+// runs at a time so dragging a slider or changing categories stays responsive.
+watch([still, mode], () => {
   thumbnails.value = {}
 })
-watch([tool, group, still, demo], async () => {
-  const version = ++thumbnailVersion
-  if (tool.value !== 'color') return
-  const source = still.value ?? demo.value
-  if (!source) return
-  const reduced = document.createElement('canvas')
-  const w = source instanceof HTMLImageElement ? source.naturalWidth : source.width,
-    h = source instanceof HTMLImageElement ? source.naturalHeight : source.height
-  const scale = Math.min(1, 256 / Math.max(w, h))
-  reduced.width = Math.round(w * scale)
-  reduced.height = Math.round(h * scale)
-  reduced.getContext('2d')?.drawImage(source, 0, 0, reduced.width, reduced.height)
-  const thumb = document.createElement('canvas')
-  try {
-    for (const look of visibleLooks.value) {
-      await yieldPreviewWork()
-      if (disposed || version !== thumbnailVersion || tool.value !== 'color') return
-      const cached = thumbnailCache.get(look.id)
-      if (cached) {
-        thumbnails.value[look.id] = cached
-        continue
-      }
-      const lut = look.lut ? await loadLut(look.lut) : undefined
-      if (disposed || version !== thumbnailVersion) return
-      render(
-        thumb,
-        reduced,
-        look,
-        1,
-        3 / 4,
-        110,
-        false,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        lut,
-      )
-      thumbnails.value[look.id] = thumb.toDataURL('image/jpeg', 0.8)
-      thumbnailCache.set(look.id, thumbnails.value[look.id]!)
+watch(
+  [tool, group, still, demo, mode, filmStrip],
+  (_, __, cleanup) => {
+    const strip = filmStrip.value
+    const source = mode.value === 'photo' ? still.value : demo.value
+    if (!strip || tool.value !== 'color' || !source) return
+    const reduced = document.createElement('canvas')
+    const w = source instanceof HTMLImageElement ? source.naturalWidth : source.width
+    const h = source instanceof HTMLImageElement ? source.naturalHeight : source.height
+    const scale = Math.min(1, 256 / Math.max(w, h))
+    reduced.width = Math.max(1, Math.round(w * scale))
+    reduced.height = Math.max(1, Math.round(h * scale))
+    reduced.getContext('2d')?.drawImage(source, 0, 0, reduced.width, reduced.height)
+    const thumb = document.createElement('canvas')
+    const queue = new Set<string>()
+    let stopped = false
+    let pending = false
+    let frame = 0
+    function schedule() {
+      if (stopped || pending || !queue.size) return
+      pending = true
+      frame = requestAnimationFrame(async () => {
+        const id = queue.values().next().value
+        const look = looks.find((item) => item.id === id)
+        if (id) queue.delete(id)
+        try {
+          if (!look || thumbnails.value[look.id]) return
+          const lut = look.lut ? await loadLut(look.lut) : undefined
+          if (stopped) return
+          render(
+            thumb,
+            reduced,
+            look,
+            1,
+            1,
+            160,
+            false,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            lut,
+          )
+          thumbnails.value[look.id] = thumb.toDataURL('image/jpeg', 0.85)
+        } catch {
+          if (!stopped) error.value = 'Chưa tải được ảnh xem trước. Bạn vẫn có thể chọn bộ lọc.'
+        } finally {
+          pending = false
+          schedule()
+        }
+      })
     }
-  } catch {
-    error.value = 'Một số ảnh xem trước màu chưa tải được. Bạn có thể chọn lại màu.'
-  } finally {
-    dispose(thumb)
-  }
-})
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset.look
+          if (!id || thumbnails.value[id]) continue
+          if (entry.isIntersecting) queue.add(id)
+          else queue.delete(id)
+        }
+        schedule()
+      },
+      { rootMargin: '160px' },
+    )
+    for (const item of strip.children) observer.observe(item)
+    cleanup(() => {
+      stopped = true
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      dispose(thumb)
+    })
+  },
+  { flush: 'post' },
+)
 onScopeDispose(() => {
   eraseVersion++
   eraser?.terminate()
   disposed = true
-  thumbnailYieldResolvers.splice(0).forEach((resolve) => resolve())
   importVersion++
   stop()
   stopRecording(true)
@@ -1312,55 +1510,69 @@ onScopeDispose(() => {
 <template>
   <div class="studio-app font-body">
     <CollageStudio v-if="collageVisited" v-show="collageOpen" @close="closeCollage" />
-    <div v-if="!collageOpen" class="camera-phone" :class="{ 'inline-editing': inlineEditor }">
+    <div
+      v-show="!collageOpen"
+      class="workspace"
+      :class="{
+        editing: !!tool,
+        landing: welcome,
+        shooting: area === 'camera',
+        framing: cropEditing || eraseMode,
+      }"
+      @dragover.prevent="
+        dragging = !locked && $event.dataTransfer?.types.includes('Files') === true
+      "
+      @dragleave="leaveWorkspace"
+      @drop.prevent="drop"
+    >
       <header class="app-top">
         <SiteBrand icon-only />
-        <div class="app-brand"><PixelIcon name="camera" /> Chỉnh sửa ảnh</div>
-        <button
-          v-if="mode === 'photo' || mode === 'video'"
-          class="top-save"
-          :disabled="busy || saving || eraseMode || eraseBusy || lutLoading || cropEditing"
-          @click="recording ? stopRecording(true) : saveMedia()"
-        >
-          <Icon
-            :icon="recording ? 'lucide:x' : saving ? 'lucide:loader-circle' : 'lucide:download'"
-            class="size-4"
-            :class="{ 'animate-spin': saving }"
-          />
-          {{ recording ? 'Hủy ' + recordingProgress + '%' : saving ? 'Đang lưu' : 'Lưu' }}
-        </button>
-        <button
-          v-else
-          class="chrome-button"
-          aria-label="Bật tắt lưới bố cục"
-          :aria-pressed="grid"
-          @click="grid = !grid"
-        >
-          <Icon icon="lucide:grid-3x3" class="size-5" />
-        </button>
+        <h2 class="app-brand">{{ area === 'camera' ? 'Camera' : 'Chỉnh sửa ảnh' }}</h2>
+        <template v-if="!welcome && area === 'studio'">
+          <button
+            title="Mở ảnh hoặc video khác (Ctrl+O)"
+            aria-label="Mở ảnh khác"
+            :disabled="locked"
+            @click="chooseImage"
+          >
+            <Icon icon="lucide:image-plus" width="20" /><span>Đổi ảnh</span>
+          </button>
+          <button aria-label="Chụp ảnh" title="Chụp ảnh" :disabled="locked" @click="camera">
+            <Icon icon="lucide:camera" width="20" />
+          </button>
+          <button
+            class="desktop-extra"
+            aria-label="Ghép ảnh"
+            :disabled="locked"
+            @click="openCollage"
+          >
+            <Icon icon="lucide:panels-top-left" width="20" />Ghép ảnh
+          </button>
+          <button
+            class="top-save"
+            :disabled="locked || lutLoading"
+            @click="saveMedia"
+            v-if="!recording"
+          >
+            <Icon
+              :icon="saving ? 'lucide:loader-circle' : 'lucide:download'"
+              :class="{ 'animate-spin': saving }"
+              width="18"
+            />{{ saving ? 'Đang lưu' : 'Lưu' }}
+          </button>
+          <button v-else class="top-save" @click="stopRecording(true)">
+            Hủy {{ recordingProgress }}%
+          </button>
+        </template>
+        <template v-else-if="area === 'camera'">
+          <button :aria-pressed="grid" aria-label="Lưới bố cục" @click="grid = !grid">
+            <Icon icon="lucide:grid-3x3" width="19" />
+          </button>
+          <button :disabled="busy" @click="switchArea('studio')">
+            <Icon icon="lucide:x" width="18" />Đóng
+          </button>
+        </template>
       </header>
-
-      <nav class="workspace-switch" aria-label="Chọn không gian">
-        <button :disabled="busy || saving || recording || eraseBusy" @click="openCollage">
-          <Icon icon="lucide:panels-top-left" class="size-4" />Ghép ảnh
-        </button>
-        <button
-          :aria-pressed="area === 'camera'"
-          :class="{ active: area === 'camera' }"
-          :disabled="busy || saving || recording"
-          @click="switchArea('camera')"
-        >
-          <Icon icon="lucide:camera" class="size-4" />Camera
-        </button>
-        <button
-          :aria-pressed="area === 'studio'"
-          :class="{ active: area === 'studio' }"
-          :disabled="busy || saving || recording"
-          @click="switchArea('studio')"
-        >
-          <Icon icon="lucide:sliders-horizontal" class="size-4" />Studio
-        </button>
-      </nav>
 
       <main
         ref="stage"
@@ -1375,7 +1587,12 @@ onScopeDispose(() => {
             backgroundEffect.blur === undefined,
         }"
       >
-        <div class="media-frame" :class="{ 'is-cropping': cropEditing }" :style="frameStyle">
+        <div
+          v-show="!welcome"
+          class="media-frame"
+          :class="{ 'is-cropping': cropEditing }"
+          :style="frameStyle"
+        >
           <canvas ref="canvas" class="photo-canvas" aria-label="Ảnh xem trước với màu đã chọn" />
           <canvas
             ref="effectsCanvas"
@@ -1420,14 +1637,6 @@ onScopeDispose(() => {
           <div v-if="grid || cropEditing" class="composition-grid" aria-hidden="true">
             <i /><i /><i /><i />
           </div>
-
-          <div v-if="mode !== 'demo'" class="frame-badges">
-            <span
-              ><i v-if="mode === 'camera'" />{{
-                mode === 'camera' ? 'LIVE' : mode === 'video' ? 'VIDEO' : 'ẢNH'
-              }}</span
-            ><span>{{ comparing ? 'Ảnh gốc' : selected.name }}</span>
-          </div>
         </div>
         <button
           v-if="mode === 'video'"
@@ -1446,38 +1655,66 @@ onScopeDispose(() => {
             lutLoading ? 'Đang tải màu film…' : 'Đang chuẩn bị…'
           }}
         </div>
-        <div v-if="mode === 'demo'" class="camera-start">
-          <h1>{{ area === 'camera' ? 'Chụp ảnh' : 'Chỉnh ảnh và video' }}</h1>
-          <p>
-            {{
-              area === 'camera'
-                ? 'Chọn màu trước khi chụp hoặc tải ảnh có sẵn.'
-                : 'Chọn tệp để chỉnh màu, cắt ảnh và thêm chữ.'
-            }}
-          </p>
-          <button
-            v-if="area === 'camera'"
-            class="start-camera"
-            :disabled="busy"
-            @click="openCamera"
-          >
-            <Icon icon="lucide:camera" class="size-5" />{{ busy ? 'Đang mở…' : 'Mở camera' }}
-          </button>
-          <button v-else class="start-camera" :disabled="busy" @click="chooseImage">
-            <Icon icon="lucide:image-plus" class="size-5" />Chọn ảnh hoặc video
-          </button>
-          <button
-            v-if="area === 'camera'"
-            class="start-import"
-            :disabled="busy"
-            @click="switchArea('studio')"
-          >
-            Chỉnh ảnh trong Studio <Icon icon="lucide:arrow-up-right" class="size-4" />
-          </button>
-          <small>Khung minh họa màu</small>
-        </div>
+        <StudioStart
+          v-if="welcome"
+          :busy="busy"
+          @camera="camera"
+          @sample="trySample"
+          @choose="chooseImage"
+          @collage="openCollage"
+        />
+        <button v-else-if="mode === 'demo' && !busy" class="retry" @click="openCamera">
+          Thử mở camera lại
+        </button>
       </main>
-
+      <div v-if="!welcome && area === 'studio'" class="preview-actions">
+        <button
+          title="Hoàn tác (Ctrl+Z)"
+          aria-label="Hoàn tác"
+          :disabled="locked || cursor <= 0"
+          @click="travel(-1)"
+        >
+          <Icon icon="lucide:undo-2" width="18" />
+        </button>
+        <button
+          title="Làm lại (Ctrl+Shift+Z)"
+          aria-label="Làm lại"
+          :disabled="locked || cursor >= history.length - 1"
+          @click="travel(1)"
+        >
+          <Icon icon="lucide:undo-2" width="18" style="transform: scaleX(-1)" />
+        </button>
+        <span>{{
+          comparing
+            ? 'Đang xem ảnh gốc'
+            : mode === 'video'
+              ? 'Video'
+              : selected.id === 'original'
+                ? 'Gốc'
+                : selected.name
+        }}</span>
+        <button
+          aria-label="Lưới bố cục"
+          title="Lưới bố cục"
+          :aria-pressed="grid"
+          @click="grid = !grid"
+        >
+          <Icon icon="lucide:grid-3x3" width="17" />
+        </button>
+        <button
+          :disabled="locked"
+          class="compare-shortcut"
+          :aria-pressed="comparing"
+          @click="toggleOriginal"
+        >
+          <Icon icon="lucide:split-square-horizontal" width="18" />{{
+            comparing ? 'Ảnh chỉnh' : 'Ảnh gốc'
+          }}
+        </button>
+      </div>
+      <div v-if="dragging" class="drop-zone" @dragleave="dragging = false">
+        Thả để mở ảnh hoặc video
+      </div>
       <div
         v-if="error || notice"
         class="app-feedback"
@@ -1485,45 +1722,39 @@ onScopeDispose(() => {
         :role="error ? 'alert' : 'status'"
       >
         {{ error || notice }}
+        <button aria-label="Đóng thông báo" @click="clearFeedback">
+          <Icon icon="lucide:x" width="18" />
+        </button>
       </div>
-      <footer class="camera-dock">
+      <footer v-if="!welcome" class="camera-dock" :class="{ special: cropEditing || eraseMode }">
         <div v-if="area === 'camera'" class="camera-color-bar">
           <button :disabled="busy || saving" @click="openTool('color')">
             <Icon icon="lucide:palette" class="size-5" /><span>{{ selected.name }}</span
             ><Icon icon="lucide:chevron-up" class="size-4" /></button
           ><span>{{ looks.length }} màu</span>
         </div>
-        <div v-else-if="!eraseMode && !cropEditing" class="tool-shortcuts">
-          <button :disabled="recording || saving" @click="openTool('color')">
-            <Icon icon="lucide:palette" class="size-5" /><span>Màu</span>
-          </button>
-          <button :disabled="recording || saving || mode !== 'photo'" @click="openTool('makeup')">
-            <Icon icon="lucide:sparkles" class="size-5" /><span>Makeup</span
-            ><i v-if="makeupReady && makeup.settings.enabled" />
-          </button>
-          <button :disabled="recording || saving || mode === 'demo'" @click="openTool('text')">
-            <span class="type-icon">Aa</span><span>Chữ</span><i v-if="decorations.text" />
-          </button>
-          <button :disabled="recording || saving || mode !== 'photo'" @click="openTool('effects')">
-            <Icon icon="lucide:wand-sparkles" class="size-5" /><span>Hiệu ứng</span
-            ><i v-if="hasEffects(effectSettings)" />
-          </button>
-          <button :disabled="recording || saving || mode === 'demo'" @click="openTool('tools')">
-            <Icon icon="lucide:sliders-horizontal" class="size-5" /><span>Công cụ</span>
-          </button>
+        <nav
+          v-else-if="!eraseMode && !cropEditing"
+          class="tool-shortcuts"
+          aria-label="Công cụ chỉnh sửa"
+        >
           <button
-            :disabled="recording || saving"
-            class="compare-shortcut"
-            :aria-label="comparing ? 'Quay lại ảnh chỉnh sửa' : 'Xem ảnh gốc'"
-            :aria-pressed="comparing"
-            @click="toggleOriginal"
-            @contextmenu.prevent
+            v-for="[key, label, icon] in tools"
+            :key="key"
+            :class="'tool-' + key"
+            :aria-pressed="
+              tool === key ||
+              (key === 'tools' && ['blur', 'background', 'erase'].includes(tool || ''))
+            "
+            :disabled="
+              locked ||
+              (mode !== 'photo' && (key === 'makeup' || key === 'effects' || key === 'sharpen'))
+            "
+            @click="openTool(key)"
           >
-            <Icon icon="lucide:split-square-horizontal" class="size-5" /><span>{{
-              comparing ? 'Ảnh chỉnh' : 'Ảnh gốc'
-            }}</span>
+            <Icon :icon="'lucide:' + icon" width="21" /><span>{{ label }}</span>
           </button>
-        </div>
+        </nav>
         <div v-if="area === 'camera'" class="shutter-row">
           <button
             class="dock-button"
@@ -1534,7 +1765,6 @@ onScopeDispose(() => {
             <Icon icon="lucide:image-plus" class="size-6" />
           </button>
           <button
-            v-if="mode === 'demo' || mode === 'camera'"
             class="shutter"
             :disabled="busy"
             :aria-label="mode === 'camera' ? 'Chụp ảnh' : 'Mở camera'"
@@ -1543,50 +1773,12 @@ onScopeDispose(() => {
             <span />
           </button>
           <button
-            v-else
-            class="new-shot"
-            :disabled="busy || recording || saving"
-            @click="openCamera"
-          >
-            <Icon icon="lucide:camera" class="size-6" /><span>Chụp mới</span>
-          </button>
-          <button
-            v-if="mode === 'demo' || mode === 'camera'"
             class="dock-button"
-            :disabled="busy || mode === 'demo'"
+            :disabled="busy || mode !== 'camera'"
             aria-label="Đổi camera trước sau"
             @click="switchCamera"
           >
-            <Icon icon="lucide:switch-camera" class="size-6" />
-          </button>
-          <button
-            v-else
-            class="dock-button"
-            :disabled="recording || saving"
-            aria-label="Bật tắt lưới bố cục"
-            :aria-pressed="grid"
-            @click="grid = !grid"
-          >
-            <Icon icon="lucide:grid-3x3" class="size-5" />
-          </button>
-        </div>
-        <button
-          v-if="area === 'camera' && mode === 'photo'"
-          class="edit-capture"
-          @click="switchArea('studio')"
-        >
-          <Icon icon="lucide:sliders-horizontal" class="size-4" />Chỉnh ảnh này trong Studio<Icon
-            icon="lucide:arrow-right"
-            class="size-4"
-          />
-        </button>
-        <div v-if="area === 'studio' && !eraseMode && !cropEditing" class="studio-source-row">
-          <button :disabled="busy || recording || saving" @click="chooseImage">
-            <Icon icon="lucide:image-plus" class="size-5" />{{
-              mode === 'demo' ? 'Chọn ảnh / video' : 'Đổi ảnh / video'
-            }}</button
-          ><button :disabled="recording || saving" @click="switchArea('camera')">
-            <Icon icon="lucide:camera" class="size-5" />Chụp ảnh mới
+            <Icon icon="lucide:switch-camera" width="24" />
           </button>
         </div>
         <div v-if="eraseMode" class="erase-dock">
@@ -1625,7 +1817,9 @@ onScopeDispose(() => {
               Gốc</button
             ><button
               v-for="option in [
+                { label: '4:5', value: 4 / 5 },
                 { label: '3:4', value: 3 / 4 },
+                { label: '16:9', value: 16 / 9 },
                 { label: '1:1', value: 1 },
                 { label: '4:3', value: 4 / 3 },
                 { label: '9:16', value: 9 / 16 },
@@ -1655,34 +1849,21 @@ onScopeDispose(() => {
             </button>
           </div>
         </div>
-        <p class="dock-hint">
+        <p v-if="cropEditing || mode === 'video'" class="dock-hint">
           {{
             cropEditing
-              ? 'Kéo cả trong/ngoài ảnh · Chụm 2 ngón để zoom'
-              : mode === 'video'
-                ? 'Clip tối đa 60 giây · Xuất không tiếng'
-                : area === 'studio' && decorations.text
-                  ? 'Kéo chữ trên ảnh để đổi vị trí'
-                  : mode === 'camera'
-                    ? 'Chạm nút tròn để giữ khoảnh khắc'
-                    : 'Ảnh của bạn. Sắc màu của bạn.'
+              ? 'Kéo để căn ảnh. Cuộn chuột hoặc chụm hai ngón để thu phóng.'
+              : 'Video tối đa 60 giây · Xuất không tiếng'
           }}
         </p>
       </footer>
-
-      <dialog
+      <aside
+        v-show="tool"
+        :inert="saving || recording || busy"
         ref="sheet"
         class="editor-sheet"
-        :class="{
-          'color-sheet': tool === 'color',
-          'color-expanded': colorAdvanced,
-          'inline-sheet': inlineEditor,
-        }"
         aria-labelledby="sheet-title"
-        @cancel.prevent="closeSheet"
-        @click="dismissBackdrop"
       >
-        <div class="sheet-grip" aria-hidden="true" />
         <div class="sheet-top">
           <button
             v-if="['crop', 'background', 'erase', 'blur'].includes(tool || '')"
@@ -1692,7 +1873,7 @@ onScopeDispose(() => {
           >
             <Icon icon="lucide:arrow-left" class="size-4" />
           </button>
-          <h2 id="sheet-title">{{ toolTitle }}</h2>
+          <h2 id="sheet-title">{{ tool ? titles[tool] : '' }}</h2>
           <button class="done-button" @click="closeSheet">
             Xong <Icon icon="lucide:check" class="size-4" />
           </button>
@@ -1708,12 +1889,24 @@ onScopeDispose(() => {
           />
           <template v-if="tool === 'tools'"
             ><div class="studio-tools-grid">
-              <button :disabled="mode !== 'photo'" @click="openTool('sharpen')">
+              <button :disabled="locked" @click="openCollage">
+                <Icon icon="lucide:panels-top-left" class="size-6" /><strong>Ghép ảnh</strong
+                ><span>Mở trình ghép nhiều ảnh</span>
+              </button>
+              <button class="extra-mobile" :disabled="mode !== 'photo'" @click="openTool('makeup')">
+                <Icon icon="lucide:sparkles" class="size-6" /><strong>Làm đẹp</strong
+                ><span>Chỉnh da, môi và má</span>
+              </button>
+              <button
+                class="extra-mobile"
+                :disabled="mode !== 'photo'"
+                @click="openTool('sharpen')"
+              >
                 <Icon icon="lucide:focus" class="size-6" /><strong>Làm nét ảnh</strong
-                ><span>Unsharp Mask và giảm nhiễu · glfx.js</span>
+                ><span>Tăng chi tiết và giảm nhiễu</span>
               </button>
               <button @click="openTool('crop')">
-                <Icon icon="lucide:crop" class="size-6" /><strong>Crop</strong
+                <Icon icon="lucide:crop" class="size-6" /><strong>Cắt ảnh</strong
                 ><span>Chọn tỷ lệ, phóng và dịch ảnh</span></button
               ><button :disabled="mode !== 'photo'" @click="openTool('blur')">
                 <Icon icon="lucide:focus" class="size-6" /><strong>Mờ hậu cảnh</strong
@@ -1727,7 +1920,7 @@ onScopeDispose(() => {
               </button>
             </div>
             <p class="makeup-note">
-              Crop dùng được cho ảnh/video. Các công cụ tách nền và xóa vật hiện dành cho ảnh.
+              Cắt được cả ảnh và video. Tách nền và xóa vật chỉ áp dụng cho ảnh.
             </p></template
           >
           <template v-if="tool === 'blur'"
@@ -1948,21 +2141,44 @@ onScopeDispose(() => {
                   />
                 </div>
               </fieldset>
-              <p class="makeup-note">
-                Bấm Xong, bấm Ảnh gốc để so sánh. Mịn da làm dịu khuyết điểm nhỏ; chưa có xóa từng
-                nốt mụn.
-              </p>
+              <p class="makeup-note">Chọn Ảnh gốc để so sánh trước và sau khi chỉnh.</p>
             </template>
           </template>
-          <template v-if="tool === 'color'">
+          <template v-if="tool === 'adjust'">
             <div v-if="area === 'studio'" class="auto-color-row">
-              <button :disabled="mode !== 'photo' || busy || lutLoading" @click="autoColor">
+              <button v-if="mode === 'photo'" :disabled="busy || lutLoading" @click="autoColor">
                 <Icon icon="lucide:wand-sparkles" class="size-4" />Cân màu tự động</button
               ><button v-if="autoPrevious" @click="undoAuto">Hoàn tác Auto</button>
             </div>
             <p v-if="autoReport && area === 'studio'" class="auto-color-note" role="status">
               {{ autoReport }}
             </p>
+            <div class="custom-grade">
+              <div v-for="control in colorControls" :key="control.key">
+                <label class="slider-label" :for="'grade-' + control.key"
+                  >{{ control.label }}<span>{{ adjustments[control.key] }}</span></label
+                ><input
+                  :id="'grade-' + control.key"
+                  v-model.number="adjustments[control.key]"
+                  type="range"
+                  :min="control.min"
+                  :max="control.max"
+                  :step="control.step"
+                />
+              </div>
+              <button class="done-button" @click="resetColor">Đặt lại tùy chỉnh</button>
+              <form class="recipe-form" @submit.prevent="saveRecipe">
+                <input
+                  v-model="recipeName"
+                  maxlength="32"
+                  aria-label="Tên công thức màu"
+                  placeholder="Đặt tên màu của bạn…"
+                /><button :disabled="!recipeName.trim()">Lưu màu</button>
+              </form>
+              <p>Bấm Ảnh gốc để so sánh. Công thức được lưu trên thiết bị này.</p>
+            </div></template
+          >
+          <template v-if="tool === 'color'">
             <div
               v-if="area === 'studio' && recipes.length"
               class="saved-recipes"
@@ -1989,11 +2205,13 @@ onScopeDispose(() => {
                 {{ item }}
               </button>
             </div>
-            <div class="film-strip" aria-label="Thư viện màu">
+            <div :key="group" ref="filmStrip" class="film-strip" aria-label="Thư viện màu">
               <button
                 v-for="look in visibleLooks"
                 :key="look.id"
+                :data-look="look.id"
                 class="film-look"
+                :title="look.note"
                 :aria-pressed="selected.id === look.id"
                 :class="{ active: selected.id === look.id }"
                 @click="selectLook(look.id)"
@@ -2004,57 +2222,21 @@ onScopeDispose(() => {
                     ><Icon icon="lucide:check" class="size-3"
                   /></span>
                 </div>
-                <span>{{ look.name }}</span>
+                <span>{{ look.id === 'original' ? 'Gốc' : look.name }}</span>
               </button>
             </div>
-            <p v-if="colorAdvanced" class="look-description">
-              <strong>{{ selected.name }}</strong
-              >{{ selected.note }}
-            </p>
-            <label class="slider-label" for="color-strength"
-              >Độ mạnh <span>{{ strength }}%</span></label
-            ><input
-              id="color-strength"
-              v-model.number="strength"
-              type="range"
-              min="0"
-              max="100"
-              :disabled="selected.id === 'original'"
-            />
-            <details
-              v-if="area === 'studio'"
-              class="custom-grade"
-              @toggle="colorAdvanced = ($event.target as HTMLDetailsElement).open"
-            >
-              <summary>
-                <Icon icon="lucide:sliders-horizontal" class="size-4" />Tự chỉnh màu<Icon
-                  icon="lucide:chevron-down"
-                  class="size-4"
-                />
-              </summary>
-              <div v-for="control in colorControls" :key="control.key">
-                <label class="slider-label" :for="'grade-' + control.key"
-                  >{{ control.label }}<span>{{ adjustments[control.key] }}</span></label
-                ><input
-                  :id="'grade-' + control.key"
-                  v-model.number="adjustments[control.key]"
-                  type="range"
-                  :min="control.min"
-                  :max="control.max"
-                  :step="control.step"
-                />
-              </div>
-              <button class="done-button" @click="resetColor">Đặt lại tùy chỉnh</button>
-              <form class="recipe-form" @submit.prevent="saveRecipe">
-                <input
-                  v-model="recipeName"
-                  maxlength="32"
-                  aria-label="Tên công thức màu"
-                  placeholder="Đặt tên màu của bạn…"
-                /><button :disabled="!recipeName.trim()">Lưu màu</button>
-              </form>
-              <p>Bấm Ảnh gốc để so sánh. Công thức được lưu trên thiết bị này.</p>
-            </details>
+            <div class="strength-control" v-if="selected.id !== 'original'">
+              <label class="slider-label" for="color-strength"
+                >Độ mạnh <span>{{ strength }}%</span></label
+              ><input
+                id="color-strength"
+                v-model.number="strength"
+                type="range"
+                min="0"
+                max="100"
+              />
+            </div>
+
             <details class="lut-credits">
               <summary>Nguồn màu film</summary>
               <p>
@@ -2191,7 +2373,7 @@ onScopeDispose(() => {
             </div>
           </template>
         </div>
-      </dialog>
+      </aside>
       <input
         ref="picker"
         type="file"
@@ -2204,13 +2386,6 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-.studio-app {
-  min-height: 100svh;
-  background-color: var(--color-bg-deep);
-  color: var(--color-text-primary);
-  display: grid;
-  place-items: center;
-}
 .crop-dock-top {
   display: flex;
   align-items: center;
@@ -2439,18 +2614,6 @@ onScopeDispose(() => {
   padding-top: 12px;
   margin-top: 12px;
 }
-.custom-grade summary {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  cursor: pointer;
-  min-height: 44px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.custom-grade summary svg:last-child {
-  margin-left: auto;
-}
 .custom-grade p {
   font-size: 12px;
   line-height: 1.6;
@@ -2564,57 +2727,6 @@ onScopeDispose(() => {
   color: var(--color-text-dim);
   margin: 12px 0 0;
 }
-.camera-phone {
-  width: min(100%, 480px);
-  height: min(100dvh, 920px);
-  min-height: 420px;
-  display: flex;
-  flex-direction: column;
-  background: var(--color-bg-surface);
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 12px 60px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
-}
-.app-top {
-  background: linear-gradient(105deg, #f1ebff, white);
-  height: 64px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 16px;
-}
-.app-brand {
-  --size: 26px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 700;
-}
-.chrome-button,
-.dock-button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  color: var(--color-text-secondary);
-}
-.chrome-button[aria-pressed='true'] {
-  color: var(--color-accent-coral);
-}
-.top-save {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 8px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-bg-surface);
-  background: var(--color-accent-coral);
-}
 .camera-stage {
   flex: 1;
   min-height: 0;
@@ -2624,28 +2736,6 @@ onScopeDispose(() => {
   justify-content: center;
   background: var(--color-bg-deep);
   overflow: hidden;
-}
-.workspace-switch {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 16px 10px;
-  flex-shrink: 0;
-}
-.workspace-switch button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 8px 20px;
-  color: var(--color-text-dim);
-  font-size: 12px;
-  border-bottom: 2px solid transparent;
-}
-.workspace-switch button.active {
-  color: var(--color-accent-coral);
-  border-bottom-color: var(--color-accent-coral);
 }
 .camera-color-bar {
   display: flex;
@@ -2663,28 +2753,6 @@ onScopeDispose(() => {
   min-height: 42px;
   font-size: 12px;
   color: var(--color-text-primary);
-}
-.studio-source-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  gap: 8px;
-  margin-top: 10px;
-}
-.studio-source-row button,
-.edit-capture {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  font-size: 12px;
-  min-height: 44px;
-  padding: 8px;
-  color: var(--color-accent-coral);
-}
-.edit-capture {
-  width: 100%;
-  margin-top: 5px;
 }
 .media-frame {
   position: relative;
@@ -2743,27 +2811,6 @@ onScopeDispose(() => {
   touch-action: none;
   cursor: nwse-resize;
 }
-.camera-phone.inline-editing .camera-dock {
-  display: none;
-}
-.camera-phone .editor-sheet.inline-sheet {
-  position: relative;
-  inset: auto;
-  margin: 0;
-  width: 100%;
-  max-width: none;
-  height: 36dvh;
-  max-height: 36dvh;
-  flex-shrink: 0;
-  box-shadow: none;
-  z-index: 4;
-}
-.inline-sheet .sheet-grip {
-  display: none;
-}
-.inline-sheet .sheet-top {
-  padding-top: 12px;
-}
 .text-overlay {
   user-select: none;
   -webkit-user-select: none;
@@ -2775,121 +2822,6 @@ onScopeDispose(() => {
   height: 1px;
   opacity: 0;
   pointer-events: none;
-}
-.frame-badges {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  right: 14px;
-  display: flex;
-  justify-content: space-between;
-  color: var(--color-bg-surface);
-  pointer-events: none;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-}
-.frame-badges span {
-  background: color-mix(in srgb, var(--color-text-primary) 45%, transparent);
-  padding: 6px 9px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.frame-badges i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--color-accent-coral);
-}
-.camera-start {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  padding: 32px;
-  background: linear-gradient(145deg, #261e39b8, #342755e3);
-  color: var(--color-bg-surface);
-  text-align: center;
-}
-
-.camera-start h1 {
-  font-family: var(--font-display);
-  font-size: clamp(24px, 5vw, 34px);
-  font-weight: 600;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-}
-.camera-start p {
-  font-size: 15px;
-  max-width: 290px;
-  margin: 14px 0 28px;
-  opacity: 0.85;
-}
-.start-camera {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  justify-content: center;
-  padding: 14px 22px;
-  min-height: 48px;
-  background: var(--color-bg-surface);
-  color: var(--color-text-primary);
-  font-weight: 600;
-  font-size: 15px;
-}
-.start-import {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 14px;
-  font-size: 15px;
-}
-.camera-start small {
-  position: absolute;
-  bottom: 16px;
-  font-size: 12px;
-  opacity: 0.65;
-}
-.camera-dock {
-  flex-shrink: 0;
-  padding: 12px 18px max(10px, env(safe-area-inset-bottom));
-}
-.tool-shortcuts {
-  display: flex;
-  justify-content: flex-start;
-  overflow-x: auto;
-  scrollbar-width: none;
-  gap: 8px;
-}
-.tool-shortcuts button {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  min-width: 56px;
-  min-height: 50px;
-  justify-content: center;
-  color: var(--color-text-secondary);
-}
-.tool-shortcuts button > span:last-of-type {
-  font-size: 12px;
-}
-.type-icon {
-  font-family: Georgia, serif;
-  font-size: 22px;
-  line-height: 20px;
-}
-.tool-shortcuts i {
-  position: absolute;
-  top: 7px;
-  right: 10px;
-  width: 5px;
-  height: 5px;
-  background: var(--color-accent-coral);
-  border-radius: 50%;
 }
 .shutter-row {
   display: flex;
@@ -2915,37 +2847,11 @@ onScopeDispose(() => {
 .shutter:active span {
   transform: scale(0.92);
 }
-.new-shot {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  width: 66px;
-  height: 66px;
-  color: var(--color-accent-coral);
-  border: 1px solid var(--color-border-default);
-  border-radius: 50%;
-}
-.new-shot span {
-  font-size: 8px;
-}
 .dock-hint {
   color: var(--color-text-dim);
   font-size: 12px;
   text-align: center;
   margin: 10px 0 0;
-}
-.app-feedback {
-  flex-shrink: 0;
-  padding: 8px 16px;
-  font-size: 12px;
-  line-height: 1.5;
-  background: var(--color-bg-elevated);
-  color: var(--color-accent-sky);
-}
-.app-feedback.error {
-  color: var(--color-accent-coral);
 }
 .video-play {
   position: absolute;
@@ -2998,42 +2904,6 @@ onScopeDispose(() => {
 }
 .composition-grid i:nth-child(4) {
   top: 66.666%;
-}
-.editor-sheet {
-  position: fixed;
-  inset: auto 0 0;
-  margin: 0 auto;
-  width: min(100%, 480px);
-  max-width: 480px;
-  max-height: min(65dvh, 600px);
-  border: 0;
-  border-top: 1px solid var(--color-border-default);
-  padding: 0;
-  background: var(--color-bg-surface);
-  color: var(--color-text-primary);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  box-shadow: 0 -8px 40px color-mix(in srgb, var(--color-text-primary) 12%, transparent);
-}
-.editor-sheet[open] {
-  animation: sheet-up 0.2s ease-out;
-}
-.color-sheet {
-  max-height: 42dvh;
-  z-index: 5;
-}
-.color-sheet.color-expanded {
-  max-height: 60dvh;
-}
-.editor-sheet::backdrop {
-  background: color-mix(in srgb, var(--color-text-primary) 18%, transparent);
-}
-.sheet-grip {
-  width: 32px;
-  height: 3px;
-  background: var(--color-border-default);
-  margin: 10px auto 0;
-  border-radius: 3px;
 }
 .sheet-top {
   display: flex;
@@ -3120,18 +2990,6 @@ onScopeDispose(() => {
   background: var(--color-accent-coral);
   color: var(--color-bg-surface);
   padding: 2px;
-}
-.look-description {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  margin: 6px 0 14px;
-}
-.look-description strong {
-  color: var(--color-text-primary);
-  font-size: 12px;
 }
 .slider-label {
   display: flex;
@@ -3305,181 +3163,6 @@ a:focus-visible {
     opacity: 1;
   }
 }
-@media (min-width: 700px) {
-  .studio-app {
-    padding: 24px;
-  }
-  .camera-phone {
-    height: min(900px, calc(100dvh - 48px));
-    border: 1px solid var(--color-border-default);
-  }
-  .editor-sheet {
-    bottom: 24px;
-  }
-  .camera-phone.inline-editing {
-    width: min(1100px, 100%);
-  }
-  .inline-editing .camera-stage {
-    margin-right: 340px;
-  }
-  .camera-phone .editor-sheet.inline-sheet {
-    position: absolute;
-    top: 112px;
-    bottom: 0;
-    right: 0;
-    left: auto;
-    width: 340px;
-    height: auto;
-    max-height: none;
-    border-top: 0;
-    border-left: 1px solid var(--color-border-default);
-  }
-}
-@media (max-height: 650px) {
-  .app-top {
-    height: 52px;
-  }
-  .camera-dock {
-    padding-top: 8px;
-  }
-  .shutter-row {
-    margin-top: 4px;
-  }
-  .shutter,
-  .new-shot {
-    width: 54px;
-    height: 54px;
-  }
-  .dock-hint {
-    margin-top: 5px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .editor-sheet[open],
-  .animate-spin {
-    animation: none;
-  }
-}
-@media (min-width: 540px) and (min-height: 720px) {
-  .camera-phone {
-    height: min(94dvh, 920px);
-    border: 1px solid var(--color-border-default);
-    border-radius: var(--panel-radius);
-    box-shadow: var(--panel-shadow);
-  }
-}
-@media (max-height: 650px) {
-  .camera-start small,
-  .camera-start p {
-    display: none;
-  }
-  .camera-start {
-    padding: 8px;
-    overflow: auto;
-    justify-content: safe center;
-  }
-  .camera-start h1 {
-    font-size: 20px;
-    margin-bottom: 12px;
-  }
-  .start-import {
-    padding: 9px;
-  }
-  .app-top {
-    height: 50px;
-  }
-}
-@media (max-width: 360px) {
-  .app-top {
-    padding-inline: 6px;
-  }
-  .app-brand {
-    gap: 4px;
-    --size: 22px;
-    white-space: nowrap;
-    font-size: 14px;
-  }
-}
-
-.workspace-switch button {
-  font-size: 14px;
-  white-space: nowrap;
-  padding-inline: 12px;
-  min-height: 42px;
-}
-@media (max-width: 420px) {
-  .workspace-switch {
-    gap: 2px;
-    padding-inline: 4px;
-  }
-  .workspace-switch button {
-    flex: 1;
-    padding-inline: 2px;
-    font-size: 13px;
-    gap: 4px;
-  }
-}
-@media (min-width: 920px) and (min-height: 650px) {
-  .camera-phone:not(.inline-editing) {
-    width: min(860px, 95vw);
-  }
-  .camera-phone:not(.inline-editing) .camera-dock {
-    width: min(540px, 100%);
-    margin-inline: auto;
-  }
-}
-@media (max-height: 500px) and (min-width: 540px) {
-  .studio-app {
-    padding: 0;
-  }
-  .camera-phone:not(.inline-editing) {
-    width: 100%;
-    height: 100dvh;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) min(40vw, 320px);
-    grid-template-rows: 50px minmax(0, 1fr);
-    border: 0;
-  }
-  .camera-phone:not(.inline-editing) .app-top {
-    grid-area: 1/1;
-  }
-  .camera-phone:not(.inline-editing) .workspace-switch {
-    grid-area: 1/2;
-    gap: 2px;
-    padding: 4px;
-  }
-  .workspace-switch button {
-    padding: 4px;
-    font-size: 13px;
-    flex: 1;
-  }
-  .workspace-switch svg {
-    display: none;
-  }
-  .camera-phone:not(.inline-editing) .camera-stage {
-    grid-area: 2/1;
-  }
-  .camera-dock {
-    grid-area: 2/2;
-    overflow: auto;
-    align-self: center;
-    max-height: 100%;
-    padding: 10px;
-  }
-  .tool-shortcuts {
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .app-feedback {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    max-width: 55%;
-    z-index: 1;
-  }
-  .editor-sheet {
-    bottom: 0;
-  }
-}
 </style>
+
+<style scoped src="./assets/workspace.css"></style>
