@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { useMotion } from '@/composables/useMotion'
 import { computed, onMounted, ref, nextTick } from 'vue'
-import { usePreferredReducedMotion } from '@vueuse/core'
 import { tone, usePlay } from './play'
 import { pick, color } from './engine'
 import { fitLabel } from './wheelLabels'
@@ -21,7 +21,7 @@ const dialog = ref<InstanceType<typeof DrawDialog>>()
 const winner = ref<number>()
 const done = computed(() => props.exclude && winner.value !== undefined && n.value === 2)
 const { busy, paused, skip, play } = usePlay((name) => emit('result', name))
-const reduced = usePreferredReducedMotion()
+const { reduced } = useMotion()
 const surface = ref<HTMLElement>()
 const disc = ref<HTMLCanvasElement>()
 const needle = ref<HTMLElement>()
@@ -50,7 +50,7 @@ function render(a: number) {
   if (crossed && time - lastClick > 56) {
     lastClick = time
     tone(625, 0.038)
-    if (reduced.value !== 'reduce')
+    if (!reduced.value)
       needle.value?.animate(
         [
           { transform: 'rotate(' + -Math.sign(crossed) * 19 + 'deg)' },

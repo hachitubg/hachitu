@@ -3,7 +3,10 @@ import { ref, computed, defineAsyncComponent } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { Icon } from '@iconify/vue'
 import { sound, tone } from './play'
+import MotionToggle from '@/components/MotionToggle.vue'
+import { useMotion } from '@/composables/useMotion'
 import Basics from './RandomBasics.vue'
+const { reduced } = useMotion()
 const Machine = defineAsyncComponent(() => import('./NumberMachine.vue'))
 const Coin = defineAsyncComponent(() => import('./RandomCoin.vue'))
 const Cards = defineAsyncComponent(() => import('./RandomCards.vue'))
@@ -30,14 +33,17 @@ function toggleSound() {
 }
 </script>
 <template>
-  <main class="random">
+  <main class="random" :class="{ reduced }">
     <div class="shell">
       <header>
         <RouterLink v-if="mode < 0" to="/" aria-label="Về HACHITU"
           ><img src="/icons/random/180.png" alt=""
         /></RouterLink>
         <button v-else aria-label="Quay lại" @click="back">←</button>
-        <h1>{{ title }}</h1>
+        <div class="mode-name">
+          <h1>{{ title }}</h1>
+          <MotionToggle />
+        </div>
         <button aria-label="Âm thanh" :aria-pressed="sound" @click="toggleSound">
           <svg
             width="22"

@@ -50,7 +50,8 @@ h2 {
   margin-bottom: 10px;
 }
 a {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   background: white;
@@ -78,11 +79,9 @@ small {
     padding: 11px;
     gap: 7px;
   }
-  a span {
-    display: none;
-  }
 }
 span {
+  white-space: nowrap;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-dim);

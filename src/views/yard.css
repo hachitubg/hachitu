@@ -131,10 +131,8 @@ section.links {
   background: transparent;
   padding: 0;
 }
-@media (prefers-reduced-motion: no-preference) {
-  dialog[open] {
-    animation: appear 0.14s ease-out;
-  }
+.animated dialog[open] {
+  animation: appear 0.14s ease-out;
 }
 @keyframes appear {
   from {

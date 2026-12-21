@@ -355,12 +355,7 @@ function run() {
   height: 21%;
   background: linear-gradient(#ffcb90, #de754a);
 }
-@media (prefers-reduced-motion: reduce) {
-  .place,
-  .count-in {
-    animation: none;
-  }
-}
+
 .stadium {
   position: relative;
   background: #8fd6fc;

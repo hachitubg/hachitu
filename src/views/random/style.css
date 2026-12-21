@@ -44,9 +44,16 @@
     width: 23px;
     height: 23px;
   }
+  & .mode-name {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 10px;
+  }
   & h1 {
     font-size: clamp(20px, 6vw, 28px);
-    flex: 1;
     letter-spacing: -0.6px;
     font-weight: 850;
   }
@@ -358,7 +365,12 @@
     background: white;
   }
   & .modes span {
-    width: clamp(36px, 12vw, 58px);
+    width: clamp(34px, 11vw, 52px);
+    flex: none;
+    margin: 0;
+  }
+  & .modes button[aria-pressed='true'] .animal {
+    animation: dog-run 0.52s steps(4) infinite;
   }
   & .animal {
     display: block;
@@ -458,14 +470,7 @@
     max-width: 92%;
     text-align: center;
   }
-  & .animal {
-    display: block;
-    width: 90%;
-    margin: auto;
-    aspect-ratio: 1;
-    background: url(/random/runners.webp) left top/400%;
-    animation: arc-hop 0.65s 0.45s backwards;
-  }
+
   & .reveal i {
     width: 140px;
     height: 70px;
@@ -563,6 +568,11 @@
     scale: 0.83;
   }
 }
+@keyframes dog-run {
+  to {
+    background-position: 133.333333% 0;
+  }
+}
 @keyframes arc-hop {
   0%,
   100% {
@@ -605,14 +615,14 @@
     transform: rotate(360deg);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .random *,
-  .random *:before,
-  .random *:after {
+.random.reduced {
+  & *,
+  & *:before,
+  & *:after {
     transition: none !important;
     animation: none !important;
   }
-  .random .confetti {
+  & .confetti {
     display: none;
   }
 }
@@ -644,8 +654,7 @@
     background: linear-gradient(90deg, #713add, #c566f7);
   }
   & .modes .orb {
-    width: clamp(30px, 10vw, 42px);
-    margin-inline: 3px;
+    scale: 0.8;
   }
 }
 @media (max-width: 360px) {
