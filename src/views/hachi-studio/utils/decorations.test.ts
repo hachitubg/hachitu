@@ -2,12 +2,17 @@ import { describe, expect, it, vi } from 'vitest'
 import { clock, contains, decorate, newLayer } from './decorations'
 
 describe('photo overlay', () => {
-  it.each([0, 48, 100])('keeps glyphs opaque with a %i percent background', (opacity) => {
+  it.each([
+    { opacity: 0, color: null, expected: '#12111c' },
+    { opacity: 48, color: '#2845c3', expected: '#2845c3' },
+    { opacity: 100, color: '#ff458d', expected: '#ff458d' },
+  ])('keeps glyphs opaque with a $opacity percent background', ({ opacity, color, expected }) => {
     const stack: number[] = []
     const backgrounds: number[] = []
     const glyphs: number[] = []
     const ctx = {
       globalAlpha: 1,
+      fillStyle: '',
       save() {
         stack.push(this.globalAlpha)
       },
@@ -22,9 +27,11 @@ describe('photo overlay', () => {
       roundRect: vi.fn(),
       measureText: (value: string) => ({ width: value.length * 12 }),
       fill() {
+        expect(this.fillStyle).toBe(expected)
         backgrounds.push(this.globalAlpha)
       },
       fillText() {
+        expect(this.fillStyle).toBe('#ffffff')
         glyphs.push(this.globalAlpha)
       },
     }
@@ -32,6 +39,7 @@ describe('photo overlay', () => {
     const layer = newLayer(1, 'text', 'Hẹn nhau ở\nHà Nội')
     layer.style = 'label'
     layer.backgroundOpacity = opacity
+    layer.backgroundColor = color
     const boxes = decorate(canvas, 800, 1000, [layer, newLayer(2, 'text', ' ')])
     expect(boxes).toHaveLength(1)
     expect(backgrounds).toEqual([opacity / 100, opacity / 100])

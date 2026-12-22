@@ -414,8 +414,8 @@ function editLayer(layer: Layer) {
   activeId.value = layer.id
   tool.value = layer.kind === 'text' ? 'text' : 'sticker'
   textTransform.selected.value = true
-  if (layer.kind === 'text')
-    void nextTick(() => document.getElementById('photo-text')?.focus({ preventScroll: true }))
+  // Selecting an existing layer is for positioning and styling, not typing.
+  document.getElementById('photo-text')?.blur()
 }
 function cleanDrafts() {
   if (layers.value.some((l) => !l.text.trim()))
@@ -431,6 +431,8 @@ function addLayer(kind: LayerKind, text = '', icon = '') {
     ) ?? 0.5
   layers.value.push(layer)
   editLayer(layer)
+  if (kind === 'text' && !compact.value && navigator.maxTouchPoints === 0)
+    void nextTick(() => document.getElementById('photo-text')?.focus({ preventScroll: true }))
 }
 function chooseSticker() {
   cleanDrafts()
@@ -450,7 +452,10 @@ function bringForward() {
   if (layer) layers.value = [...layers.value.filter((l) => l !== layer), layer]
 }
 function returnToLayer() {
-  const layer = [...layers.value].reverse().find((l) => l.kind === 'text')
+  const layer =
+    current.value?.kind === 'text'
+      ? current.value
+      : [...layers.value].reverse().find((l) => l.kind === 'text')
   if (layer) editLayer(layer)
   else addLayer('text')
 }
@@ -564,7 +569,6 @@ const {
     } else if (tool.value === 'text' && current.value && !current.value.text) {
       current.value.x = x
       current.value.y = y
-      document.getElementById('photo-text')?.focus({ preventScroll: true })
     }
   },
   (delta) => {
