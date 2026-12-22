@@ -2,29 +2,19 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref, nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useTextTransform, clampTextSize } from './useTextTransform'
-import type { Decorations, TextBounds } from '../utils/decorations'
+import { newLayer, type TextBounds } from '../utils/decorations'
 
 describe('direct text transforms', () => {
   async function setup() {
-    const text = reactive<Decorations>({
-      text: 'Đà Lạt',
-      font: 'classic',
-      style: 'plain',
-      color: '#fffaf4',
-      align: 'center',
-      opacity: 100,
-      size: 6,
-      x: 0.5,
-      y: 0.5,
-    })
+    const text = reactive({ ...newLayer(1, 'text', 'Đà Lạt'), size: 6 })
     const canvas = ref<HTMLCanvasElement>()
-    const bounds = ref<TextBounds>({ x: 50, y: 50, width: 100, height: 100 })
+    const bounds = ref<TextBounds[]>([{ id: 1, angle: 0, x: 50, y: 50, width: 100, height: 100 }])
     const editable = ref(true)
     let transform: ReturnType<typeof useTextTransform>
     const wrapper = mount(
       defineComponent({
         setup() {
-          transform = useTextTransform(canvas, bounds, text, editable)
+          transform = useTextTransform(canvas, bounds, ref([text]), ref(1), editable, vi.fn())
           return () => h('canvas', { ref: canvas, width: 200, height: 200 })
         },
       }),
@@ -86,6 +76,19 @@ describe('direct text transforms', () => {
     s.pointer('pointerup', 2, 175, 100)
     s.pointer('pointermove', 1, 75, 100)
     expect(s.text.x).toBeCloseTo(0.625)
+    s.wrapper.unmount()
+  })
+  it('rotates with two fingers and ends the gesture on cancellation', async () => {
+    const s = await setup()
+    s.pointer('pointerdown', 1, 75, 100)
+    s.pointer('pointerdown', 2, 125, 100)
+    s.pointer('pointermove', 2, 75, 150)
+    expect(s.text.angle).toBe(90)
+    expect(s.text.size).toBe(6)
+    expect(s.transform.moving.value).toBe(true)
+    s.pointer('pointercancel', 2, 75, 150)
+    s.pointer('pointercancel', 1, 75, 100)
+    expect(s.transform.moving.value).toBe(false)
     s.wrapper.unmount()
   })
   it('wheel scales only over text, prevents browser scroll and cleans up on disable/unmount', async () => {

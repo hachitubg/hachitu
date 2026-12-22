@@ -12,7 +12,7 @@ Thư viện thực: [evanw/glfx.js](https://github.com/evanw/glfx.js), MIT. Bả
 
 Nút **Hiệu ứng** mở 32 preset có chỉnh mức/cỡ/tâm, tìm kiếm không dấu và nhóm Phong cảnh, Hoài niệm, Chất chơi, Biến dạng, Nghệ thuật, Ánh sáng. Gồm tilt-shift, triangle blur, zoom blur, vignette, sepia, noise, dot screen, ink, color halftone, hexagonal pixelate, swirl, bulge/pinch, Lens Blur, Edge Work, Vibrance và Curves. Các bản in hai màu, âm bản, solarize, cross-process và phác thảo là recipe tham số cho bộ lọc upstream; không phải 32 thuật toán độc lập. Lens Blur luôn để brightness = 0 để tránh lỗi trên GPU thiếu texture float. Không có hiệu ứng thời tiết động (mưa/tuyết) hoặc AI sinh ảnh trong bản này. Hạt film dùng nhiễu ngẫu nhiên upstream nên vị trí hạt có thể khác giữa preview và ảnh xuất.
 
-**Làm nét** (trên điện thoại chọn **Thêm → Làm nét ảnh**) dùng `unsharpMask`, có độ nét/bán kính và `denoise` trước hiệu ứng. Không phải super-resolution hoặc phục hồi ảnh AI. Chỉ hỗ trợ ảnh tĩnh trong Studio, không tác động camera/video. Hiệu ứng, giảm nhiễu và làm nét dùng một context glfx, một texture tái sử dụng; slider gộp cập nhật qua RAF hiện có. Khi kéo chữ không chạy lại toàn bộ bộ lọc.
+**Làm nét** (chọn **Thêm → Làm nét ảnh**) dùng `unsharpMask`, có độ nét/bán kính và `denoise` trước hiệu ứng. Không phải super-resolution hoặc phục hồi ảnh AI. Chỉ hỗ trợ ảnh tĩnh trong Studio, không tác động camera/video. Hiệu ứng, giảm nhiễu và làm nét dùng một context glfx, một texture tái sử dụng; slider gộp cập nhật qua RAF hiện có. Khi kéo chữ không chạy lại toàn bộ bộ lọc.
 
 Pipeline: màu/LUT + crop/makeup/phông hiện tại → canvas glfx riêng → lớp chữ. Preview vẫn nhìn được toàn ảnh khi mở panel. Xem ảnh gốc tạm bỏ hiệu ứng. Xuất ảnh gọi cùng recipe, scale bán kính theo độ phân giải trước khi ghép chữ. Nếu WebGL lỗi/vượt kích thước hoặc mất context, có báo lỗi/Thử lại; không xuất âm thầm ảnh thiếu hiệu ứng. Texture/context được giải phóng khi rời app; context có thể tạo lại sau lỗi. Bản ảnh gốc trong phiên không bị ghi đè.
 
@@ -33,7 +33,7 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 - Nhập JPEG/PNG/WebP; định dạng khác phụ thuộc khả năng decode của trình duyệt.
 - 0% phải giống ảnh gốc. Màu khi xem trước phải giống màu JPEG xuất.
 - Desktop và mobile: bộ màu cuộn, tỷ lệ ảnh, lưới, bấm xem gốc và input file.
-- Camera cần HTTPS hoặc localhost. WebGL cần được bật trên thiết bị.
+- Camera cần HTTPS hoặc localhost. Nếu WebGL bị tắt, app chuyển sang xử lý bằng CPU cho các bộ lọc được hỗ trợ.
 
 ## Chỉnh sửa và video
 
@@ -42,9 +42,10 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 - Hai không gian: Camera chỉ chọn màu và chụp; Studio nhập ảnh/video, màu, chữ và crop.
 - Sau khi chụp, ảnh tự mở trong trình chỉnh sửa. Chuyển giữa Camera/Studio dừng stream khi không dùng và giữ bản chỉnh đang làm.
 - Bảng bộ lọc mở ngay khi nhập ảnh. Camera không áp chữ hay crop từ Studio lên live preview.
-- Chữ tối đa 160 ký tự: 5 font, 3 kiểu (thường/nền/viền), căn lề, cỡ chữ, màu tùy ý và độ rõ 0–100%.
-- Kéo chữ trực tiếp trên ảnh sau khi đóng bảng chỉnh sửa. Tọa độ chuẩn hóa theo khung và giữ nguyên khi xuất.
-- Cùng hàm vẽ chữ được dùng cho preview và file xuất. Tạm bỏ giao diện địa điểm theo phạm vi hiện tại.
+- Thêm nhiều lớp chữ, mỗi lớp tối đa 180 ký tự, 7 phông, căn lề, màu và kiểu thường/nền/viền. Độ mờ chỉ áp dụng cho nền từng dòng.
+- Chạm để sửa, kéo để di chuyển, xoay và đổi cỡ bằng hai ngón hoặc tay nắm. Các lớp dùng chung hàm vẽ khi xem trước và xuất ảnh.
+- Sticker gồm giờ tại lúc chèn, địa điểm, thời tiết và emoji. Có thể nhập tay ngoại tuyến. Khi bấm tìm kiếm, app gửi tên địa điểm tới Open-Meteo Geocoding. Tra thời tiết dùng Open-Meteo Forecast với tọa độ làm tròn 2 chữ số thập phân. Chỉ yêu cầu vị trí thiết bị khi người dùng bấm nút vị trí.
+- Trên iPhone/iPad, bấm **Lưu** rồi chọn **Lưu hình ảnh** trong bảng chia sẻ. Nếu không chia sẻ được, nhấn giữ ảnh trong hộp thoại lưu. Android và máy tính dùng mục Tải xuống. Trình duyệt không xác nhận ảnh đã vào album.
 - Video nhập tối đa 60 giây, 120 MB. Xuất real-time ở 24 fps bằng canvas.captureStream + MediaRecorder.
 - Video xuất KHÔNG CÓ ÂM THANH, giao diện thông báo rõ. Ưu tiên MP4, fallback WebM tùy trình duyệt.
 - Xuất video cần giữ trang ở foreground. Có nút hủy; đổi tab sẽ hủy xuất và giải phóng track.

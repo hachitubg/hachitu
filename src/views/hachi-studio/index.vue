@@ -18,7 +18,6 @@ import {
 import { Icon } from '@iconify/vue'
 import {
   useUserMedia,
-  useRafFn,
   useObjectUrl,
   useEventListener,
   useDocumentVisibility,
@@ -27,14 +26,17 @@ import {
   useTimeoutFn,
 } from '@vueuse/core'
 import { groups, looks } from './data/looks'
-import { demoScene, dispose, render } from './utils/renderer'
-import { decorate, textFonts, loadTextFont } from './utils/decorations'
+import { demoScene, dispose, render, snapshot } from './utils/renderer'
+import ImageSave from './components/ImageSave.vue'
+import LayerEditor from './components/LayerEditor.vue'
+import StickerPicker from './components/StickerPicker.vue'
+import { decorate, newLayer, loadTextFont } from './utils/decorations'
 import { useTextTransform } from './composables/useTextTransform'
 import { usePhotoEffects } from './composables/usePhotoEffects'
 import { defaultEffects, hasEffects } from './utils/effects'
 import PhotoEffectsPanel from './components/PhotoEffectsPanel.vue'
 import './assets/fonts.css'
-import type { Decorations, TextBounds } from './utils/decorations'
+import type { Layer, LayerKind, TextBounds } from './utils/decorations'
 import { useMakeup } from './composables/useMakeup'
 import { colorControls, NEUTRAL_COLOR } from './utils/color'
 import type { ColorAdjustments } from './utils/color'
@@ -85,7 +87,8 @@ const frameStyle = computed(() => {
   const width = Math.min(stageWidth.value, stageHeight.value * ratio.value)
   return { width: `${width}px`, height: `${width / ratio.value}px` }
 })
-const textBounds = shallowRef<TextBounds>()
+const textBounds = shallowRef<TextBounds[]>([])
+const saver = ref<InstanceType<typeof ImageSave>>()
 const picker = ref<HTMLInputElement>()
 const selected = ref(looks[0]!)
 const activeLut = shallowRef<LutTexture>()
@@ -321,6 +324,7 @@ type Tool =
   | 'color'
   | 'crop'
   | 'text'
+  | 'sticker'
   | 'makeup'
   | 'background'
   | 'erase'
@@ -333,17 +337,18 @@ const tools = [
   ['color', 'Bộ lọc', 'palette'],
   ['adjust', 'Điều chỉnh', 'sliders-horizontal'],
   ['crop', 'Cắt', 'crop'],
-  ['text', 'Chữ', 'edit-3'],
+  ['text', 'Chữ', 'type'],
+  ['sticker', 'Sticker', 'sticker'],
   ['effects', 'Hiệu ứng', 'wand-sparkles'],
   ['makeup', 'Làm đẹp', 'sparkles'],
-  ['sharpen', 'Làm nét', 'focus'],
   ['tools', 'Thêm', 'ellipsis'],
 ] as const
 const titles: Record<Tool, string> = {
   color: 'Bộ lọc',
   adjust: 'Điều chỉnh',
   crop: 'Cắt ảnh',
-  text: 'Thêm chữ',
+  text: 'Chữ',
+  sticker: 'Sticker',
   effects: 'Hiệu ứng',
   sharpen: 'Làm nét ảnh',
   makeup: 'Làm đẹp',
@@ -380,48 +385,96 @@ const makeupEffect = computed(() =>
 )
 const makeupReady = computed(() => makeup.status.value === 'ready')
 const framing = reactive({ zoom: 1, x: 0, y: 0 })
-const decorations = reactive<Decorations>({
-  text: '',
-  color: '#fffaf4',
-  font: 'classic',
-  style: 'plain',
-  align: 'center',
-  opacity: 100,
-  x: 0.5,
-  y: 0.72,
-  size: 6,
-})
+const layers = ref<Layer[]>([])
+const activeId = ref(0)
+let nextId = 0
+const current = computed(() => layers.value.find((l) => l.id === activeId.value))
+const hasLayers = computed(() => layers.value.some((l) => l.text.trim()))
 const textEditable = computed(
   () =>
     area.value === 'studio' &&
-    !!decorations.text.trim() &&
+    hasLayers.value &&
     !cropEditing.value &&
     !eraseMode.value &&
     !comparing.value &&
     !recording.value &&
-    !saving.value &&
-    (!tool.value || tool.value === 'text'),
+    !batchOpen.value &&
+    !collageOpen.value &&
+    (!tool.value || tool.value === 'text' || tool.value === 'sticker'),
 )
-const textTransform = useTextTransform(overlay, textBounds, decorations, textEditable)
-const fontLoading = ref(false)
-let fontRequest = 0
+const textTransform = useTextTransform(
+  overlay,
+  textBounds,
+  layers,
+  activeId,
+  computed(() => textEditable.value && !saving.value),
+  editLayer,
+)
+function editLayer(layer: Layer) {
+  activeId.value = layer.id
+  tool.value = layer.kind === 'text' ? 'text' : 'sticker'
+  textTransform.selected.value = true
+  if (layer.kind === 'text')
+    void nextTick(() => document.getElementById('photo-text')?.focus({ preventScroll: true }))
+}
+function cleanDrafts() {
+  if (layers.value.some((l) => !l.text.trim()))
+    layers.value = layers.value.filter((l) => l.text.trim())
+}
+function addLayer(kind: LayerKind, text = '', icon = '') {
+  cleanDrafts()
+  const layer = newLayer(++nextId, kind, text, icon)
+  const slots = [0.5, 0.68, 0.32, 0.82, 0.18]
+  layer.y =
+    slots.find((y) =>
+      layers.value.every((l) => Math.abs(l.y - y) > 0.1 || Math.abs(l.x - 0.5) > 0.25),
+    ) ?? 0.5
+  layers.value.push(layer)
+  editLayer(layer)
+}
+function chooseSticker() {
+  cleanDrafts()
+  activeId.value = 0
+  textTransform.selected.value = false
+}
+function removeLayer() {
+  const index = layers.value.findIndex((l) => l.id === activeId.value)
+  if (index < 0) return
+  layers.value.splice(index, 1)
+  activeId.value = 0
+  textTransform.reset()
+  if (tool.value === 'text') closeSheet()
+}
+function bringForward() {
+  const layer = current.value
+  if (layer) layers.value = [...layers.value.filter((l) => l !== layer), layer]
+}
+function returnToLayer() {
+  const layer = [...layers.value].reverse().find((l) => l.kind === 'text')
+  if (layer) editLayer(layer)
+  else addLayer('text')
+}
 watch(
-  () => decorations.font,
-  async (id) => {
-    const request = ++fontRequest
-    fontLoading.value = true
+  () => [...new Set(layers.value.map((l) => l.font))].join(','),
+  async (ids) => {
+    if (!ids) return
     try {
-      await loadTextFont(id)
+      await Promise.all(ids.split(',').map(loadTextFont))
     } catch {
-      notice.value = 'Chưa tải được font. Hãy kiểm tra kết nối và chọn lại font.'
-    } finally {
-      if (request === fontRequest) {
-        fontLoading.value = false
-        previewDirty = true
-      }
+      notice.value = 'Chưa tải được phông. Hãy kiểm tra kết nối và chọn lại phông.'
     }
+    if (!disposed) queueDraw(true)
   },
 )
+const keyboardHeight = ref<number>()
+function fitKeyboard() {
+  const viewport = window.visualViewport
+  keyboardHeight.value =
+    viewport && compact.value && viewport.scale === 1 && viewport.height < innerHeight - 90
+      ? Math.round(viewport.height)
+      : undefined
+}
+useEventListener(window.visualViewport, 'resize', fitKeyboard)
 const recording = ref(false)
 const clipPlaying = ref(false)
 const clipTime = ref(0)
@@ -508,10 +561,10 @@ const {
     if (focusEffect.value) {
       effectSettings.value.centerX = Math.round(x * 100)
       effectSettings.value.centerY = Math.round(y * 100)
-    } else if (tool.value === 'text' && compact.value) {
-      decorations.x = x
-      decorations.y = y
-      if (!decorations.text) document.getElementById('photo-text')?.focus()
+    } else if (tool.value === 'text' && current.value && !current.value.text) {
+      current.value.x = x
+      current.value.y = y
+      document.getElementById('photo-text')?.focus({ preventScroll: true })
     }
   },
   (delta) => {
@@ -526,7 +579,7 @@ const {
 useEventListener(stage, 'pointerdown', () => {
   remainder = 0
 })
-watch([ratio, stageWidth, stageHeight], resetPreview)
+watch([ratio, stageWidth, stageHeight, cropEditing, area, mode], resetPreview)
 watch(compact, () => {
   pinned.value = false
 })
@@ -602,6 +655,40 @@ function readyToEdit() {
   clearHistory()
 }
 
+// Use a lighter preview during continuous adjustments. The saved file always
+// uses the full export path, even before the final preview is drawn.
+const scrubbing = ref(false)
+const { start: settle } = useTimeoutFn(
+  () => {
+    scrubbing.value = false
+  },
+  150,
+  { immediate: false },
+)
+function quickPreview() {
+  if (mode.value !== 'photo' || tool.value === 'text' || tool.value === 'sticker') return
+  scrubbing.value = true
+  settle()
+}
+useEventListener(sheet, 'input', (e: Event) => {
+  if (e.target instanceof HTMLInputElement && e.target.type === 'range') quickPreview()
+})
+watch(
+  [sliding, framing],
+  () => {
+    if (sliding.value || cropEditing.value) quickPreview()
+  },
+  { deep: true },
+)
+function drawLayers() {
+  if (!canvas.value || !overlay.value) return
+  textBounds.value = decorate(
+    overlay.value,
+    canvas.value.width,
+    canvas.value.height,
+    comparing.value || area.value === 'camera' ? [] : layers.value,
+  )
+}
 function draw() {
   const source =
     mode.value === 'camera'
@@ -622,7 +709,13 @@ function draw() {
       selected.value,
       comparing.value ? 0 : strength.value / 100,
       ratio.value,
-      mode.value === 'photo' ? 1280 : 720,
+      mode.value === 'photo'
+        ? scrubbing.value || sliding.value
+          ? compact.value
+            ? 640
+            : 896
+          : 1280
+        : 720,
       mode.value === 'camera' ? facing.value === 'user' : photoMirrored.value,
       area.value === 'camera' ? { zoom: 1, x: 0, y: 0 } : framing,
       area.value === 'studio' && mode.value === 'photo' && !comparing.value
@@ -640,13 +733,7 @@ function draw() {
       effectsCanvas.value &&
       photoEffects.apply(canvas.value, effectsCanvas.value, effectSettings.value)
     )
-    if (overlay.value)
-      textBounds.value = decorate(
-        overlay.value,
-        canvas.value.width,
-        canvas.value.height,
-        comparing.value || area.value === 'camera' ? { ...decorations, text: '' } : decorations,
-      )
+    drawLayers()
     if (overlay.value && eraseMode.value && eraseMask.value && !comparing.value) {
       const ctx = overlay.value.getContext('2d')!
       const cx =
@@ -685,46 +772,33 @@ function draw() {
 }
 
 let lastFrame = 0
+let scheduled = 0
 let previewDirty = false
-let textDirty = false
-watch(
-  decorations,
-  () => {
-    if (eraseMode.value) previewDirty = true
-    else textDirty = true
-  },
-  { deep: true },
+const live = computed(
+  () =>
+    mode.value === 'camera' || (mode.value === 'video' && (clipPlaying.value || recording.value)),
 )
-useRafFn(({ timestamp }) => {
-  if (visibility.value !== 'visible' || collageOpen.value) return
-  if (previewDirty) {
-    previewDirty = false
-    textDirty = false
-    lastFrame = timestamp
-    draw()
-    return
-  }
-  if (textDirty && canvas.value && overlay.value) {
-    textDirty = false
-    textBounds.value = decorate(
-      overlay.value,
-      canvas.value.width,
-      canvas.value.height,
-      comparing.value || area.value === 'camera' ? { ...decorations, text: '' } : decorations,
-    )
-  }
-  if (
-    !['camera', 'video'].includes(mode.value) ||
-    (mode.value === 'video' && !clipPlaying.value && !recording.value) ||
-    timestamp - lastFrame < (recording.value ? 40 : 65)
-  )
-    return
-  lastFrame = timestamp
-  draw()
-})
+function queueDraw(layersOnly = false) {
+  if (!layersOnly || eraseMode.value) previewDirty = true
+  if (scheduled || disposed || visibility.value !== 'visible' || collageOpen.value) return
+  scheduled = requestAnimationFrame((timestamp) => {
+    scheduled = 0
+    if (disposed || visibility.value !== 'visible' || collageOpen.value) return
+    if (previewDirty || (live.value && timestamp - lastFrame >= (recording.value ? 40 : 65))) {
+      previewDirty = false
+      lastFrame = timestamp
+      draw()
+    } else if (!live.value) drawLayers()
+    if (live.value) queueDraw(true)
+  })
+}
+watch(layers, () => queueDraw(true), { deep: true })
+watch([visibility, live, collageOpen], () => queueDraw())
 watch(
   [
     selected,
+    scrubbing,
+    sliding,
     strength,
     ratio,
     comparing,
@@ -742,7 +816,7 @@ watch(
     photoEffects.error,
   ],
   () => {
-    previewDirty = true
+    queueDraw()
   },
   { flush: 'post', deep: true },
 )
@@ -767,10 +841,14 @@ function resetEdits() {
   resetColor()
   makeup.reset()
   Object.assign(framing, { zoom: 1, x: 0, y: 0 })
-  Object.assign(decorations, { text: '', x: 0.5, y: 0.72 })
+  layers.value = []
+  activeId.value = 0
+  textTransform.reset()
 }
 
 function closeSheet() {
+  cleanDrafts()
+  textTransform.reset()
   tool.value = null
 }
 function switchArea(next: 'camera' | 'studio') {
@@ -820,7 +898,10 @@ function openTool(next: Tool) {
     beginCrop()
     return
   }
+  cleanDrafts()
   tool.value = next
+  if (next === 'text') returnToLayer()
+  if (next === 'sticker') chooseSticker()
   if (next === 'effects' || next === 'sharpen') void photoEffects.start()
   if (next === 'background') blurEnabled.value = false
   if (next === 'blur') {
@@ -900,7 +981,7 @@ function applyErase() {
       0,
     )
     eraseUndo.value = [...eraseUndo.value.slice(-1), source]
-    still.value = input
+    still.value = snapshot(input)
     clearErase()
     notice.value = 'Đã xóa. Có thể Hoàn tác nếu chưa ưng ý.'
   }
@@ -945,7 +1026,7 @@ function paintErase(event: PointerEvent) {
   ctx.fill()
   erasePoint = point
   eraseHasMask.value = true
-  draw()
+  queueDraw()
 }
 function retryMakeup() {
   if (still.value && mode.value === 'photo') void makeup.detect(still.value)
@@ -957,10 +1038,6 @@ watch(tool, async () => {
 function resetCrop() {
   if (cropEditing.value) setCropRatio(sourceAspect(), 'original')
   Object.assign(framing, { zoom: 1, x: 0, y: 0 })
-}
-function deleteText() {
-  decorations.text = ''
-  closeSheet()
 }
 function saveMedia() {
   if (lutLoading.value) return
@@ -1119,6 +1196,7 @@ useEventListener(clip, 'play', () => {
 useEventListener(clip, 'pause', () => {
   clipPlaying.value = false
 })
+useEventListener(clip, 'seeked', () => queueDraw())
 useEventListener(clip, 'timeupdate', () => {
   clipTime.value = clip.value?.currentTime ?? 0
 })
@@ -1181,7 +1259,7 @@ function capture() {
   raw.width = Math.round(source.videoWidth * scale)
   raw.height = Math.round(source.videoHeight * scale)
   raw.getContext('2d')?.drawImage(source, 0, 0, raw.width, raw.height)
-  still.value = raw
+  still.value = snapshot(raw)
   resetEdits()
   studioMode.value = 'photo'
   freshCapture.value = true
@@ -1240,7 +1318,7 @@ watch(uploadUrl, async (url) => {
     resetEdits()
     selected.value = looks[0]!
     strength.value = 100
-    still.value = raw
+    still.value = snapshot(raw)
     ratio.value = raw.width / raw.height
     preserveAlpha.value = upload.value?.type === 'image/png'
     photoMirrored.value = false
@@ -1345,10 +1423,10 @@ async function encodePhoto(file?: File, options?: BatchOptions) {
     )
       throw new Error('Chưa áp dụng được hiệu ứng. Hãy thử lại hoặc tắt hiệu ứng rồi lưu ảnh.')
   } else ctx.drawImage(exportCanvas, 0, 0)
-  if ((master || options?.text) && decorations.text) {
-    await loadTextFont(decorations.font)
+  if ((master || options?.text) && hasLayers.value) {
+    await Promise.all([...new Set(layers.value.map((l) => l.font))].map(loadTextFont))
     await document.fonts.ready
-    decorate(exportOverlay, output.width, output.height, decorations)
+    decorate(exportOverlay, output.width, output.height, layers.value)
     ctx.drawImage(exportOverlay, 0, 0)
   }
   const transparent = file
@@ -1368,23 +1446,22 @@ async function encodePhoto(file?: File, options?: BatchOptions) {
 
 async function savePhoto() {
   if (!still.value || mode.value !== 'photo' || saving.value) return
+  const selection = textTransform.selected.value
   saving.value = true
   error.value = ''
   try {
     const blob = await encodePhoto()
-    const transparent = blob.type === 'image/png'
-    downloadBlob.value = blob
-    await nextTick()
-    if (!downloadUrl.value) throw new Error('Không thể tải ảnh.')
-    const link = document.createElement('a')
-    link.href = downloadUrl.value
-    link.download = `HACHI-${selected.value.id}-${Date.now()}.${transparent ? 'png' : 'jpg'}`
-    link.click()
-    notice.value = 'Ảnh đã sẵn sàng trong mục tải xuống của trình duyệt.'
+    if (!saver.value || disposed) return
+    notice.value = ''
+    await saver.value.save(
+      blob,
+      `HACHI-${selected.value.id}-${Date.now()}.${blob.type === 'image/png' ? 'png' : 'jpg'}`,
+    )
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Không thể lưu ảnh.'
   } finally {
     saving.value = false
+    textTransform.selected.value = selection
   }
 }
 
@@ -1396,7 +1473,7 @@ const edits = computed(() =>
     adjustments,
     framing,
     ratio: ratio.value,
-    decorations,
+    layers: layers.value.filter((l) => l.text.trim()),
     effects: effectSettings.value,
     makeup: makeup.settings,
     background: background.enabled.value,
@@ -1409,35 +1486,44 @@ const history = ref<string[]>([])
 const cursor = ref(-1)
 let lastChange = 0
 let lastControl: Element | null = null
+watch(textTransform.moving, (moving) => {
+  if (moving) lastControl = null
+  else if (current.value && (tool.value === 'text' || tool.value === 'sticker'))
+    tool.value = current.value.kind === 'text' ? 'text' : 'sticker'
+})
 function clearHistory() {
   history.value = [edits.value]
   cursor.value = 0
   lastControl = null
 }
-watch([edits, cropEditing, sliding], ([state]) => {
-  if (
-    area.value !== 'studio' ||
-    welcome.value ||
-    cropEditing.value ||
-    sliding.value ||
-    history.value[cursor.value] === state
-  )
-    return
-  comparing.value = false
-  const active = document.activeElement
-  const now = performance.now()
-  const merge =
-    active?.matches('input,textarea') &&
-    active === lastControl &&
-    now - lastChange < 550 &&
-    cursor.value > 0
-  history.value.splice(cursor.value + (merge ? 0 : 1))
-  history.value.push(state)
-  if (history.value.length > 40) history.value.shift()
-  cursor.value = history.value.length - 1
-  lastControl = active
-  lastChange = now
-})
+watch(
+  [() => (textTransform.moving.value ? null : edits.value), cropEditing, sliding],
+  ([state]) => {
+    if (
+      area.value !== 'studio' ||
+      welcome.value ||
+      !state ||
+      cropEditing.value ||
+      sliding.value ||
+      history.value[cursor.value] === state
+    )
+      return
+    comparing.value = false
+    const active = document.activeElement
+    const now = performance.now()
+    const merge =
+      active?.matches('input,textarea') &&
+      active === lastControl &&
+      now - lastChange < 550 &&
+      cursor.value > 0
+    history.value.splice(cursor.value + (merge ? 0 : 1))
+    history.value.push(state)
+    if (history.value.length > 40) history.value.shift()
+    cursor.value = history.value.length - 1
+    lastControl = active
+    lastChange = now
+  },
+)
 function travel(direction: 1 | -1) {
   const saved = history.value[cursor.value + direction]
   if (!saved || locked.value) return
@@ -1449,7 +1535,13 @@ function travel(direction: 1 | -1) {
   Object.assign(adjustments, state.adjustments)
   Object.assign(framing, state.framing)
   ratio.value = state.ratio
-  Object.assign(decorations, state.decorations)
+  layers.value = state.layers
+  const restored = current.value ?? layers.value[layers.value.length - 1]
+  activeId.value = restored?.id ?? 0
+  textTransform.reset()
+  if (tool.value === 'text' || tool.value === 'sticker') {
+    tool.value = restored ? (restored.kind === 'text' ? 'text' : 'sticker') : null
+  }
   effectSettings.value = state.effects
   Object.assign(makeup.settings, state.makeup)
   background.enabled.value = state.background
@@ -1469,6 +1561,16 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
   const typing =
     event.target instanceof Element &&
     event.target.closest('input:not([type=range]),textarea,[contenteditable]')
+  if (
+    !typing &&
+    !locked.value &&
+    textTransform.selected.value &&
+    (event.key === 'Delete' || event.key === 'Backspace')
+  ) {
+    event.preventDefault()
+    removeLayer()
+    return
+  }
   if ((event.ctrlKey || event.metaKey) && !typing && !locked.value) {
     const key = event.key.toLowerCase()
     if (key === 'o') {
@@ -1517,7 +1619,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 
 onMounted(() => {
   demo.value = demoScene()
-  previewDirty = true
+  queueDraw()
 })
 // Only render thumbnails near the visible part of the strip. A single GPU job
 // runs at a time so dragging a slider or changing categories stays responsive.
@@ -1537,6 +1639,7 @@ watch(
     reduced.width = Math.max(1, Math.round(w * scale))
     reduced.height = Math.max(1, Math.round(h * scale))
     reduced.getContext('2d')?.drawImage(source, 0, 0, reduced.width, reduced.height)
+    snapshot(reduced)
     const thumb = document.createElement('canvas')
     const queue = new Set<string>()
     let stopped = false
@@ -1602,6 +1705,7 @@ onScopeDispose(() => {
   eraseVersion++
   eraser?.terminate()
   disposed = true
+  cancelAnimationFrame(scheduled)
   importVersion++
   stop()
   stopRecording(true)
@@ -1614,10 +1718,11 @@ onScopeDispose(() => {
 
 <template>
   <div class="studio-app font-body">
+    <ImageSave ref="saver" @notice="notice = $event" />
     <BatchPhotos
       v-if="batchOpen"
       :render-photo="encodePhoto"
-      :has-text="!!decorations.text"
+      :has-text="hasLayers"
       :has-effect="effectsEnabled"
       :has-crop="ratio !== sourceAspect() || framing.zoom !== 1"
       :look="selected.id === 'original' ? 'Gốc' : selected.name"
@@ -1627,6 +1732,15 @@ onScopeDispose(() => {
     <div
       v-show="!collageOpen"
       class="workspace"
+      :style="
+        keyboardHeight
+          ? {
+              height: keyboardHeight + 'px',
+              '--keyboard-panel': Math.round(keyboardHeight * 0.46) + 'px',
+            }
+          : undefined
+      "
+      :data-keyboard="!!keyboardHeight"
       :class="{
         editing: !!tool,
         landing: welcome,
@@ -1729,18 +1843,18 @@ onScopeDispose(() => {
             ref="overlay"
             class="text-overlay"
             :class="{
-              draggable: !cropEditing && area === 'studio' && (decorations.text || eraseMode),
+              draggable: textEditable || eraseMode,
             }"
-            aria-label="Chữ trên ảnh, kéo để thay đổi vị trí"
+            aria-label="Chữ và sticker trên ảnh, kéo để thay đổi vị trí"
           />
           <div
-            v-if="textEditable && textTransform.selected.value && textBounds"
+            v-if="textEditable && textTransform.selected.value && textTransform.box.value"
             class="text-selection"
             :style="textTransform.selectionStyle.value"
           >
             <button
               class="text-resize-handle"
-              aria-label="Kéo để phóng to hoặc thu nhỏ chữ"
+              aria-label="Kéo để đổi cỡ và xoay"
               @pointerdown.stop="textTransform.startResize"
               @keydown.up.prevent="textTransform.resizeBy(1.1)"
               @keydown.down.prevent="textTransform.resizeBy(1 / 1.1)"
@@ -1748,6 +1862,14 @@ onScopeDispose(() => {
               @keydown.left.prevent="textTransform.resizeBy(1 / 1.1)"
             >
               <Icon icon="lucide:move-diagonal-2" class="size-4" />
+            </button>
+            <button
+              class="remove-layer"
+              aria-label="Xóa lớp đang chọn"
+              @pointerdown.stop
+              @click.stop="removeLayer"
+            >
+              <Icon icon="lucide:x" width="16" />
             </button>
           </div>
           <video ref="video" muted playsinline class="hidden-video" aria-hidden="true" />
@@ -1911,12 +2033,9 @@ onScopeDispose(() => {
             :class="'tool-' + key"
             :aria-pressed="
               tool === key ||
-              (key === 'tools' && ['blur', 'background', 'erase'].includes(tool || ''))
+              (key === 'tools' && ['sharpen', 'blur', 'background', 'erase'].includes(tool || ''))
             "
-            :disabled="
-              locked ||
-              (mode !== 'photo' && (key === 'makeup' || key === 'effects' || key === 'sharpen'))
-            "
+            :disabled="locked || (mode !== 'photo' && (key === 'makeup' || key === 'effects'))"
             @click="openTool(key)"
           >
             <Icon :icon="'lucide:' + icon" width="21" /><span>{{ label }}</span>
@@ -2034,7 +2153,7 @@ onScopeDispose(() => {
       >
         <div class="sheet-top">
           <button
-            v-if="['crop', 'background', 'erase', 'blur'].includes(tool || '')"
+            v-if="['crop', 'background', 'erase', 'blur', 'sharpen'].includes(tool || '')"
             class="tools-back"
             aria-label="Về Công cụ"
             @click="openTool('tools')"
@@ -2065,11 +2184,7 @@ onScopeDispose(() => {
                 <Icon icon="lucide:sparkles" class="size-6" /><strong>Làm đẹp</strong
                 ><span>Chỉnh da, môi và má</span>
               </button>
-              <button
-                class="extra-mobile"
-                :disabled="mode !== 'photo'"
-                @click="openTool('sharpen')"
-              >
+              <button :disabled="mode !== 'photo'" @click="openTool('sharpen')">
                 <Icon icon="lucide:focus" class="size-6" /><strong>Làm nét ảnh</strong
                 ><span>Tăng chi tiết và giảm nhiễu</span>
               </button>
@@ -2436,117 +2551,18 @@ onScopeDispose(() => {
             </details>
           </template>
 
-          <template v-if="tool === 'text'">
-            <textarea
-              id="photo-text"
-              v-model="decorations.text"
-              aria-label="Chữ trên ảnh"
-              maxlength="160"
-              rows="2"
-              placeholder="Viết điều bạn muốn nhớ…"
-              class="text-entry"
+          <template v-if="tool === 'text' || tool === 'sticker'">
+            <LayerEditor
+              v-if="current"
+              :key="current.id"
+              :model-value="current"
+              :layers="layers"
+              @remove="removeLayer"
+              @front="bringForward"
+              @select="editLayer"
+              @add="tool === 'text' ? addLayer('text') : chooseSticker()"
             />
-            <div class="font-strip" aria-label="Kiểu font chữ">
-              <button
-                v-for="font in textFonts"
-                :key="font.id"
-                :style="{ fontFamily: font.family, fontWeight: font.weight }"
-                :class="{ active: decorations.font === font.id }"
-                :aria-pressed="decorations.font === font.id"
-                @click="decorations.font = font.id"
-              >
-                {{ font.name }}
-              </button>
-            </div>
-            <div class="text-options">
-              <div class="style-choices" aria-label="Kiểu hiển thị chữ">
-                <button
-                  v-for="item in [
-                    { id: 'plain', label: 'Thường' },
-                    { id: 'label', label: 'Nền' },
-                    { id: 'outline', label: 'Viền' },
-                  ] as const"
-                  :key="item.id"
-                  :class="{ active: decorations.style === item.id }"
-                  :aria-pressed="decorations.style === item.id"
-                  @click="decorations.style = item.id"
-                >
-                  {{ item.label }}
-                </button>
-              </div>
-              <div class="align-choices">
-                <button
-                  v-for="align in ['left', 'center', 'right'] as const"
-                  :key="align"
-                  :aria-label="
-                    align === 'left' ? 'Căn trái' : align === 'right' ? 'Căn phải' : 'Căn giữa'
-                  "
-                  :aria-pressed="decorations.align === align"
-                  :class="{ active: decorations.align === align }"
-                  @click="decorations.align = align"
-                >
-                  <Icon :icon="'lucide:align-' + align" class="size-4" />
-                </button>
-              </div>
-            </div>
-            <div class="color-swatches" aria-label="Màu chữ">
-              <button
-                v-for="color in [
-                  { hex: '#fffaf4', name: 'Trắng kem' },
-                  { hex: '#2f241f', name: 'Đen nâu' },
-                  { hex: '#d9654f', name: 'Coral' },
-                  { hex: '#f5ce7a', name: 'Vàng' },
-                  { hex: '#3f7ea6', name: 'Xanh trời' },
-                  { hex: '#bd6c45', name: 'Màu đất' },
-                ]"
-                :key="color.hex"
-                :style="{ background: color.hex }"
-                :class="{ active: decorations.color === color.hex }"
-                :aria-label="color.name"
-                :aria-pressed="decorations.color === color.hex"
-                @click="decorations.color = color.hex"
-              /><label class="custom-color" aria-label="Màu tùy chọn"
-                ><Icon icon="lucide:plus" class="size-4" /><input
-                  v-model="decorations.color"
-                  type="color"
-                  aria-label="Chọn màu chữ tùy ý"
-              /></label>
-            </div>
-            <div class="text-sliders">
-              <div>
-                <label class="slider-label" for="text-size"
-                  >Cỡ chữ <span>{{ decorations.size.toFixed(1) }}</span></label
-                ><input
-                  id="text-size"
-                  v-model.number="decorations.size"
-                  type="range"
-                  min="3"
-                  max="40"
-                  step=".1"
-                />
-              </div>
-              <div>
-                <label class="slider-label" for="text-opacity"
-                  >Độ rõ <span>{{ decorations.opacity }}%</span></label
-                ><input
-                  id="text-opacity"
-                  v-model.number="decorations.opacity"
-                  type="range"
-                  min="0"
-                  max="100"
-                />
-              </div>
-            </div>
-            <div class="text-bottom">
-              <span>{{
-                fontLoading
-                  ? 'Đang tải font…'
-                  : 'Chạm chữ để kéo · Kéo nút góc / chụm 2 ngón để đổi cỡ · Lăn chuột trên chữ để zoom'
-              }}</span
-              ><button class="delete-text" :disabled="!decorations.text" @click="deleteText">
-                <Icon icon="lucide:trash-2" class="size-4" />Xóa chữ
-              </button>
-            </div>
+            <StickerPicker v-else-if="tool === 'sticker'" @add="addLayer" />
           </template>
         </div>
       </aside>
@@ -2967,15 +2983,30 @@ onScopeDispose(() => {
 }
 .text-selection {
   position: absolute;
+  border-radius: 8px;
   border: 1px dashed #fff;
   outline: 1px solid #2f241f88;
   pointer-events: none;
   z-index: 3;
 }
-.text-resize-handle {
+.remove-layer {
   position: absolute;
-  right: -16px;
-  bottom: -16px;
+  top: -16px;
+  left: -16px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  background: #171524df;
+  pointer-events: auto;
+}
+.text-resize-handle {
+  border-radius: 50%;
+  position: absolute;
+  right: -21px;
+  bottom: -21px;
   width: 32px;
   height: 32px;
   display: grid;
@@ -3111,8 +3142,7 @@ onScopeDispose(() => {
   padding: 0 18px max(18px, env(safe-area-inset-bottom));
 }
 .collection-tabs,
-.film-strip,
-.font-strip {
+.film-strip {
   display: flex;
   gap: 8px;
   overflow-x: auto;
@@ -3120,8 +3150,7 @@ onScopeDispose(() => {
   padding: 4px 2px 12px;
 }
 .collection-tabs::-webkit-scrollbar,
-.film-strip::-webkit-scrollbar,
-.font-strip::-webkit-scrollbar {
+.film-strip::-webkit-scrollbar {
   display: none;
 }
 .collection-tabs button {
@@ -3183,121 +3212,6 @@ input[type='range'] {
   height: 30px;
   accent-color: var(--color-accent-coral);
   cursor: pointer;
-}
-.text-entry {
-  width: 100%;
-  resize: vertical;
-  max-height: 130px;
-  min-height: 65px;
-  border: 1px solid var(--color-border-default);
-  background: var(--color-bg-deep);
-  padding: 12px;
-  font-size: 16px;
-  outline-color: var(--color-accent-coral);
-  margin-bottom: 12px;
-}
-.font-strip button {
-  flex-shrink: 0;
-  min-height: 42px;
-  padding: 8px 12px;
-  font-size: 13px;
-  border: 1px solid var(--color-border-default);
-}
-.font-strip button.active {
-  border-color: var(--color-accent-coral);
-  color: var(--color-accent-coral);
-  background: var(--color-bg-elevated);
-}
-.text-options {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.style-choices,
-.align-choices {
-  display: flex;
-  gap: 3px;
-}
-.style-choices button,
-.align-choices button {
-  min-height: 38px;
-  min-width: 34px;
-  padding: 8px;
-  font-size: 12px;
-  border: 1px solid var(--color-border-default);
-}
-.align-choices button {
-  display: grid;
-  place-items: center;
-}
-.style-choices button.active,
-.align-choices button.active {
-  background: var(--color-bg-elevated);
-  color: var(--color-accent-coral);
-  border-color: var(--color-accent-coral);
-}
-.color-swatches {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 2px 12px;
-}
-.color-swatches > button {
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 50%;
-}
-.color-swatches > button.active {
-  outline: 2px solid var(--color-accent-coral);
-  outline-offset: 3px;
-}
-.custom-color {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--color-border-default);
-  border-radius: 50%;
-  overflow: hidden;
-}
-.custom-color input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-}
-.text-sliders {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-.text-bottom,
-.crop-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--color-text-dim);
-}
-.delete-text,
-.crop-bottom button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 40px;
-  padding: 8px;
-  color: var(--color-accent-coral);
-  font-size: 12px;
 }
 .ratio-choices {
   display: flex;
