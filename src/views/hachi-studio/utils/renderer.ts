@@ -4,8 +4,11 @@ import { NEUTRAL_COLOR } from './color'
 import type { ColorAdjustments } from './color'
 import type { BackgroundEffect } from '../composables/useBackground'
 import type { LutTexture } from './lut'
+import { renderSoftware } from './software'
 
 interface Renderer {
+  surface: HTMLCanvasElement
+  limit: number
   gl: WebGLRenderingContext
   program: WebGLProgram
   texture: WebGLTexture
@@ -17,7 +20,7 @@ interface Renderer {
   lastLut?: HTMLImageElement
   lastImage?: HTMLImageElement
 }
-const renderers = new WeakMap<HTMLCanvasElement, Renderer>()
+const renderers = new WeakMap<HTMLCanvasElement, Renderer | null>()
 const vertex = `attribute vec2 position; varying vec2 uv;
 void main(){uv=(position+1.0)*0.5;gl_Position=vec4(position,0.0,1.0);}`
 const fragment = `precision highp float;
@@ -111,14 +114,24 @@ void main(){
   gl_FragColor=vec4(outputColor,alpha);
 }`
 
-function createRenderer(canvas: HTMLCanvasElement): Renderer {
+function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   const gl = canvas.getContext('webgl', {
-    preserveDrawingBuffer: true,
+    preserveDrawingBuffer: false,
+    depth: false,
+    antialias: false,
     alpha: true,
     premultipliedAlpha: false,
   })
-  if (!gl)
-    throw new Error('Trình duyệt chưa hỗ trợ xử lý màu. Hãy thử Safari hoặc Chrome mới nhất.')
+  if (!gl) return null
+  try {
+    return initialize(gl, canvas)
+  } catch {
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return null
+  }
+}
+
+function initialize(gl: WebGLRenderingContext, surface: HTMLCanvasElement): Renderer {
   const program = gl.createProgram()
   const texture = gl.createTexture()
   if (!program || !texture) throw new Error('Không thể khởi tạo bộ xử lý ảnh.')
@@ -214,9 +227,8 @@ function createRenderer(canvas: HTMLCanvasElement): Renderer {
   )
   gl.uniform1i(gl.getUniformLocation(program, 'colorLut'), 3)
   gl.activeTexture(gl.TEXTURE0)
-  const renderer = { gl, program, texture, maskTexture, backgroundTexture, lutTexture }
-  renderers.set(canvas, renderer)
-  return renderer
+  const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
+  return { surface, limit, gl, program, texture, maskTexture, backgroundTexture, lutTexture }
 }
 
 export function render(
@@ -245,15 +257,89 @@ export function render(
       : source instanceof HTMLImageElement
         ? source.naturalHeight
         : source.height
-  if (!width || !height) return
-  const renderer = renderers.get(canvas) ?? createRenderer(canvas)
-  const { gl, program } = renderer
-  const w = Math.round(size * Math.min(1, ratio))
-  const h = Math.round(size / Math.max(1, ratio))
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w
-    canvas.height = h
+  if (!width || !height) throw new Error('Ảnh chưa sẵn sàng.')
+  const w = Math.max(1, Math.round(size * Math.min(1, ratio)))
+  const h = Math.max(1, Math.round(size / Math.max(1, ratio)))
+  if (canvas.width !== w) canvas.width = w
+  if (canvas.height !== h) canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Không thể tạo khung ảnh.')
+
+  const sourceRatio = width / height
+  const zoom = Math.max(1, framing.zoom)
+  const cropX = Math.min(1, ratio / sourceRatio) / zoom
+  const cropY = Math.min(1, sourceRatio / ratio) / zoom
+  const offsetX = (Math.max(-1, Math.min(1, framing.x)) * (1 - cropX)) / 2
+  const offsetY = (Math.max(-1, Math.min(1, framing.y)) * (1 - cropY)) / 2
+  const frame = { width, height, cropX, cropY, offsetX, offsetY, mirror }
+
+  // A canvas cannot switch from WebGL to 2D. Keep the last completed frame
+  // on the output even if the GPU context disappears while the editor is idle.
+  let renderer = renderers.get(canvas)
+  try {
+    if (renderer === undefined) {
+      renderer = createRenderer(document.createElement('canvas'))
+      renderers.set(canvas, renderer)
+    }
+    if (renderer && Math.max(w, h, width, height) <= renderer.limit) {
+      const { surface, gl } = renderer
+      if (!gl.isContextLost()) {
+        if (surface.width !== w) surface.width = w
+        if (surface.height !== h) surface.height = h
+        drawGpu(renderer, source, frame, look, strength, adjustments, makeup, background, lut)
+        if (
+          gl.getError() === gl.NO_ERROR &&
+          !gl.isContextLost() &&
+          gl.drawingBufferWidth === w &&
+          gl.drawingBufferHeight === h
+        ) {
+          ctx.save()
+          try {
+            ctx.globalCompositeOperation = 'copy'
+            ctx.drawImage(surface, 0, 0)
+          } finally {
+            ctx.restore()
+          }
+          if (!gl.isContextLost()) return
+        }
+      }
+      dispose(canvas)
+      renderers.set(canvas, null)
+    }
+  } catch {
+    // Drivers may throw on allocation, texture upload or canvas readback.
+    dispose(canvas)
+    renderers.set(canvas, null)
   }
+  renderSoftware(ctx, source, frame, look, strength, adjustments, makeup, background, lut)
+}
+
+export interface Frame {
+  width: number
+  height: number
+  cropX: number
+  cropY: number
+  offsetX: number
+  offsetY: number
+  mirror: boolean
+}
+
+function drawGpu(
+  renderer: Renderer,
+  source: HTMLCanvasElement | HTMLVideoElement | HTMLImageElement,
+  { width, height, cropX, cropY, offsetX, offsetY, mirror }: Frame,
+  look: Look,
+  strength: number,
+  adjustments: ColorAdjustments,
+  makeup?: MakeupEffect,
+  background?: BackgroundEffect,
+  lut?: LutTexture,
+) {
+  const {
+    gl,
+    program,
+    surface: { width: w, height: h },
+  } = renderer
   gl.viewport(0, 0, w, h)
   gl.useProgram(program)
   gl.uniform3f(
@@ -353,16 +439,8 @@ export function render(
     renderer.lastMask = makeup.face.mask
     gl.activeTexture(gl.TEXTURE0)
   }
-  const sourceRatio = width / height
-  const zoom = Math.max(1, framing.zoom)
-  const cropX = Math.min(1, ratio / sourceRatio) / zoom
-  const cropY = Math.min(1, sourceRatio / ratio) / zoom
   gl.uniform2f(gl.getUniformLocation(program, 'crop'), cropX, cropY)
-  gl.uniform2f(
-    gl.getUniformLocation(program, 'offset'),
-    (Math.max(-1, Math.min(1, framing.x)) * (1 - cropX)) / 2,
-    (-Math.max(-1, Math.min(1, framing.y)) * (1 - cropY)) / 2,
-  )
+  gl.uniform2f(gl.getUniformLocation(program, 'offset'), offsetX, -offsetY)
   gl.uniform1f(gl.getUniformLocation(program, 'mirror'), mirror ? 1 : 0)
   gl.uniform4f(
     gl.getUniformLocation(program, 'grade'),

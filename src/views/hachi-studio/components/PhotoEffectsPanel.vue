@@ -51,7 +51,7 @@ function reset() {
       <p>{{ error }}</p>
       <button @click="$emit('retry')">Thử lại</button><button @click="reset">Tắt toàn bộ</button>
     </div>
-    <template v-if="!sharpenOnly">
+    <template v-if="!sharpenOnly && !error && !loading">
       <label class="effects-search"
         >{{ effectPresets.length - 1 }} hiệu ứng · Tìm kiếm<input
           v-model="search"
@@ -127,7 +127,7 @@ function reset() {
         </button>
       </div>
     </template>
-    <details :open="sharpenOnly" class="effects-sharpen">
+    <details v-if="!error && !loading" :open="sharpenOnly" class="effects-sharpen">
       <summary><Icon icon="lucide:focus" />Làm nét ảnh</summary>
       <p>
         Tăng độ rõ bằng Unsharp Mask. Không phải AI khôi phục ảnh; chỉnh vừa phải để tránh viền sáng
@@ -164,7 +164,9 @@ function reset() {
         Nét nhẹ</button
       ><button @click="settings = { ...settings, sharpness: 0, denoise: 0 }">Tắt làm nét</button>
     </details>
-    <button class="effects-reset" @click="reset">Đặt lại hiệu ứng & làm nét</button>
+    <button v-if="!error && !loading" class="effects-reset" @click="reset">
+      Đặt lại hiệu ứng & làm nét
+    </button>
     <a href="/hachi-studio/vendor/glfx/LICENSE.txt" target="_blank" rel="noopener noreferrer"
       >Hiệu ứng & Unsharp Mask: glfx.js · Evan Wallace · MIT</a
     >

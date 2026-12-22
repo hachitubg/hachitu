@@ -37,7 +37,7 @@ export function usePhotoEffects() {
         return true
       } catch {
         error.value =
-          'Thiết bị chưa chạy được WebGL hiệu ứng. Bạn vẫn có thể chỉnh màu, chữ và crop.'
+          'Hiệu ứng và làm nét nâng cao cần WebGL. Bạn vẫn có thể chỉnh màu, cắt ảnh, thêm chữ và lưu ảnh.'
         return false
       } finally {
         loading.value = false

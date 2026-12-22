@@ -19,7 +19,7 @@ Pipeline: màu/LUT + crop/makeup/phông hiện tại → canvas glfx riêng → 
 Kiểm chứng tự động: `utils/effects.test.ts` kiểm tra toàn bộ preset, tham số hữu hạn, bypass 0%, thứ tự denoise/làm nét và bán kính xuất; kiểm tra GPU/browser vẫn cần trên Safari/Android thật. Các API, quảng cáo, persistence và code demo từ repo không được chạy.
 
 `data/looks.ts` chứa các công thức màu sRGB tự tạo, không sao chép LUT thương mại.
-`utils/renderer.ts` dùng WebGL để áp cùng một shader cho preview, thumbnail và ảnh JPEG xuất.
+`utils/renderer.ts` vẽ WebGL lên canvas riêng rồi chép khung hoàn chỉnh sang Canvas 2D. Nếu WebGL không khả dụng, lỗi shader, mất context hoặc ảnh vượt giới hạn GPU, `utils/software.ts` xử lý bằng CPU cho cả xem trước, ảnh thu nhỏ và xuất ảnh (kể cả ZIP). Phóng to để xem không đổi khung xuất. Các phép làm mịn, bóp mặt, làm nét và mờ nền dùng tọa độ ảnh đầu ra trên CPU nên chi tiết có thể khác GPU. Hiệu ứng glfx và làm nét nâng cao vẫn cần WebGL. Khi chúng không khả dụng, hãy thử lại hoặc tắt hiệu ứng đang bật trước khi lưu.
 Preset điều chỉnh exposure, contrast, saturation, warmth, tint và lifted blacks (fade).
 Ảnh thu nhỏ của bộ lọc dùng bản giảm kích thước của ảnh đang chỉnh. Khi chụp hoặc mở video, ứng dụng dùng cảnh minh họa.
 
