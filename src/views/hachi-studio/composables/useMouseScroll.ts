@@ -10,8 +10,15 @@ export function useMouseScroll(root: Ref<HTMLElement | undefined>) {
     suppressClick = false
     if (event.pointerType !== 'mouse' || event.button !== 0 || !(event.target instanceof Element))
       return
-    const element = event.target.closest<HTMLElement>('.film-strip,.collection-tabs,.layout-strip')
-    if (!element || element.scrollWidth <= element.clientWidth) return
+    const element = event.target.closest<HTMLElement>(
+      '.film-strip,.collection-tabs,.layout-strip,.strip',
+    )
+    if (
+      !element ||
+      event.target.closest('label,input') ||
+      element.scrollWidth <= element.clientWidth
+    )
+      return
     drag = {
       element,
       x: event.clientX,
@@ -24,7 +31,7 @@ export function useMouseScroll(root: Ref<HTMLElement | undefined>) {
   useEventListener(root, 'dragstart', (event: DragEvent) => {
     if (
       event.target instanceof Element &&
-      event.target.closest('.film-strip,.collection-tabs,.layout-strip')
+      event.target.closest('.film-strip,.collection-tabs,.layout-strip,.strip')
     )
       event.preventDefault()
   })

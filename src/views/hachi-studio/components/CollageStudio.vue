@@ -1,13 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { Icon } from '@iconify/vue'
-import {
-  useElementSize,
-  useEventListener,
-  useObjectUrl,
-  useUserMedia,
-  useRafFn,
-} from '@vueuse/core'
+import { useElementSize, useEventListener, useUserMedia } from '@vueuse/core'
+import ImageSave from './ImageSave.vue'
 import { collageLayouts } from '../data/collage'
 import type { FrameCell } from '../data/collage'
 import { frameRect, sourceRect, frameDividers, resizeFrames } from '../utils/collage'
@@ -109,8 +104,7 @@ const { start, stop } = useUserMedia({
   })),
   autoSwitch: false,
 })
-const download = shallowRef<Blob>()
-const downloadUrl = useObjectUrl(download)
+const saver = ref<InstanceType<typeof ImageSave>>()
 let disposed = false
 let cameraVersion = 0
 let importVersion = 0
@@ -148,20 +142,20 @@ function drawPreviews() {
     ctx.drawImage(image, crop.x, crop.y, crop.w, crop.h, 0, 0, target.width, target.height)
   })
 }
-let previewDirty = true
-useRafFn(() => {
-  if (previewDirty) {
-    previewDirty = false
+let frame = 0
+function schedulePreviews() {
+  if (frame) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
     drawPreviews()
-  }
+  })
+}
+watch([images, framing, cellRects], schedulePreviews, {
+  deep: true,
+  flush: 'post',
+  immediate: true,
 })
-watch(
-  [images, framing, cellRects],
-  () => {
-    previewDirty = true
-  },
-  { deep: true, flush: 'post' },
-)
+onScopeDispose(() => cancelAnimationFrame(frame))
 watch(layoutId, () => {
   resetLayout()
   pointers.clear()
@@ -416,15 +410,10 @@ async function save() {
     const blob = await new Promise<Blob | null>((resolve) =>
       target.toBlob(resolve, 'image/jpeg', 0.95),
     )
-    if (!blob || disposed) return
-    download.value = blob
-    await nextTick()
-    if (!downloadUrl.value) return
-    const link = document.createElement('a')
-    link.href = downloadUrl.value
-    link.download = `HACHI-collage-${Date.now()}.jpg`
-    link.click()
-    message.value = 'Đã lưu ảnh ghép. Ảnh chỉ được xử lý trên thiết bị.'
+    if (disposed) return
+    if (!blob || !saver.value) throw Error()
+    message.value = ''
+    await saver.value.save(blob, `HACHI-collage-${Date.now()}.jpg`)
   } catch {
     error.value = 'Không lưu được ảnh. Hãy thử lại.'
   } finally {
@@ -447,6 +436,7 @@ onScopeDispose(() => {
 
 <template>
   <section ref="root" class="collage-studio">
+    <ImageSave ref="saver" @notice="message = $event" />
     <header>
       <button aria-label="Quay lại Studio" @click="exit"><Icon icon="lucide:arrow-left" /></button>
       <h2>

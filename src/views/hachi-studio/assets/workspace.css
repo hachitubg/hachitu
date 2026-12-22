@@ -177,8 +177,7 @@
   font-size: 14px;
 }
 .collection-tabs,
-.film-strip,
-.font-strip {
+.film-strip {
   padding: 4px 4px 8px;
 }
 .collection-tabs button {
@@ -307,7 +306,6 @@ input[type='range'] {
     padding: 0 5px;
     gap: 2px;
   }
-  .editor-sheet .text-entry,
   .recipe-form input {
     font-size: 16px;
   }
@@ -482,14 +480,13 @@ input[type='range'] {
   }
 }
 @media (max-width: 899px), (max-height: 550px) {
-  .workspace .tool-shortcuts button.tool-makeup,
-  .workspace .tool-shortcuts button.tool-sharpen {
+  .workspace .tool-shortcuts button.tool-makeup {
     display: none;
   }
   .workspace .tool-shortcuts,
   .workspace:not(.editing) .tool-shortcuts {
     display: grid;
-    grid-template-columns: 1fr 1.35fr 0.8fr 0.8fr 1.25fr 0.9fr;
+    grid-template-columns: 1fr 1.4fr 0.7fr 0.7fr 1fr 1.27fr 0.86fr;
     gap: 0;
   }
   .workspace .tool-shortcuts button {
@@ -720,11 +717,6 @@ input[type='range'] {
   .makeup-note {
     display: none;
   }
-  .sheet-content[data-tool='text'] .text-entry {
-    min-height: 44px;
-    height: 46px;
-    padding: 10px;
-  }
   .app-top .desktop-extra {
     display: none;
   }
@@ -766,5 +758,25 @@ input[type='range'] {
   }
   .workspace .preview-actions {
     gap: 4px;
+  }
+}
+.workspace[data-keyboard='true'] .camera-dock:not(.special),
+.workspace[data-keyboard='true'] .preview-actions,
+.workspace[data-keyboard='true'] .text-selection {
+  display: none;
+}
+@media (max-width: 600px) {
+  .workspace:not(.shooting) .editor-sheet[data-panel='text'] {
+    height: auto;
+    max-height: min(40dvh, 290px);
+  }
+  .workspace[data-keyboard='true']:not(.shooting) .editor-sheet {
+    height: auto;
+    max-height: min(var(--keyboard-panel), 215px);
+  }
+}
+@media (max-width: 360px) {
+  .workspace .tool-shortcuts button {
+    font-size: 9.5px;
   }
 }

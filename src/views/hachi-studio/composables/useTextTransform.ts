@@ -1,139 +1,178 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onScopeDispose } from 'vue'
 import type { Ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
-import type { Decorations, TextBounds } from '../utils/decorations'
+import { contains, type Layer, type TextBounds } from '../utils/decorations'
 
 export const clampTextSize = (size: number) => Math.max(1, Math.min(40, size))
 type Point = { x: number; y: number }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+const angle = (a: Point, b: Point) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+const unit = (n: number) => Math.max(0, Math.min(1, n))
 
 export function useTextTransform(
   canvas: Ref<HTMLCanvasElement | undefined>,
-  bounds: Ref<TextBounds | undefined>,
-  text: Decorations,
+  bounds: Ref<TextBounds[]>,
+  layers: Ref<Layer[]>,
+  active: Ref<number>,
   editable: Ref<boolean>,
+  edit: (layer: Layer) => void,
 ) {
   const selected = ref(false)
+  const moving = ref(false)
+  const current = computed(() => layers.value.find((l) => l.id === active.value))
+  const box = computed(() => bounds.value.find((b) => b.id === active.value))
   const pointers = new Map<number, Point>()
-  let resize = false
-  let origin:
-    | { point: Point; distance: number; x: number; y: number; size: number; center: Point }
-    | undefined
+  let handle = false,
+    moved = false
+  let endWheel: ReturnType<typeof setTimeout> | undefined
   const selectionStyle = computed(() => {
-    const box = bounds.value,
+    const b = box.value,
       el = canvas.value
-    if (!box || !el) return {}
+    if (!b || !el) return {}
     return {
-      left: `${(100 * box.x) / el.width}%`,
-      top: `${(100 * box.y) / el.height}%`,
-      width: `${(100 * box.width) / el.width}%`,
-      height: `${(100 * box.height) / el.height}%`,
+      left: (100 * b.x) / el.width + '%',
+      top: (100 * b.y) / el.height + '%',
+      width: (100 * b.width) / el.width + '%',
+      height: (100 * b.height) / el.height + '%',
+      transform: 'rotate(' + b.angle + 'deg)',
     }
   })
   function hit(event: PointerEvent | WheelEvent) {
-    const el = canvas.value,
-      box = bounds.value
-    if (!el || !box) return false
+    const el = canvas.value
+    if (!el) return
     const rect = el.getBoundingClientRect()
-    const x = ((event.clientX - rect.left) * el.width) / rect.width
-    const y = ((event.clientY - rect.top) * el.height) / rect.height
-    return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
+    const scale = el.width / rect.width
+    const x = (event.clientX - rect.left) * scale,
+      y = ((event.clientY - rect.top) * el.height) / rect.height
+    for (let i = bounds.value.length - 1; i >= 0; i--) {
+      const b = bounds.value[i]!
+      if (contains(b, x, y, 5 * scale)) return b.id
+    }
   }
-  function rebase() {
+  function base() {
     const el = canvas.value,
-      box = bounds.value,
-      points = [...pointers.values()]
-    if (!el || !box || !points[0]) {
-      origin = undefined
-      return
-    }
+      b = box.value,
+      layer = current.value
+    const [a, c] = pointers.values()
+    if (!el || !layer || !b || !a) return
     const rect = el.getBoundingClientRect()
-    const center = {
-      x: rect.left + ((box.x + box.width / 2) * rect.width) / el.width,
-      y: rect.top + ((box.y + box.height / 2) * rect.height) / el.height,
-    }
-    origin = {
-      point: points[1] ? midpoint(points[0], points[1]) : points[0],
-      distance: Math.max(
-        8,
-        resize ? distance(points[0], center) : points[1] ? distance(points[0], points[1]) : 0,
-      ),
-      x: text.x,
-      y: text.y,
-      size: text.size,
+    const x = (b.x + b.width / 2) / el.width,
+      y = (b.y + b.height / 2) / el.height
+    const center = { x: rect.left + x * rect.width, y: rect.top + y * rect.height }
+    return {
+      rect,
       center,
+      point: c ? midpoint(a, c) : a,
+      x: moved && !handle ? layer.x : x,
+      y: moved && !handle ? layer.y : y,
+      size: layer.size,
+      rotation: layer.angle,
+      distance: Math.max(8, c ? distance(a, c) : distance(center, a)),
+      angle: c ? angle(a, c) : angle(center, a),
     }
   }
-  function start(event: PointerEvent, handle = false) {
-    if (!editable.value || !canvas.value || (event.pointerType === 'mouse' && event.button !== 0))
-      return
-    if (!handle && !pointers.size && !hit(event)) {
-      selected.value = false
-      return
+  let origin: ReturnType<typeof base>
+  function start(e: PointerEvent, resize = false) {
+    const el = canvas.value
+    if (!editable.value || !el || e.button !== 0 || pointers.size >= 2) return
+    if (!pointers.size) {
+      const id = resize ? active.value : hit(e)
+      if (id === undefined) {
+        selected.value = false
+        return
+      }
+      active.value = id
+      handle = resize
+      moved = resize
+    } else {
+      moved = true
+      handle = false
     }
-    if (pointers.size >= 2) return
+    clearTimeout(endWheel)
     selected.value = true
-    resize = handle || resize
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    canvas.value.setPointerCapture(event.pointerId)
-    rebase()
-    event.preventDefault()
+    moving.value = true
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    el.setPointerCapture(e.pointerId)
+    origin = base()
+    e.preventDefault()
   }
-  useEventListener(canvas, 'pointerdown', (event) => start(event))
-  useEventListener(canvas, 'pointermove', (event: PointerEvent) => {
-    if (!editable.value || !pointers.has(event.pointerId) || !origin || !canvas.value) return
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    const [a, b] = [...pointers.values()]
+  useEventListener(canvas, 'pointerdown', (e) => start(e))
+  useEventListener(canvas, 'pointermove', (e: PointerEvent) => {
+    const layer = current.value
+    if (!layer || !origin || !pointers.has(e.pointerId)) return
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const [a, b] = pointers.values()
     if (!a) return
-    const rect = canvas.value.getBoundingClientRect()
-    if (resize || b)
-      text.size = clampTextSize(
-        (origin.size * (resize ? distance(a, origin.center) : distance(a, b!))) / origin.distance,
-      )
-    if (!resize) {
-      const point = b ? midpoint(a, b) : a
-      text.x = Math.max(0, Math.min(1, origin.x + (point.x - origin.point.x) / rect.width))
-      text.y = Math.max(0, Math.min(1, origin.y + (point.y - origin.point.y) / rect.height))
+    if (!moved && distance(a, origin.point) < 3) return
+    moved = true
+    if (handle || b) {
+      const dist = b ? distance(a, b) : distance(origin.center, a)
+      const rotation = origin.rotation + (b ? angle(a, b) : angle(origin.center, a)) - origin.angle
+      layer.size = clampTextSize((origin.size * dist) / origin.distance)
+      const snap = Math.round(rotation / 90) * 90
+      layer.angle = (((Math.abs(rotation - snap) < 2 ? snap : rotation) + 540) % 360) - 180
     }
-    event.preventDefault()
+    if (!handle) {
+      const point = b ? midpoint(a, b) : a
+      layer.x = unit(origin.x + (point.x - origin.point.x) / origin.rect.width)
+      layer.y = unit(origin.y + (point.y - origin.point.y) / origin.rect.height)
+    }
+    e.preventDefault()
   })
   useEventListener(
     canvas,
     ['pointerup', 'pointercancel', 'lostpointercapture'],
     (event: PointerEvent) => {
       if (!pointers.delete(event.pointerId)) return
-      resize = false
-      rebase()
+      origin = base()
+      if (pointers.size) return
+      moving.value = false
+      if (event.type === 'pointerup' && !moved && current.value) edit(current.value)
     },
   )
+  function resizeBy(factor: number) {
+    const layer = current.value
+    if (layer) layer.size = clampTextSize(layer.size * factor)
+  }
   useEventListener(
     canvas,
     'wheel',
-    (event: WheelEvent) => {
-      if (!editable.value || !hit(event)) return
+    (e: WheelEvent) => {
+      if (!editable.value || pointers.size) return
+      const id = hit(e)
+      if (id === undefined) return
+      active.value = id
       selected.value = true
-      text.size = clampTextSize(
-        text.size * Math.exp(-Math.max(-120, Math.min(120, event.deltaY)) * 0.003),
-      )
-      event.preventDefault()
+      moving.value = true
+      clearTimeout(endWheel)
+      endWheel = setTimeout(() => {
+        moving.value = false
+      }, 180)
+      resizeBy(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.003))
+      e.preventDefault()
     },
     { passive: false },
   )
-  watch(editable, (value) => {
-    if (!value) {
-      pointers.clear()
-      origin = undefined
-      resize = false
-      selected.value = false
-    }
+  function reset() {
+    clearTimeout(endWheel)
+    pointers.clear()
+    origin = undefined
+    moving.value = false
+    selected.value = false
+  }
+  watch(editable, (v) => {
+    if (!v) reset()
   })
+  useEventListener(window, 'blur', reset)
+  onScopeDispose(reset)
   return {
     selected,
+    box,
+    moving,
     selectionStyle,
-    startResize: (event: PointerEvent) => start(event, true),
-    resizeBy: (factor: number) => {
-      text.size = clampTextSize(text.size * factor)
-    },
+    startResize: (e: PointerEvent) => start(e, true),
+    resizeBy,
+    reset,
   }
 }

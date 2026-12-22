@@ -138,7 +138,8 @@ export function usePhotoPreview(
       if (!points.size && zoom.value < 1.025) reset()
     },
   )
-  watch(enabled, reset)
+  // A temporary lock (e.g. saving) should not change the view.
+  watch(enabled, cancel)
   useEventListener(window, 'blur', cancel)
   useEventListener(document, 'visibilitychange', cancel)
   useEventListener(window, 'resize', reset)

@@ -130,7 +130,7 @@ async function process() {
         ><input v-model="options.crop" type="checkbox" />Dùng cùng tỷ lệ cắt và vị trí khung</label
       >
       <label v-if="hasText"
-        ><input v-model="options.text" type="checkbox" />Thêm cùng nội dung chữ</label
+        ><input v-model="options.text" type="checkbox" />Thêm cùng chữ và sticker</label
       >
       <label
         ><input v-model="options.includeMaster" type="checkbox" />Đưa cả ảnh đang chỉnh vào

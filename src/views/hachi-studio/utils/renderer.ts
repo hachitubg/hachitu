@@ -18,7 +18,13 @@ interface Renderer {
   lastBackground?: HTMLCanvasElement
   lutTexture: WebGLTexture
   lastLut?: HTMLImageElement
-  lastImage?: HTMLImageElement
+  lastImage?: HTMLImageElement | HTMLCanvasElement
+}
+// Only canvases whose pixels are finalized can skip texture uploads.
+const snapshots = new WeakSet<HTMLCanvasElement>()
+export function snapshot(canvas: HTMLCanvasElement) {
+  snapshots.add(canvas)
+  return canvas
 }
 const renderers = new WeakMap<HTMLCanvasElement, Renderer | null>()
 const vertex = `attribute vec2 position; varying vec2 uv;
@@ -399,9 +405,12 @@ function drawGpu(
   gl.activeTexture(gl.TEXTURE0)
   gl.bindTexture(gl.TEXTURE_2D, renderer.texture)
   // Imported images are immutable; sliders only change uniforms, not texture pixels.
-  if (!(source instanceof HTMLImageElement) || renderer.lastImage !== source) {
+  const immutable =
+    source instanceof HTMLImageElement ||
+    (source instanceof HTMLCanvasElement && snapshots.has(source))
+  if (!immutable || renderer.lastImage !== source) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
-    renderer.lastImage = source instanceof HTMLImageElement ? source : undefined
+    renderer.lastImage = immutable ? source : undefined
   }
   const settings = makeup?.settings
   const enabled = !!settings?.enabled && !!makeup
