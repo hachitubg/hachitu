@@ -1337,18 +1337,19 @@ async function encodePhoto(file?: File, options?: BatchOptions) {
   output.width = exportCanvas.width
   output.height = exportCanvas.height
   const ctx = output.getContext('2d')
+  if (!ctx) throw new Error('Không đủ bộ nhớ để xuất ảnh. Hãy thử ảnh nhỏ hơn.')
   if (effectsEnabled.value && (master || options?.effects)) {
     if (
       !(await photoEffects.start()) ||
       !photoEffects.apply(exportCanvas, output, effectSettings.value)
     )
       throw new Error('Chưa áp dụng được hiệu ứng. Hãy thử lại hoặc tắt hiệu ứng rồi lưu ảnh.')
-  } else ctx?.drawImage(exportCanvas, 0, 0)
+  } else ctx.drawImage(exportCanvas, 0, 0)
   if ((master || options?.text) && decorations.text) {
     await loadTextFont(decorations.font)
     await document.fonts.ready
     decorate(exportOverlay, output.width, output.height, decorations)
-    ctx?.drawImage(exportOverlay, 0, 0)
+    ctx.drawImage(exportOverlay, 0, 0)
   }
   const transparent = file
     ? file.type === 'image/png' || file.type === 'image/webp'
