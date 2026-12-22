@@ -12,6 +12,7 @@ export function usePhotoPreview(
   enabled: Ref<boolean>,
   tap: (x: number, y: number) => void,
   slide: (delta: number) => void,
+  allowSlide: Ref<boolean>,
 ) {
   const zoom = ref(1)
   const sliding = ref(false)
@@ -25,6 +26,7 @@ export function usePhotoPreview(
     multi = false
   let origin: Point = { x: 0, y: 0 }
   let lastDelta = 0
+  let horizontal = false
   function release() {
     clearTimeout(timer)
     holding.value = false
@@ -89,6 +91,7 @@ export function usePhotoPreview(
     stage.value?.setPointerCapture(e.pointerId)
     release()
     multi = points.size > 1
+    horizontal = false
     moved = false
     origin = p
     lastDelta = 0
@@ -111,9 +114,21 @@ export function usePhotoPreview(
     } else {
       if (holding.value || (!moved && distance(origin, p) < 7)) return
       release()
+      if (!moved) {
+        // Lock direction on the first deliberate motion. A vertical swipe
+        // or the remaining finger of a pinch must not change exposure.
+        horizontal = Math.abs(p.x - origin.x) > Math.abs(p.y - origin.y) * 1.35
+      }
       moved = true
       if (zoom.value > 1) move(old, p, zoom.value)
-      else if (!multi && e.pointerType !== 'mouse' && stage.value) {
+      else if (
+        horizontal &&
+        !multi &&
+        allowSlide.value &&
+        e.pointerType !== 'mouse' &&
+        stage.value
+      ) {
+        if (!sliding.value && Math.abs(p.x - origin.x) < 12) return
         const delta = (p.x - origin.x) / stage.value.clientWidth
         sliding.value = true
         slide(delta - lastDelta)

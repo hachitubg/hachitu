@@ -11,6 +11,7 @@ interface Renderer {
   limit: number
   gl: WebGLRenderingContext
   program: WebGLProgram
+  uniforms: ReturnType<typeof shaderUniforms>
   texture: WebGLTexture
   maskTexture: WebGLTexture
   lastMask?: HTMLCanvasElement
@@ -55,16 +56,19 @@ vec3 applyLut(vec3 color){
 void main(){
   vec2 p=(uv-0.5)*crop+0.5+offset;
   p.x=mix(p.x,1.0-p.x,mirror);
-  vec2 left=cheeks.xy; vec2 right=cheeks.zw;
-  vec2 axis=(right-left)/max(length(right-left),0.001);
-  float r=max(reshape.y,0.001);
-  float a=exp(-dot(p-left,p-left)/(r*r));
-  float b=exp(-dot(p-right,p-right)/(r*r));
-  p+=axis*(b-a)*r*reshape.x*0.18;
-  vec3 original=texture2D(image,p).rgb;
-  vec3 mask=texture2D(faceMask,p).rgb;
+  if(reshape.x>0.0){
+    vec2 left=cheeks.xy; vec2 right=cheeks.zw;
+    vec2 axis=(right-left)/max(length(right-left),0.001);
+    float r=max(reshape.y,0.001);
+    float a=exp(-dot(p-left,p-left)/(r*r));
+    float b=exp(-dot(p-right,p-right)/(r*r));
+    p+=axis*(b-a)*r*reshape.x*0.18;
+  }
+  vec4 sourceColor=texture2D(image,p);
+  vec3 original=sourceColor.rgb;
+  vec3 mask=any(greaterThan(beauty,vec4(0.0)))?texture2D(faceMask,p).rgb:vec3(0.0);
   vec3 base=original;
-  float foreground=texture2D(backgroundMask,p).r;
+  float foreground=backgroundMode.x>0.5?texture2D(backgroundMask,p).r:1.0;
   if(backgroundMode.z>0.5 && blurRadius.x>0.0 && foreground<0.999){
     vec3 backgroundSum=vec3(0.0);float backgroundWeights=0.0;
     for(int i=0;i<24;i++){
@@ -114,7 +118,7 @@ void main(){
     graded+=(original-blur)*finish.z*0.7*(backgroundMode.z>0.5?foreground:1.0);
   }
   graded*=1.0-smoothstep(0.22,0.72,length(uv-0.5))*finish.w*0.65;
-  float alpha=(backgroundMode.x>0.5 && backgroundMode.z<0.5?foreground:1.0)*texture2D(image,p).a;
+  float alpha=(backgroundMode.x>0.5 && backgroundMode.z<0.5?foreground:1.0)*sourceColor.a;
   vec3 outputColor=clamp(graded,0.0,1.0);
   if(backgroundMode.y>0.5 && backgroundMode.z<0.5){outputColor=mix(backgroundColor,outputColor,alpha);alpha=1.0;}
   gl_FragColor=vec4(outputColor,alpha);
@@ -233,8 +237,43 @@ function initialize(gl: WebGLRenderingContext, surface: HTMLCanvasElement): Rend
   )
   gl.uniform1i(gl.getUniformLocation(program, 'colorLut'), 3)
   gl.activeTexture(gl.TEXTURE0)
+  const uniforms = shaderUniforms(gl, program)
   const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
-  return { surface, limit, gl, program, texture, maskTexture, backgroundTexture, lutTexture }
+  return {
+    surface,
+    limit,
+    gl,
+    program,
+    uniforms,
+    texture,
+    maskTexture,
+    backgroundTexture,
+    lutTexture,
+  }
+}
+
+function shaderUniforms(gl: WebGLRenderingContext, program: WebGLProgram) {
+  return {
+    lutInfo: gl.getUniformLocation(program, 'lutInfo'),
+    tone: gl.getUniformLocation(program, 'tone'),
+    backgroundMode: gl.getUniformLocation(program, 'backgroundMode'),
+    blurRadius: gl.getUniformLocation(program, 'blurRadius'),
+    backgroundColor: gl.getUniformLocation(program, 'backgroundColor'),
+    adjustment: gl.getUniformLocation(program, 'adjustment'),
+    finish: gl.getUniformLocation(program, 'finish'),
+    texel: gl.getUniformLocation(program, 'texel'),
+    beauty: gl.getUniformLocation(program, 'beauty'),
+    reshape: gl.getUniformLocation(program, 'reshape'),
+    cheeks: gl.getUniformLocation(program, 'cheeks'),
+    pixel: gl.getUniformLocation(program, 'pixel'),
+    lipColor: gl.getUniformLocation(program, 'lipColor'),
+    blushColor: gl.getUniformLocation(program, 'blushColor'),
+    crop: gl.getUniformLocation(program, 'crop'),
+    offset: gl.getUniformLocation(program, 'offset'),
+    mirror: gl.getUniformLocation(program, 'mirror'),
+    grade: gl.getUniformLocation(program, 'grade'),
+    extra: gl.getUniformLocation(program, 'extra'),
+  }
 }
 
 export function render(
@@ -279,6 +318,18 @@ export function render(
   const offsetY = (Math.max(-1, Math.min(1, framing.y)) * (1 - cropY)) / 2
   const frame = { width, height, cropX, cropY, offsetX, offsetY, mirror }
 
+  // Opening a photo or holding to compare needs just a 2D copy. Don't compile
+  // the shader or upload another full-size texture for an ungraded still.
+  if (
+    !(source instanceof HTMLVideoElement) &&
+    (strength === 0 || (look.id === 'original' && !lut)) &&
+    !makeup &&
+    !background &&
+    Object.values(adjustments).every((value) => value === 0)
+  ) {
+    renderSoftware(ctx, source, frame, look, strength, adjustments)
+    return
+  }
   // A canvas cannot switch from WebGL to 2D. Keep the last completed frame
   // on the output even if the GPU context disappears while the editor is idle.
   let renderer = renderers.get(canvas)
@@ -344,21 +395,18 @@ function drawGpu(
   const {
     gl,
     program,
+    uniforms,
     surface: { width: w, height: h },
   } = renderer
   gl.viewport(0, 0, w, h)
   gl.useProgram(program)
   gl.uniform3f(
-    gl.getUniformLocation(program, 'lutInfo'),
+    uniforms.lutInfo,
     lut?.grid ?? 0,
     lut?.image.naturalWidth ?? 1,
     lut?.image.naturalHeight ?? 1,
   )
-  gl.uniform2f(
-    gl.getUniformLocation(program, 'tone'),
-    (adjustments.shadows ?? 0) / 100,
-    (adjustments.highlights ?? 0) / 100,
-  )
+  gl.uniform2f(uniforms.tone, (adjustments.shadows ?? 0) / 100, (adjustments.highlights ?? 0) / 100)
   if (lut && renderer.lastLut !== lut.image) {
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D, renderer.lutTexture)
@@ -366,21 +414,17 @@ function drawGpu(
     renderer.lastLut = lut.image
   }
   gl.uniform3f(
-    gl.getUniformLocation(program, 'backgroundMode'),
+    uniforms.backgroundMode,
     background ? 1 : 0,
     background?.color ? 1 : 0,
     background?.blur !== undefined ? 1 : 0,
   )
   const blurAmount = (Math.max(0, Math.min(100, background?.blur ?? 0)) / 100) * 0.035
-  gl.uniform2f(
-    gl.getUniformLocation(program, 'blurRadius'),
-    blurAmount,
-    (blurAmount * width) / height,
-  )
+  gl.uniform2f(uniforms.blurRadius, blurAmount, (blurAmount * width) / height)
   const backgroundRGB = background?.color
     ? [1, 3, 5].map((i) => parseInt(background.color!.slice(i, i + 2), 16) / 255)
     : [1, 1, 1]
-  gl.uniform3fv(gl.getUniformLocation(program, 'backgroundColor'), backgroundRGB)
+  gl.uniform3fv(uniforms.backgroundColor, backgroundRGB)
   if (background && renderer.lastBackground !== background.mask) {
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D, renderer.backgroundTexture)
@@ -388,20 +432,20 @@ function drawGpu(
     renderer.lastBackground = background.mask
   }
   gl.uniform4f(
-    gl.getUniformLocation(program, 'adjustment'),
+    uniforms.adjustment,
     adjustments.exposure,
     adjustments.contrast / 100,
     adjustments.saturation / 100,
     adjustments.warmth / 100,
   )
   gl.uniform4f(
-    gl.getUniformLocation(program, 'finish'),
+    uniforms.finish,
     adjustments.tint / 100,
     adjustments.fade / 100,
     adjustments.sharpness / 100,
     adjustments.vignette / 100,
   )
-  gl.uniform2f(gl.getUniformLocation(program, 'texel'), 2 / width, 2 / height)
+  gl.uniform2f(uniforms.texel, 2 / width, 2 / height)
   gl.activeTexture(gl.TEXTURE0)
   gl.bindTexture(gl.TEXTURE_2D, renderer.texture)
   // Imported images are immutable; sliders only change uniforms, not texture pixels.
@@ -415,32 +459,21 @@ function drawGpu(
   const settings = makeup?.settings
   const enabled = !!settings?.enabled && !!makeup
   gl.uniform4f(
-    gl.getUniformLocation(program, 'beauty'),
+    uniforms.beauty,
     enabled ? settings.smooth / 100 : 0,
     enabled ? settings.brighten / 100 : 0,
     enabled ? settings.lipstick / 100 : 0,
     enabled ? settings.blush / 100 : 0,
   )
-  gl.uniform2f(
-    gl.getUniformLocation(program, 'reshape'),
-    enabled ? settings.slim / 100 : 0,
-    makeup?.face.radius ?? 0.1,
-  )
-  gl.uniform4fv(gl.getUniformLocation(program, 'cheeks'), makeup?.face.cheeks ?? [0, 0, 0, 0])
+  gl.uniform2f(uniforms.reshape, enabled ? settings.slim / 100 : 0, makeup?.face.radius ?? 0.1)
+  gl.uniform4fv(uniforms.cheeks, makeup?.face.cheeks ?? [0, 0, 0, 0])
   // Radius is defined in source coordinates so the same skin treatment survives export scaling.
   const smoothingRadius = makeup ? Math.max(0.0008, makeup.face.radius * 0.025) : 0
-  gl.uniform2f(
-    gl.getUniformLocation(program, 'pixel'),
-    smoothingRadius,
-    (smoothingRadius * width) / height,
-  )
+  gl.uniform2f(uniforms.pixel, smoothingRadius, (smoothingRadius * width) / height)
   const rgb = (hex: string) =>
     [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255)
-  gl.uniform3fv(gl.getUniformLocation(program, 'lipColor'), rgb(settings?.lipColor ?? '#b6414a'))
-  gl.uniform3fv(
-    gl.getUniformLocation(program, 'blushColor'),
-    rgb(settings?.blushColor ?? '#d87b78'),
-  )
+  gl.uniform3fv(uniforms.lipColor, rgb(settings?.lipColor ?? '#b6414a'))
+  gl.uniform3fv(uniforms.blushColor, rgb(settings?.blushColor ?? '#d87b78'))
   if (enabled && renderer.lastMask !== makeup.face.mask) {
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, renderer.maskTexture)
@@ -448,22 +481,11 @@ function drawGpu(
     renderer.lastMask = makeup.face.mask
     gl.activeTexture(gl.TEXTURE0)
   }
-  gl.uniform2f(gl.getUniformLocation(program, 'crop'), cropX, cropY)
-  gl.uniform2f(gl.getUniformLocation(program, 'offset'), offsetX, -offsetY)
-  gl.uniform1f(gl.getUniformLocation(program, 'mirror'), mirror ? 1 : 0)
-  gl.uniform4f(
-    gl.getUniformLocation(program, 'grade'),
-    look.exposure,
-    look.contrast,
-    look.saturation,
-    look.warmth,
-  )
-  gl.uniform3f(
-    gl.getUniformLocation(program, 'extra'),
-    look.tint,
-    look.fade,
-    Math.max(0, Math.min(1, strength)),
-  )
+  gl.uniform2f(uniforms.crop, cropX, cropY)
+  gl.uniform2f(uniforms.offset, offsetX, -offsetY)
+  gl.uniform1f(uniforms.mirror, mirror ? 1 : 0)
+  gl.uniform4f(uniforms.grade, look.exposure, look.contrast, look.saturation, look.warmth)
+  gl.uniform3f(uniforms.extra, look.tint, look.fade, Math.max(0, Math.min(1, strength)))
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 }
 

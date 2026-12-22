@@ -786,3 +786,136 @@ input[type='range'] {
     font-size: 9.5px;
   }
 }
+
+/* Keep the photo stable when moving between mobile color tools. */
+.loading-mask.loading-color {
+  inset: auto auto 10px 50%;
+  transform: translateX(-50%);
+  background: #191820da;
+  padding: 7px 12px;
+  border-radius: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.compact-panel .preview-actions .finish-panel {
+  color: #ede3ff;
+  font-weight: 700;
+  font-size: 13px;
+  gap: 3px;
+  padding-inline: 6px;
+}
+.workspace.compact-panel:not(.shooting) .editor-sheet {
+  height: min(168px, 38dvh);
+}
+.compact-panel .sheet-content {
+  padding: 0 10px 4px;
+}
+.compact-panel .collection-tabs,
+.compact-panel .grade-picker {
+  position: relative;
+  gap: 6px;
+  padding: 6px 2px 4px;
+  overscroll-behavior-x: contain;
+}
+.compact-panel .collection-tabs button,
+.compact-panel .grade-picker button {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  min-height: 36px;
+}
+.compact-panel .film-strip {
+  padding: 5px 4px 3px;
+  gap: 11px;
+}
+.compact-panel .film-look {
+  flex-basis: 60px;
+  min-width: 0;
+}
+.compact-panel .film-look > div {
+  height: 54px;
+  width: 60px;
+}
+.compact-panel .film-look > span {
+  margin-top: 5px;
+  min-height: 0;
+  max-width: 60px;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 15px;
+}
+.compact-panel .strength-control {
+  position: static;
+  padding: 0 3px;
+}
+.compact-panel .slider-label {
+  display: flex;
+  min-width: 102px;
+  font-size: 12px;
+  margin: 0;
+}
+.compact-panel .strength-control input,
+.compact-panel .grade-control input {
+  height: 40px;
+  flex: 1;
+  min-width: 0;
+}
+.compact-panel .lut-credits {
+  margin-top: 6px;
+  padding: 4px;
+}
+.compact-panel .lut-credits.credits-original {
+  margin: 0;
+  border: 0;
+}
+.compact-panel .lut-credits summary {
+  color: #605775;
+  font-size: 12px;
+  padding: 5px;
+}
+.compact-panel .grade-picker .auto-grade {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #efe8ff;
+  color: #5d34b3;
+}
+.compact-panel .grade-picker .changed::after {
+  content: '';
+  display: inline-block;
+  margin-left: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+.compact-panel .custom-grade > .grade-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.compact-panel .grade-control .slider-label {
+  display: grid;
+  min-width: 72px;
+  max-width: 84px;
+  gap: 2px;
+  white-space: normal;
+}
+.compact-panel .grade-control .slider-label span {
+  font-size: 15px;
+  font-weight: 700;
+}
+.reset-grade {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: #f5f4f9;
+  color: #5d34b3;
+}
+.compact-panel .custom-grade > .done-button {
+  margin-right: 12px;
+  font-size: 12px;
+}
