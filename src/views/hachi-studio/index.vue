@@ -338,7 +338,6 @@ const tools = [
   ['adjust', 'Điều chỉnh', 'sliders-horizontal'],
   ['crop', 'Cắt', 'crop'],
   ['text', 'Chữ', 'type'],
-  ['sticker', 'Sticker', 'sticker'],
   ['effects', 'Hiệu ứng', 'wand-sparkles'],
   ['makeup', 'Làm đẹp', 'sparkles'],
   ['tools', 'Thêm', 'ellipsis'],
@@ -2033,7 +2032,8 @@ onScopeDispose(() => {
             :class="'tool-' + key"
             :aria-pressed="
               tool === key ||
-              (key === 'tools' && ['sharpen', 'blur', 'background', 'erase'].includes(tool || ''))
+              (key === 'tools' &&
+                ['sticker', 'sharpen', 'blur', 'background', 'erase'].includes(tool || ''))
             "
             :disabled="locked || (mode !== 'photo' && (key === 'makeup' || key === 'effects'))"
             @click="openTool(key)"
@@ -2153,7 +2153,9 @@ onScopeDispose(() => {
       >
         <div class="sheet-top">
           <button
-            v-if="['crop', 'background', 'erase', 'blur', 'sharpen'].includes(tool || '')"
+            v-if="
+              ['crop', 'sticker', 'background', 'erase', 'blur', 'sharpen'].includes(tool || '')
+            "
             class="tools-back"
             aria-label="Về Công cụ"
             @click="openTool('tools')"
@@ -2176,13 +2178,17 @@ onScopeDispose(() => {
           />
           <template v-if="tool === 'tools'"
             ><div class="studio-tools-grid">
-              <button :disabled="locked" @click="openCollage">
+              <button class="collage-tool" :disabled="locked" @click="openCollage">
                 <Icon icon="lucide:panels-top-left" class="size-6" /><strong>Ghép ảnh</strong
                 ><span>Mở trình ghép nhiều ảnh</span>
               </button>
               <button class="extra-mobile" :disabled="mode !== 'photo'" @click="openTool('makeup')">
                 <Icon icon="lucide:sparkles" class="size-6" /><strong>Làm đẹp</strong
                 ><span>Chỉnh da, môi và má</span>
+              </button>
+              <button aria-label="Sticker" @click="openTool('sticker')">
+                <Icon icon="lucide:sticker" class="size-6" /><strong>Sticker</strong
+                ><span>Giờ, địa điểm, thời tiết và emoji</span>
               </button>
               <button :disabled="mode !== 'photo'" @click="openTool('sharpen')">
                 <Icon icon="lucide:focus" class="size-6" /><strong>Làm nét ảnh</strong

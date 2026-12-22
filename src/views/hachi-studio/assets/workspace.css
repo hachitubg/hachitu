@@ -416,7 +416,7 @@ input[type='range'] {
     grid-template-areas: 'top' 'photo' 'preview' 'tools';
   }
   .workspace:not(.editing) .tool-shortcuts {
-    grid-template-columns: repeat(8, minmax(0, 104px));
+    grid-template-columns: repeat(7, minmax(0, 104px));
     justify-content: center;
   }
   .camera-dock.special,
@@ -461,6 +461,9 @@ input[type='range'] {
   }
 }
 @media (min-width: 900px) and (min-height: 551px) {
+  .workspace.editing .tool-shortcuts .tool-tools {
+    grid-column: span 2;
+  }
   .studio-tools-grid .extra-mobile {
     display: none;
   }
@@ -486,7 +489,7 @@ input[type='range'] {
   .workspace .tool-shortcuts,
   .workspace:not(.editing) .tool-shortcuts {
     display: grid;
-    grid-template-columns: 1fr 1.4fr 0.7fr 0.7fr 1fr 1.27fr 0.86fr;
+    grid-template-columns: 1fr 1.4fr 0.8fr 0.8fr 1.27fr 0.9fr;
     gap: 0;
   }
   .workspace .tool-shortcuts button {
@@ -703,8 +706,11 @@ input[type='range'] {
     margin-bottom: 2px;
   }
   .studio-tools-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
+  }
+  .studio-tools-grid .collage-tool {
+    grid-column: span 2;
   }
   .studio-tools-grid button {
     align-items: center;
