@@ -44,7 +44,7 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 - Bảng bộ lọc mở ngay khi nhập ảnh. Camera không áp chữ hay crop từ Studio lên live preview.
 - Thêm nhiều lớp chữ, mỗi lớp tối đa 180 ký tự, 7 phông, căn lề, màu và kiểu thường/nền/viền. Độ mờ chỉ áp dụng cho nền từng dòng.
 - Chạm để sửa, kéo để di chuyển, xoay và đổi cỡ bằng hai ngón hoặc tay nắm. Các lớp dùng chung hàm vẽ khi xem trước và xuất ảnh.
-- Sticker gồm giờ tại lúc chèn, địa điểm, thời tiết và emoji. Có thể nhập tay ngoại tuyến. Khi bấm tìm kiếm, app gửi tên địa điểm tới Open-Meteo Geocoding. Tra thời tiết dùng Open-Meteo Forecast với tọa độ làm tròn 2 chữ số thập phân. Chỉ yêu cầu vị trí thiết bị khi người dùng bấm nút vị trí.
+- Chọn **Thêm → Sticker** để chèn giờ tại lúc chỉnh ảnh, địa điểm, thời tiết và emoji. Có thể nhập tay ngoại tuyến. Khi bấm tìm kiếm, app gửi tên địa điểm tới Open-Meteo Geocoding. Tra thời tiết dùng Open-Meteo Forecast với tọa độ làm tròn 2 chữ số thập phân. Chỉ yêu cầu vị trí thiết bị khi người dùng bấm nút vị trí.
 - Trên iPhone/iPad, bấm **Lưu** rồi chọn **Lưu hình ảnh** trong bảng chia sẻ. Nếu không chia sẻ được, nhấn giữ ảnh trong hộp thoại lưu. Android và máy tính dùng mục Tải xuống. Trình duyệt không xác nhận ảnh đã vào album.
 - Video nhập tối đa 60 giây, 120 MB. Xuất real-time ở 24 fps bằng canvas.captureStream + MediaRecorder.
 - Video xuất KHÔNG CÓ ÂM THANH, giao diện thông báo rõ. Ưu tiên MP4, fallback WebM tùy trình duyệt.
