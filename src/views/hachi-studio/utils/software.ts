@@ -1,7 +1,7 @@
 import type { BackgroundEffect } from '../composables/useBackground'
 import type { MakeupEffect } from '../composables/useMakeup'
 import type { Look } from '../data/looks'
-import type { ColorAdjustments } from './color'
+import { NEUTRAL_COLOR, type ColorAdjustments } from './color'
 import type { LutTexture } from './lut'
 import type { Frame } from './renderer'
 
@@ -94,6 +94,25 @@ function maskPixels(mask: HTMLCanvasElement, frame: Frame, w: number, h: number)
   return pixels
 }
 
+// Cache one small square crop for the entire film strip. This avoids a
+// second WebGL context and reading the original image back for each look.
+export function thumbnailPainter(source: HTMLImageElement | HTMLCanvasElement, size: number) {
+  const ctx = buffer(size, size)
+  const w = source instanceof HTMLImageElement ? source.naturalWidth : source.width
+  const h = source instanceof HTMLImageElement ? source.naturalHeight : source.height
+  const edge = Math.min(w, h)
+  ctx.drawImage(source, (w - edge) / 2, (h - edge) / 2, edge, edge, 0, 0, size, size)
+  const image = ctx.getImageData(0, 0, size, size)
+  const pixels = image.data.slice()
+  return (look: Look, lut?: LutTexture) => {
+    image.data.set(pixels)
+    if (look.id !== 'original')
+      gradePixels(image, look, 1, NEUTRAL_COLOR, lut && readCube(lut), lut?.grid)
+    ctx.putImageData(image, 0, 0)
+    return ctx.canvas.toDataURL('image/jpeg', 0.85)
+  }
+}
+
 export function renderSoftware(
   ctx: CanvasRenderingContext2D,
   source: Source,
@@ -137,18 +156,24 @@ export function renderSoftware(
 
 export function gradePixels(
   image: Pick<ImageData, 'data' | 'width' | 'height'>,
-  look: Look,
+  preset: Look,
   amount: number,
-  a: ColorAdjustments,
+  adjustments: ColorAdjustments,
   cube?: Uint8ClampedArray,
   grid = 0,
   foreground?: Uint8ClampedArray,
   background?: BackgroundEffect,
 ) {
   const { width: w, height: h, data } = image
+  // Vue proxies are expensive inside a loop over millions of pixels. Capture
+  // the settings once per frame, including when the source is a reactive preset.
+  const look = { ...preset }
+  const a = { ...adjustments }
+  const useLook = amount > 0 && look.id !== 'original'
   const gain = 2 ** look.exposure
   const exposure = 2 ** a.exposure
   const original = a.sharpness ? data.slice() : undefined
+  const onlyLook = !background && !foreground && Object.values(a).every((value) => value === 0)
   const color = background?.color && rgb(background.color)
   const blur = background?.blur !== undefined
   for (let i = 0; i < data.length; i += 4) {
@@ -172,7 +197,7 @@ export function gradePixels(
       red = mix(r, sample(cube, index, dx, dy, dz, x - u, y - v, z - t), amount)
       green = mix(g, sample(cube, index + 1, dx, dy, dz, x - u, y - v, z - t), amount)
       blue = mix(b, sample(cube, index + 2, dx, dy, dz, x - u, y - v, z - t), amount)
-    } else if (amount && look.id !== 'original') {
+    } else if (useLook) {
       red = (r * gain - 0.5) * look.contrast + 0.5
       green = (g * gain - 0.5) * look.contrast + 0.5
       blue = (b * gain - 0.5) * look.contrast + 0.5
@@ -200,6 +225,12 @@ export function gradePixels(
         ),
         amount,
       )
+    }
+    if (onlyLook) {
+      data[i] = red * 255
+      data[i + 1] = green * 255
+      data[i + 2] = blue * 255
+      continue
     }
     red = (red * exposure - 0.5) * (1 + a.contrast / 100) + 0.5
     green = (green * exposure - 0.5) * (1 + a.contrast / 100) + 0.5
@@ -311,11 +342,12 @@ function blurBackground(image: ImageData, mask: Uint8ClampedArray, amount: numbe
 function applyMakeup(
   image: ImageData,
   frame: Frame,
-  { face, settings }: MakeupEffect,
+  { face, settings: controls }: MakeupEffect,
   mask: Uint8ClampedArray,
 ) {
   const { width: w, height: h, data } = image
   const input = data.slice()
+  const settings = { ...controls }
   const lip = rgb(settings.lipColor),
     blush = rgb(settings.blushColor)
   const [lx, ly, rx, ry] = face.cheeks

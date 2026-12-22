@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BatchOptions } from './utils/batch'
 import { usePhotoPreview } from './composables/usePhotoPreview'
-import { useMediaQuery } from '@vueuse/core'
+import { refDebounced, useMediaQuery } from '@vueuse/core'
 import SiteBrand from '@/components/SiteBrand.vue'
 import StudioStart from './components/StudioStart.vue'
 import {
@@ -26,6 +26,7 @@ import {
   useTimeoutFn,
 } from '@vueuse/core'
 import { groups, looks } from './data/looks'
+import { thumbnailPainter } from './utils/software'
 import { demoScene, dispose, render, snapshot } from './utils/renderer'
 import ImageSave from './components/ImageSave.vue'
 import LayerEditor from './components/LayerEditor.vue'
@@ -567,13 +568,13 @@ const {
     }
   },
   (delta) => {
-    if (!compact.value || tool.value !== 'adjust') return
     const { key, min, max, step } = selectedGrade.value
     const value = adjustments[key] + (max - min) * delta + remainder
     const next = Math.min(max, Math.max(min, Number((Math.round(value / step) * step).toFixed(2))))
     remainder = next === min || next === max ? 0 : value - next
     adjustments[key] = next
   },
+  computed(() => compact.value && tool.value === 'adjust'),
 )
 useEventListener(stage, 'pointerdown', () => {
   remainder = 0
@@ -582,6 +583,13 @@ watch([ratio, stageWidth, stageHeight, cropEditing, area, mode], resetPreview)
 watch(compact, () => {
   pinned.value = false
 })
+const compactPanel = computed(
+  () =>
+    compact.value &&
+    mode.value === 'photo' &&
+    area.value === 'studio' &&
+    (tool.value === 'color' || tool.value === 'adjust'),
+)
 const dragging = ref(false)
 function clearFeedback() {
   notice.value = ''
@@ -657,11 +665,28 @@ function readyToEdit() {
 // Use a lighter preview during continuous adjustments. The saved file always
 // uses the full export path, even before the final preview is drawn.
 const scrubbing = ref(false)
+const rangePointer = ref<number>()
+useEventListener(sheet, 'pointerdown', (event: PointerEvent) => {
+  if (
+    event.target instanceof HTMLInputElement &&
+    event.target.type === 'range' &&
+    event.isPrimary
+  ) {
+    rangePointer.value = event.pointerId
+    lastControl = null
+  }
+})
+useEventListener(window, ['pointerup', 'pointercancel'], (event: PointerEvent) => {
+  if (event.pointerId === rangePointer.value) rangePointer.value = undefined
+})
+useEventListener(window, 'blur', () => {
+  rangePointer.value = undefined
+})
 const { start: settle } = useTimeoutFn(
   () => {
     scrubbing.value = false
   },
-  150,
+  210,
   { immediate: false },
 )
 function quickPreview() {
@@ -679,6 +704,14 @@ watch(
   },
   { deep: true },
 )
+// Don't rebuild the canvas on the first event of a pinch.
+const settledZoom = refDebounced(zoom, 180)
+const detailedPreview = computed(() => !compact.value || settledZoom.value > 1)
+const previewSize = computed(() => {
+  if (mode.value !== 'photo') return 720
+  if (scrubbing.value || sliding.value) return compact.value ? 448 : 800
+  return detailedPreview.value || cropEditing.value || eraseMode.value ? 1280 : 960
+})
 function drawLayers() {
   if (!canvas.value || !overlay.value) return
   textBounds.value = decorate(
@@ -701,6 +734,8 @@ function draw() {
           : demo.value
   if (!source || !canvas.value || welcome.value || collageOpen.value) return
   if (source instanceof HTMLVideoElement && source.readyState < 2) return
+  // Keep the last preview visible while the next color table downloads.
+  if (mode.value === 'photo' && lutLoading.value && !comparing.value) return
   try {
     render(
       canvas.value,
@@ -708,13 +743,7 @@ function draw() {
       selected.value,
       comparing.value ? 0 : strength.value / 100,
       ratio.value,
-      mode.value === 'photo'
-        ? scrubbing.value || sliding.value
-          ? compact.value
-            ? 640
-            : 896
-          : 1280
-        : 720,
+      previewSize.value,
       mode.value === 'camera' ? facing.value === 'user' : photoMirrored.value,
       area.value === 'camera' ? { zoom: 1, x: 0, y: 0 } : framing,
       area.value === 'studio' && mode.value === 'photo' && !comparing.value
@@ -796,8 +825,7 @@ watch([visibility, live, collageOpen], () => queueDraw())
 watch(
   [
     selected,
-    scrubbing,
-    sliding,
+    previewSize,
     strength,
     ratio,
     comparing,
@@ -810,6 +838,7 @@ watch(
     backgroundEffect,
     eraseMode,
     activeLut,
+    lutLoading,
     effectSettings,
     photoEffects.ready,
     photoEffects.error,
@@ -1033,6 +1062,14 @@ function retryMakeup() {
 watch(tool, async () => {
   await nextTick()
   if (sheet.value) sheet.value.scrollTop = 0
+  if (compactPanel.value) {
+    const active = sheet.value?.querySelector<HTMLElement>(
+      '.grade-picker [aria-pressed=true],.film-look.active',
+    )
+    if (active?.parentElement)
+      active.parentElement.scrollLeft =
+        active.offsetLeft - active.parentElement.clientWidth / 2 + active.offsetWidth / 2
+  }
 })
 function resetCrop() {
   if (cropEditing.value) setCropRatio(sourceAspect(), 'original')
@@ -1071,6 +1108,7 @@ function autoColor() {
     autoPrevious.value = { ...adjustments }
     Object.assign(adjustments, result.adjustments)
     autoReport.value = 'Đã cân sáng, tương phản và màu nhẹ. Bạn vẫn có thể chỉnh tiếp.'
+    if (compactPanel.value) notice.value = 'Đã cân màu tự động.'
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Chưa phân tích được ảnh.'
   } finally {
@@ -1082,6 +1120,7 @@ function undoAuto() {
     Object.assign(adjustments, autoPrevious.value)
     autoPrevious.value = undefined
     autoReport.value = 'Đã hoàn tác cân màu tự động.'
+    if (compactPanel.value) notice.value = autoReport.value
   }
 }
 useEventListener(overlay, 'pointerdown', (event: PointerEvent) => {
@@ -1496,14 +1535,19 @@ function clearHistory() {
   lastControl = null
 }
 watch(
-  [() => (textTransform.moving.value ? null : edits.value), cropEditing, sliding],
+  [
+    () =>
+      textTransform.moving.value || sliding.value || rangePointer.value !== undefined
+        ? null
+        : edits.value,
+    cropEditing,
+  ],
   ([state]) => {
     if (
       area.value !== 'studio' ||
       welcome.value ||
       !state ||
       cropEditing.value ||
-      sliding.value ||
       history.value[cursor.value] === state
     )
       return
@@ -1552,7 +1596,18 @@ function travel(direction: 1 | -1) {
   autoPrevious.value = undefined
 }
 
+useEventListener(sheet, 'click', (event: MouseEvent) => {
+  if (!compactPanel.value || !(event.target instanceof Element)) return
+  const button = event.target.closest('button')
+  const strip = button?.parentElement
+  if (!button || !strip?.matches('.film-strip, .collection-tabs, .grade-picker')) return
+  const delta = button.getBoundingClientRect().left - strip.getBoundingClientRect().left
+  if (delta < 4 || delta + button.offsetWidth > strip.clientWidth - 4)
+    strip.scrollLeft += delta - (strip.clientWidth - button.offsetWidth) / 2
+})
+
 function selectLook(id: string) {
+  if (selected.value.id !== id && compact.value && tool.value === 'color') quickPreview()
   selected.value = looks.find((item) => item.id === id) ?? looks[0]!
 }
 useEventListener(window, 'keydown', (event: KeyboardEvent) => {
@@ -1620,8 +1675,7 @@ onMounted(() => {
   demo.value = demoScene()
   queueDraw()
 })
-// Only render thumbnails near the visible part of the strip. A single GPU job
-// runs at a time so dragging a slider or changing categories stays responsive.
+// Only render nearby thumbnails, at most one per frame.
 watch([still, mode], () => {
   thumbnails.value = {}
 })
@@ -1631,15 +1685,7 @@ watch(
     const strip = filmStrip.value
     const source = mode.value === 'photo' ? still.value : demo.value
     if (!strip || tool.value !== 'color' || !source) return
-    const reduced = document.createElement('canvas')
-    const w = source instanceof HTMLImageElement ? source.naturalWidth : source.width
-    const h = source instanceof HTMLImageElement ? source.naturalHeight : source.height
-    const scale = Math.min(1, 256 / Math.max(w, h))
-    reduced.width = Math.max(1, Math.round(w * scale))
-    reduced.height = Math.max(1, Math.round(h * scale))
-    reduced.getContext('2d')?.drawImage(source, 0, 0, reduced.width, reduced.height)
-    snapshot(reduced)
-    const thumb = document.createElement('canvas')
+    let paint: ReturnType<typeof thumbnailPainter> | undefined
     const queue = new Set<string>()
     let stopped = false
     let pending = false
@@ -1648,28 +1694,20 @@ watch(
       if (stopped || pending || !queue.size) return
       pending = true
       frame = requestAnimationFrame(async () => {
+        if (scrubbing.value || rangePointer.value !== undefined) {
+          pending = false
+          schedule()
+          return
+        }
         const id = queue.values().next().value
         const look = looks.find((item) => item.id === id)
         if (id) queue.delete(id)
         try {
-          if (!look || thumbnails.value[look.id]) return
+          if (!source || !look || thumbnails.value[look.id]) return
           const lut = look.lut ? await loadLut(look.lut) : undefined
           if (stopped) return
-          render(
-            thumb,
-            reduced,
-            look,
-            1,
-            1,
-            160,
-            false,
-            undefined,
-            undefined,
-            undefined,
-            undefined,
-            lut,
-          )
-          thumbnails.value[look.id] = thumb.toDataURL('image/jpeg', 0.85)
+          paint ??= thumbnailPainter(source, compact.value ? 112 : 144)
+          thumbnails.value[look.id] = paint(look, lut)
         } catch {
           if (!stopped) error.value = 'Chưa tải được ảnh xem trước. Bạn vẫn có thể chọn bộ lọc.'
         } finally {
@@ -1688,14 +1726,13 @@ watch(
         }
         schedule()
       },
-      { rootMargin: '160px' },
+      { root: strip, rootMargin: '0px 88px' },
     )
     for (const item of strip.children) observer.observe(item)
     cleanup(() => {
       stopped = true
       observer.disconnect()
       cancelAnimationFrame(frame)
-      dispose(thumb)
     })
   },
   { flush: 'post' },
@@ -1742,6 +1779,7 @@ onScopeDispose(() => {
       :data-keyboard="!!keyboardHeight"
       :class="{
         editing: !!tool,
+        'compact-panel': compactPanel,
         landing: welcome,
         shooting: area === 'camera',
         framing: cropEditing || eraseMode,
@@ -1904,7 +1942,12 @@ onScopeDispose(() => {
           }}
           / {{ Math.ceil(clipDuration) }}s
         </button>
-        <div v-if="busy || lutLoading" class="loading-mask" role="status">
+        <div
+          v-if="busy || lutLoading"
+          class="loading-mask"
+          :class="{ 'loading-color': lutLoading && !busy && mode === 'photo' }"
+          role="status"
+        >
           <Icon icon="lucide:loader-circle" class="size-7 animate-spin" />{{
             lutLoading ? 'Đang tải màu film…' : 'Đang chuẩn bị…'
           }}
@@ -1998,6 +2041,9 @@ onScopeDispose(() => {
           <Icon icon="lucide:split-square-horizontal" width="18" />{{
             comparing ? 'Ảnh chỉnh' : 'Ảnh gốc'
           }}
+        </button>
+        <button v-if="compactPanel && !keyboardHeight" class="finish-panel" @click="closeSheet">
+          Xong <Icon icon="lucide:check" width="15" />
         </button>
       </div>
       <div v-if="dragging" class="drop-zone" @dragleave="dragging = false">
@@ -2149,9 +2195,9 @@ onScopeDispose(() => {
         ref="sheet"
         class="editor-sheet"
         :data-panel="tool"
-        aria-labelledby="sheet-title"
+        :aria-label="tool ? titles[tool] : undefined"
       >
-        <div class="sheet-top">
+        <div v-if="!compactPanel || keyboardHeight" class="sheet-top">
           <button
             v-if="
               ['crop', 'sticker', 'background', 'erase', 'blur', 'sharpen'].includes(tool || '')
@@ -2429,26 +2475,48 @@ onScopeDispose(() => {
             </template>
           </template>
           <template v-if="tool === 'adjust'">
-            <div v-if="area === 'studio'" class="auto-color-row">
+            <div v-if="area === 'studio' && !compactPanel" class="auto-color-row">
               <button v-if="mode === 'photo'" :disabled="busy || lutLoading" @click="autoColor">
                 <Icon icon="lucide:wand-sparkles" class="size-4" />Cân màu tự động</button
               ><button v-if="autoPrevious" @click="undoAuto">Hoàn tác Auto</button>
             </div>
-            <p v-if="autoReport && area === 'studio'" class="auto-color-note" role="status">
+            <p
+              v-if="!compactPanel && autoReport && area === 'studio'"
+              class="auto-color-note"
+              role="status"
+            >
               {{ autoReport }}
             </p>
             <div class="custom-grade">
               <div class="grade-picker" v-if="compact">
                 <button
+                  v-if="compactPanel"
+                  class="auto-grade"
+                  :disabled="busy || lutLoading"
+                  :aria-label="autoPrevious ? 'Hoàn tác Auto' : 'Cân màu tự động'"
+                  @click="autoPrevious ? undoAuto() : autoColor()"
+                >
+                  <Icon
+                    :icon="autoPrevious ? 'lucide:undo-2' : 'lucide:wand-sparkles'"
+                    width="16"
+                  />
+                  {{ autoPrevious ? 'Hoàn tác' : 'Tự động' }}
+                </button>
+                <button
                   v-for="item in colorControls"
                   :key="item.key"
+                  :class="{ changed: adjustments[item.key] !== 0 }"
                   :aria-pressed="selectedGrade.key === item.key"
                   @click="selectedGrade = item"
                 >
                   {{ item.label }}
                 </button>
               </div>
-              <div v-for="control in compact ? [selectedGrade] : colorControls" :key="control.key">
+              <div
+                class="grade-control"
+                v-for="control in compact ? [selectedGrade] : colorControls"
+                :key="control.key"
+              >
                 <label class="slider-label" :for="'grade-' + control.key"
                   >{{ control.label }}<span>{{ adjustments[control.key] }}</span></label
                 ><input
@@ -2459,8 +2527,19 @@ onScopeDispose(() => {
                   :max="control.max"
                   :step="control.step"
                 />
+                <button
+                  v-if="compactPanel"
+                  class="reset-grade"
+                  :aria-label="'Đặt lại ' + control.label"
+                  :disabled="!adjustments[control.key]"
+                  @click="adjustments[control.key] = 0"
+                >
+                  <Icon icon="lucide:rotate-ccw" width="17" />
+                </button>
               </div>
-              <button class="done-button" @click="resetColor">Đặt lại tùy chỉnh</button>
+              <button class="done-button" @click="resetColor">
+                {{ compactPanel ? 'Đặt lại tất cả' : 'Đặt lại tùy chỉnh' }}
+              </button>
               <details>
                 <summary>Lưu công thức màu</summary>
                 <form class="recipe-form" @submit.prevent="saveRecipe">
@@ -2506,6 +2585,7 @@ onScopeDispose(() => {
               <button
                 v-for="look in visibleLooks"
                 :key="look.id"
+                v-memo="[selected.id === look.id, thumbnails[look.id]]"
                 :data-look="look.id"
                 class="film-look"
                 :title="look.note"
@@ -2534,7 +2614,10 @@ onScopeDispose(() => {
               />
             </div>
 
-            <details class="lut-credits">
+            <details
+              class="lut-credits"
+              :class="{ 'credits-original': selected.id === 'original' }"
+            >
               <summary>Nguồn màu film</summary>
               <p>
                 12 LUT từ RawTherapee Film Simulation: Pat David, Pavlov Dmitry, Michael Ezra. Phân

@@ -17,6 +17,8 @@ describe('Studio without WebGL', () => {
       const output = document.createElement('canvas')
       const drawImage = vi.fn()
       const context = {
+        getImageData: () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) }),
+        putImageData: vi.fn(),
         canvas: output,
         drawImage,
         save: vi.fn(),
@@ -37,19 +39,40 @@ describe('Studio without WebGL', () => {
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
         gpu as typeof source.getContext,
       )
+      render(output, source, original, 1, 1, 160, true)
+      expect(gpu).not.toHaveBeenCalled()
+      drawImage.mockClear()
+      context.scale.mockClear()
+      const preset = { ...original, id: 'test', exposure: 0.25 }
       for (let i = 0; i < 2; i++)
-        render(output, source, original, 1, 1, 160, true, { x: 1, y: 0, zoom: 1 })
+        render(output, source, preset, 1, 1, 160, true, { x: 1, y: 0, zoom: 1 })
       expect(gpu).toHaveBeenCalledTimes(1)
       expect(drawImage).toHaveBeenCalledTimes(2)
       expect(drawImage).toHaveBeenCalledWith(source, 0, 0, 200, 200, 0, 0, 160, 160)
       expect(context.scale).toHaveBeenCalledWith(-1, 1)
       dispose(output)
-      render(output, source, original, 1, 2, 400)
+      render(output, source, preset, 1, 2, 400)
       expect(gpu).toHaveBeenCalledTimes(2)
       expect(drawImage).toHaveBeenLastCalledWith(source, 0, 0, 400, 200, 0, 0, 400, 200)
     },
   )
 
+  it('reads controls once per frame rather than once per pixel', () => {
+    const read = vi.fn(() => 0)
+    const settings = {
+      ...NEUTRAL_COLOR,
+      get warmth() {
+        return read()
+      },
+    }
+    gradePixels(
+      { width: 100, height: 100, data: new Uint8ClampedArray(40000) },
+      original,
+      1,
+      settings,
+    )
+    expect(read).toHaveBeenCalledTimes(1)
+  })
   it('blends a look before manual exposure and preserves source alpha', () => {
     const image = { width: 1, height: 1, data: Uint8ClampedArray.of(32, 64, 80, 99) }
     gradePixels(image, { ...original, id: 'test', exposure: 1 }, 0.5, {
