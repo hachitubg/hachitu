@@ -39,6 +39,7 @@ export interface Layer {
   font: (typeof textFonts)[number]['id']
   style: 'plain' | 'label' | 'outline'
   align: 'left' | 'center' | 'right'
+  backgroundColor: string | null
   backgroundOpacity: number
   theme: number
   size: number
@@ -64,6 +65,7 @@ export function newLayer(id: number, kind: LayerKind, text = '', icon = ''): Lay
     font: kind === 'time' ? 'poster' : 'classic',
     style: 'plain',
     align: 'center',
+    backgroundColor: null,
     backgroundOpacity: 48,
     theme: kind === 'time' ? 2 : 0,
     size: { text: 7, time: 16, place: 5, weather: 8, emoji: 16 }[kind],
@@ -139,6 +141,15 @@ function pin(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) 
   ctx.fill('evenodd')
   ctx.restore()
 }
+export function textContrast(color: string) {
+  return parseInt(color.slice(1, 3), 16) * 0.299 +
+    parseInt(color.slice(3, 5), 16) * 0.587 +
+    parseInt(color.slice(5, 7), 16) * 0.114 >
+    148
+    ? '#12111c'
+    : '#ffffff'
+}
+
 function renderLayer(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -178,13 +189,7 @@ function renderLayer(
   ctx.translate(x, y)
   ctx.rotate(rad)
   ctx.scale(scale, scale)
-  const contrast =
-    parseInt(layer.color.slice(1, 3), 16) * 0.299 +
-      parseInt(layer.color.slice(3, 5), 16) * 0.587 +
-      parseInt(layer.color.slice(5, 7), 16) * 0.114 >
-    148
-      ? '#12111c'
-      : '#ffffff'
+  const contrast = textContrast(layer.color)
   const start = -boxWidth / 2 + pad
   let ink = layer.color
   if (!text && !emoji) {
@@ -218,7 +223,7 @@ function renderLayer(
   if (text && layer.style === 'label') {
     ctx.save()
     ctx.globalAlpha = layer.backgroundOpacity / 100
-    ctx.fillStyle = contrast
+    ctx.fillStyle = layer.backgroundColor ?? contrast
     for (const [i, l] of lengths.entries()) {
       if (!l) continue
       const left = layer.align === 'center' ? -l / 2 : layer.align === 'left' ? start : -start - l

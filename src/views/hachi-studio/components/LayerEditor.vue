@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import { textFonts, themes, type Layer } from '../utils/decorations'
+import { textContrast, textFonts, themes, type Layer } from '../utils/decorations'
 import { skies } from '../utils/weather'
 const item = defineModel<Layer>({ required: true })
 defineProps<{ layers: Layer[] }>()
@@ -25,7 +25,7 @@ const tabs = [
 ] as const
 const styleOptions = [
   ['plain', 'Thường'],
-  ['label', 'Nền'],
+  ['label', 'Có nền'],
   ['outline', 'Viền'],
 ] as const
 const alignments = [
@@ -34,18 +34,33 @@ const alignments = [
   ['right', 'Căn phải'],
 ] as const
 const text = computed(() => item.value.kind === 'text')
+const entry = ref<HTMLTextAreaElement>()
+function dismissKeyboard(event: MouseEvent) {
+  if (event.target !== entry.value) entry.value?.blur()
+}
+const background = computed(() => tab.value === 'style')
+const paint = computed({
+  get: () => (background.value ? item.value.backgroundColor : item.value.color),
+  set: (color: string | null) => {
+    if (background.value) {
+      item.value.backgroundColor = color
+      item.value.style = 'label'
+    } else if (color) item.value.color = color
+  },
+})
 </script>
 <template>
-  <div class="editor">
+  <div class="editor" @click.capture="dismissKeyboard">
     <div class="row main-row">
       <textarea
         v-if="text"
+        ref="entry"
         id="photo-text"
         v-model="item.text"
         rows="1"
         maxlength="180"
         aria-label="Chữ trên ảnh"
-        placeholder="Nhập chữ…"
+        placeholder="Chạm để nhập chữ…"
         @keydown.ctrl.enter.prevent="($event.target as HTMLTextAreaElement).blur()"
       />
       <input
@@ -100,19 +115,6 @@ const text = computed(() => item.value.kind === 'text')
           {{ font.name }}
         </button>
       </div>
-      <div v-if="tab === 'color'" class="row strip colors">
-        <label class="picker"
-          ><input type="color" aria-label="Chọn màu tùy ý" v-model="item.color"
-        /></label>
-        <button
-          v-for="color in colors"
-          :key="color"
-          :style="{ background: color }"
-          :aria-label="'Màu ' + color"
-          :aria-pressed="item.color === color"
-          @click="item.color = color"
-        />
-      </div>
       <div v-if="tab === 'style'" class="row styles">
         <button
           v-for="[key, name] in styleOptions"
@@ -131,6 +133,43 @@ const text = computed(() => item.value.kind === 'text')
         >
           <Icon :icon="'lucide:align-' + key" width="17" />
         </button>
+      </div>
+      <div
+        v-if="tab === 'color' || background"
+        :key="tab"
+        class="row strip colors"
+        role="group"
+        :aria-label="background ? 'Màu nền chữ' : 'Màu chữ'"
+      >
+        <button
+          v-if="background"
+          class="automatic"
+          :aria-pressed="item.style === 'label' && paint === null"
+          aria-label="Màu nền tự động"
+          @click="paint = null"
+        >
+          Tự động
+        </button>
+        <label class="picker">
+          <span
+            v-if="paint && !colors.includes(paint) && (!background || item.style === 'label')"
+            :style="{ background: paint }"
+          />
+          <input
+            type="color"
+            :aria-label="background ? 'Chọn màu nền tùy ý' : 'Chọn màu chữ tùy ý'"
+            :value="paint ?? textContrast(item.color)"
+            @input="paint = ($event.target as HTMLInputElement).value"
+          />
+        </label>
+        <button
+          v-for="color in colors"
+          :key="color"
+          :style="{ background: color }"
+          :aria-label="(background ? 'Màu nền ' : 'Màu chữ ') + color"
+          :aria-pressed="(!background || item.style === 'label') && paint === color"
+          @click="paint = color"
+        />
       </div>
       <label class="row" v-if="tab === 'style' && item.style === 'label'"
         >Độ mờ nền<input
@@ -330,10 +369,26 @@ textarea {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px #0002;
 }
+.colors .automatic {
+  width: auto;
+  border-radius: 12px;
+  padding-inline: 8px;
+  font-size: 11px;
+}
+.picker:focus-within {
+  outline: 2px solid #6740bf;
+  outline-offset: 2px;
+}
 .picker {
   background: conic-gradient(red, orange, yellow, lime, cyan, blue, magenta, red);
   position: relative;
   overflow: hidden;
+}
+.picker span {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 2px solid white;
 }
 .picker input {
   position: absolute;

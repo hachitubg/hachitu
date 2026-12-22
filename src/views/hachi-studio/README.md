@@ -42,7 +42,8 @@ cạnh dài 2560px; tỷ lệ được crop ở giữa. Camera trước được
 - Hai không gian: Camera chỉ chọn màu và chụp; Studio nhập ảnh/video, màu, chữ và crop.
 - Sau khi chụp, ảnh tự mở trong trình chỉnh sửa. Chuyển giữa Camera/Studio dừng stream khi không dùng và giữ bản chỉnh đang làm.
 - Bảng bộ lọc mở ngay khi nhập ảnh. Camera không áp chữ hay crop từ Studio lên live preview.
-- Thêm nhiều lớp chữ, mỗi lớp tối đa 180 ký tự, 7 phông, căn lề, màu và kiểu thường/nền/viền. Độ mờ chỉ áp dụng cho nền từng dòng.
+- Thêm nhiều lớp chữ, mỗi lớp tối đa 180 ký tự, 7 phông, căn lề, màu và kiểu thường/nền/viền. Trong **Chữ → Nền**, chọn màu có sẵn, màu tùy ý hoặc **Tự động** để nền sáng/tối theo màu chữ. Độ mờ chỉ áp dụng cho nền từng dòng.
+- Trên điện thoại, chạm ô nhập để mở bàn phím. Chọn lại chữ trên ảnh hoặc chuyển giữa các công cụ vẫn giữ bàn phím đóng.
 - Chạm để sửa, kéo để di chuyển, xoay và đổi cỡ bằng hai ngón hoặc tay nắm. Các lớp dùng chung hàm vẽ khi xem trước và xuất ảnh.
 - Chọn **Thêm → Sticker** để chèn giờ tại lúc chỉnh ảnh, địa điểm, thời tiết và emoji. Có thể nhập tay ngoại tuyến. Khi bấm tìm kiếm, app gửi tên địa điểm tới Open-Meteo Geocoding. Tra thời tiết dùng Open-Meteo Forecast với tọa độ làm tròn 2 chữ số thập phân. Chỉ yêu cầu vị trí thiết bị khi người dùng bấm nút vị trí.
 - Trên iPhone/iPad, bấm **Lưu** rồi chọn **Lưu hình ảnh** trong bảng chia sẻ. Nếu không chia sẻ được, nhấn giữ ảnh trong hộp thoại lưu. Android và máy tính dùng mục Tải xuống. Trình duyệt không xác nhận ảnh đã vào album.
