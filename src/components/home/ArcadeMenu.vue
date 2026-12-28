@@ -43,44 +43,19 @@ const aliases: Record<string, string> = {
 function normalize(text: string) {
   return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim()
 }
-const linkedApps = [
-  {
-    path: '/an-mam-xanh',
-    url: 'https://an-mam-xanh.t-h-ch-1372.chatgpt.site/',
-    icon: '/icons/an-mam-xanh.svg',
-    name: 'An · Mầm Xanh',
-    description: 'Học thiền và thực hành mỗi ngày',
-    category: 'health',
-  },
-  {
-    path: '/hachi-note',
-    url: 'https://hachitubg.github.io/hachi-note/',
-    icon: '/icons/hachi-note.png',
-    name: 'Hachi Note',
-    description: 'Học tiếng Hàn và luyện viết',
-    category: 'learn',
-  },
-]
 const order = Object.keys(apps)
 const all = computed(() =>
-  [
-    ...linkedApps,
-    ...pages.pages
-      .map((page) => ({
-        ...page,
-        url: '',
-        icon: apps[page.path] ? '/icons' + page.path + '/180.png' : '',
-        rank: order.includes(page.path) ? order.indexOf(page.path) : order.length,
-      }))
-      .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'vi')),
-  ].map((page) => ({
-    ...page,
-    label: apps[page.path]?.[0] ?? page.name,
-    hint: hints[page.path] ?? page.description,
-    keywords: normalize(
-      [page.name, page.path, hints[page.path] ?? page.description, aliases[page.path]].join(' '),
-    ),
-  })),
+  pages.pages
+    .map((page) => ({
+      ...page,
+      label: apps[page.path]?.[0] ?? page.name,
+      hint: hints[page.path] ?? page.description,
+      keywords: normalize(
+        [page.name, page.path, hints[page.path] ?? page.description, aliases[page.path]].join(' '),
+      ),
+      rank: order.includes(page.path) ? order.indexOf(page.path) : order.length,
+    }))
+    .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'vi')),
 )
 const lookup = computed(() => new Map(all.value.map((page) => [page.path, page])))
 function byPath(paths: string[]) {
@@ -90,7 +65,7 @@ const source = computed(() =>
   tab.value === 'favorites'
     ? byPath(favorites.favoritePaths)
     : tab.value === 'recent'
-      ? byPath(recent.recentEntries.map((page) => page.path))
+      ? byPath(recent.recentPages.map((page) => page.path))
       : all.value,
 )
 const groups = computed(() =>
@@ -118,11 +93,7 @@ function select(view: keyof typeof tabs) {
 }
 function random() {
   const page = shown.value[Math.floor(Math.random() * shown.value.length)]
-  if (!page) return
-  if (page.url) {
-    recent.addVisit(page.path)
-    window.location.assign(page.url)
-  } else void router.push(page.path)
+  if (page) void router.push(page.path)
 }
 async function restore(event: Event) {
   const input = event.target as HTMLInputElement
@@ -168,19 +139,20 @@ function move(path: string, step: number) {
     <div ref="results" class="results">
       <div class="games">
         <article v-for="(page, index) in shown" :key="page.path">
-          <component
-            :is="page.url ? 'a' : 'RouterLink'"
-            v-bind="page.url ? { href: page.url } : { to: page.path }"
-            :aria-label="page.label"
-            :title="page.description"
-            @click="page.url && recent.addVisit(page.path)"
-          >
-            <img v-if="page.icon" :src="page.icon" width="44" height="44" alt="" loading="lazy" />
+          <RouterLink :to="page.path" :aria-label="page.label" :title="page.description">
+            <img
+              v-if="apps[page.path]"
+              :src="'/icons' + page.path + '/180.png'"
+              width="44"
+              height="44"
+              alt=""
+              loading="lazy"
+            />
             <PixelIcon v-else name="pad" />
             <span
               >{{ page.label }}<small>{{ page.hint }}</small></span
             >
-          </component>
+          </RouterLink>
           <button
             class="star"
             :aria-pressed="favorites.isFavorite(page.path)"

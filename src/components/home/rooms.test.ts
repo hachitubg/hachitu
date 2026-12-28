@@ -30,6 +30,13 @@ describe('yard destinations', () => {
     )
     expect(room.find('nav,select,address').exists()).toBe(false)
   })
+  it('opens An and Hachi Note from the first two project slots', () => {
+    const links = shallowMount(ProjectRoom).findAll('.shelf a').slice(0, 2)
+    expect(links.map((link) => [link.get('span').text(), link.attributes('href')])).toEqual([
+      ['01', 'https://an-mam-xanh.t-h-ch-1372.chatgpt.site/'],
+      ['02', 'https://hachitubg.github.io/hachi-note/'],
+    ])
+  })
   it('displays a description for every project', () => {
     const room = shallowMount(ProjectRoom)
     expect(room.findAll('a small').map((item) => item.text())).toEqual(

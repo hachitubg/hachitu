@@ -30,6 +30,16 @@ export const homepageTechItems: HomepageTechItem[] = [
 
 export const homepageProjectLinks: HomepageProjectLink[] = [
   {
+    name: 'An · Mầm Xanh',
+    description: 'Học thiền, tập thở và chăm sóc khu vườn mỗi ngày.',
+    url: 'https://an-mam-xanh.t-h-ch-1372.chatgpt.site/',
+  },
+  {
+    name: 'Hachi Note',
+    description: 'Luyện viết chữ Hàn, ôn từ vựng và thực hành hội thoại.',
+    url: 'https://hachitubg.github.io/hachi-note/',
+  },
+  {
     name: 'comcogiang.io.vn',
     description: 'Đặt cơm, dùng mã giảm giá và xem lại các suất đã đặt.',
     url: 'https://comcogiang.io.vn/',
