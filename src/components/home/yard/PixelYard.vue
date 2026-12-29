@@ -1,12 +1,21 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, onMounted } from 'vue'
-import { useImage, useElementSize, useDocumentVisibility } from '@vueuse/core'
-import { finishSplash, failSplash } from '@/utils/splash'
+import {
+  useImage,
+  useElementSize,
+  useDocumentVisibility,
+  usePreferredReducedMotion,
+} from '@vueuse/core'
 import { layout, pixels, round, sin, PI, abs, cream, type Actor, type Period } from './pixels'
 import { landscape, breeze, cottage, cabinet, pack, butterfly } from './illustration'
 import { bench, puppy, tu } from './friends'
 const props = defineProps<{ period: Period; paused: boolean; speech: string }>()
-const emit = defineEmits<{ ready: []; quiet: []; activate: [key: Exclude<Actor, 'lamp'>] }>()
+const emit = defineEmits<{
+  ready: []
+  failed: []
+  quiet: []
+  activate: [key: Exclude<Actor, 'lamp'>]
+}>()
 const stage = ref<HTMLDivElement>(),
   surface = ref<HTMLCanvasElement>()
 const { width, height } = useElementSize(stage)
@@ -15,11 +24,13 @@ const scene = computed(() => layout(width.value || 960, height.value || 600))
 const backdropUrl = computed(() =>
   props.period === 'dusk' ? '/world/sunset.webp' : '/world/sky.webp',
 )
-const { state: background, error: backgroundError } = useImage(() => ({ src: backdropUrl.value }), {
+const onError = () => emit('failed')
+const { state: background } = useImage(() => ({ src: backdropUrl.value }), {
+  onError,
   resetOnExecute: false,
 })
-const { state: objects, error: objectsError } = useImage({ src: '/world/village.webp' })
-const { state: friends, error: friendsError } = useImage({ src: '/world/actors.webp' })
+const { state: objects } = useImage({ src: '/world/village.webp' }, { onError })
+const { state: friends } = useImage({ src: '/world/actors.webp' }, { onError })
 
 let mx = 0,
   my = 0,
@@ -32,6 +43,7 @@ function look(e: PointerEvent) {
   my = (e.clientY / height.value - 0.5) * 4
 }
 const visible = useDocumentVisibility()
+const motion = usePreferredReducedMotion()
 const lit = ref(false)
 watch(
   () => props.period,
@@ -51,16 +63,18 @@ let toss: { x: number; y: number; time: number } | undefined
 const dogButton = ref<HTMLButtonElement>()
 function point(key?: Actor) {
   hover = key
+  if (motion.value === 'reduce') paint()
 }
 function activate(key: Actor) {
   if (key === 'lamp') {
     lit.value = !lit.value
-    struck = elapsed
+    if (motion.value === 'reduce') paint()
+    else struck = elapsed
     return
   }
   if (key === 'dog') {
     toss = undefined
-    petting = true
+    petting = motion.value !== 'reduce'
     start = elapsed
   }
   emit('activate', key)
@@ -71,7 +85,7 @@ function fetchBall(event: MouseEvent) {
     s = scene.value
   const x = ((event.clientX - bounds.left) * s.w) / bounds.width,
     y = ((event.clientY - bounds.top) * s.h) / bounds.height
-  if (y > s.h * 0.6 && !toss) {
+  if (y > s.h * 0.6 && !toss && motion.value !== 'reduce') {
     emit('quiet')
     toss = { x: Math.min(s.w - 15, Math.max(15, x)), y: Math.min(s.h - 6, y), time: elapsed }
   } else if (y < s.h * 0.38) activate('sky')
@@ -221,10 +235,10 @@ function refresh() {
   }
   last = performance.now()
   paint()
-  frame = requestAnimationFrame(tick)
+  if (motion.value !== 'reduce') frame = requestAnimationFrame(tick)
 }
 watch(
-  [scene, () => props.period, () => props.paused, visible],
+  [scene, () => props.period, () => props.paused, visible, motion],
   () => {
     toss = undefined
     refresh()
@@ -237,19 +251,18 @@ watch(
   () => {
     if (!background.value || !objects.value || !friends.value || !width.value || !height.value)
       return
-    if (firstFrame || props.paused) paint()
+    if (firstFrame || props.paused || motion.value === 'reduce') paint()
     if (firstFrame) {
       firstFrame = false
-      finishSplash()
       emit('ready')
     }
   },
   { flush: 'post' },
 )
-watch([backgroundError, objectsError, friendsError], (errors) => {
-  if (errors.some(Boolean)) failSplash()
+onMounted(() => {
+  if (!surface.value?.getContext('2d')) return onError()
+  refresh()
 })
-onMounted(refresh)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 </script>
 <template>

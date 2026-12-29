@@ -107,7 +107,7 @@ function cancel() {
           <span v-else />
           <button
             v-if="editable && match.participantA && match.participantB"
-            class="inline-flex items-center gap-1 text-xs text-accent-sky transition hover:text-accent-sky/80"
+            class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-bg-deep px-3 text-sm text-accent-sky transition hover:text-accent-sky/80"
             @click="openEdit"
           >
             <Icon icon="lucide:edit-3" class="size-3" />
@@ -121,32 +121,38 @@ function cancel() {
           <span class="flex-1 truncate text-xs text-text-secondary">{{ nameA }}</span>
           <input
             v-model.number="scoreA"
+            inputmode="numeric"
+            :aria-label="'Điểm của ' + nameA"
+            @focus="($event.target as HTMLInputElement).select()"
             type="number"
             min="0"
-            class="w-14 border border-border-default bg-bg-deep px-2 py-1 text-center text-sm text-text-primary outline-none focus:border-accent-coral"
+            class="w-20 min-h-11 border border-border-default bg-bg-deep px-2 py-1 text-center text-sm text-text-primary outline-none focus:border-accent-coral"
           />
         </div>
         <div class="flex items-center gap-2">
           <span class="flex-1 truncate text-xs text-text-secondary">{{ nameB }}</span>
           <input
             v-model.number="scoreB"
+            inputmode="numeric"
+            :aria-label="'Điểm của ' + nameB"
+            @focus="($event.target as HTMLInputElement).select()"
             type="number"
             min="0"
-            class="w-14 border border-border-default bg-bg-deep px-2 py-1 text-center text-sm text-text-primary outline-none focus:border-accent-coral"
+            class="w-20 min-h-11 border border-border-default bg-bg-deep px-2 py-1 text-center text-sm text-text-primary outline-none focus:border-accent-coral"
           />
         </div>
-        <p v-if="error" class="text-xs text-accent-coral">
+        <p v-if="error" role="alert" class="text-xs text-accent-coral">
           {{ error }}
         </p>
         <div class="flex gap-2">
           <button
-            class="flex-1 border border-accent-coral bg-accent-coral/10 py-1.5 text-xs font-semibold text-accent-coral transition hover:bg-accent-coral/20"
+            class="flex-1 min-h-11 border border-accent-coral bg-accent-coral/10 py-1.5 text-xs font-semibold text-accent-coral transition hover:bg-accent-coral/20"
             @click="submit"
           >
             Lưu
           </button>
           <button
-            class="flex-1 border border-border-default py-1.5 text-xs text-text-dim transition hover:bg-bg-elevated"
+            class="flex-1 min-h-11 border border-border-default py-1.5 text-xs text-text-dim transition hover:bg-bg-elevated"
             @click="cancel"
           >
             Hủy

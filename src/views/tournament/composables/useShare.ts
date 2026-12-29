@@ -1,6 +1,6 @@
-import { useClipboard } from '@vueuse/core'
+import { gzipSync, gunzipSync, strToU8, strFromU8 } from 'fflate'
 import { ref } from 'vue'
-import { FORMAT_LABELS, type Tournament } from '../types'
+import { FORMAT_LABELS, type Match, type Tournament } from '../types'
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')
@@ -14,29 +14,94 @@ function base64UrlToBytes(value: string): Uint8Array {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0))
 }
 
-async function gzipText(value: string): Promise<string | null> {
-  if (typeof CompressionStream === 'undefined') return null
+// Keep encoding synchronous so mobile browsers still see the clipboard write as
+// part of the tap. All previously issued gz:, raw: and plain base64 links work.
+const MAX_BYTES = 5 * 1024 * 1024
 
-  const stream = new Blob([value]).stream().pipeThrough(new CompressionStream('gzip'))
-  const buffer = await new Response(stream).arrayBuffer()
-  return `gz:${bytesToBase64Url(new Uint8Array(buffer))}`
+export function sharePayload(tournament: Tournament) {
+  const json = strToU8(JSON.stringify(tournament))
+  if (json.length > MAX_BYTES) throw new Error('Giải đấu quá lớn để chia sẻ.')
+  const code = 'gz:' + bytesToBase64Url(gzipSync(json))
+  const url = window.location.origin + window.location.pathname + '#share=' + code
+  return url.length <= 8000 ? { text: url, isUrl: true } : { text: code, isUrl: false }
 }
 
-async function gunzipText(value: string): Promise<string | null> {
-  if (typeof DecompressionStream === 'undefined') return null
+function validMatches(matches: Match[]) {
+  return (
+    Array.isArray(matches) &&
+    matches.every(
+      (m) =>
+        m &&
+        typeof m.id === 'string' &&
+        Number.isSafeInteger(m.roundIndex) &&
+        m.roundIndex >= 0 &&
+        m.roundIndex < matches.length &&
+        Number.isSafeInteger(m.matchIndex) &&
+        ['pending', 'done'].includes(m.status) &&
+        [m.scoreA, m.scoreB].every((score) => score === null || Number.isFinite(score)) &&
+        [m.participantA, m.participantB, m.winner].every(
+          (id) => id === null || typeof id === 'string',
+        ),
+    )
+  )
+}
 
-  const bytes = base64UrlToBytes(value)
-  const buffer = new ArrayBuffer(bytes.length)
-  const cloned = new Uint8Array(buffer)
-  cloned.set(bytes)
-  const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return await new Response(stream).text()
+export function readTournament(value: string): Tournament | null {
+  try {
+    const input = value.trim()
+    const start = input.indexOf('#share=')
+    const code = (start === -1 ? input : input.slice(start + 7)).replace(/\s/g, '')
+    if (!code || code.length > Math.ceil(MAX_BYTES / 3) * 4 + 32) return null
+    const bytes = base64UrlToBytes(code.replace(/^(gz|raw):/, ''))
+    let json = bytes
+    if (code.startsWith('gz:')) {
+      const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(
+        bytes.length - 4,
+        true,
+      )
+      if (length > MAX_BYTES || !length) return null
+      json = gunzipSync(bytes, { out: new Uint8Array(length + 1) })
+      if (json.length !== length) return null
+    }
+    const tournament = JSON.parse(strFromU8(json)) as Tournament
+    if (
+      !tournament ||
+      typeof tournament.id !== 'string' ||
+      !tournament.id ||
+      typeof tournament.name !== 'string' ||
+      typeof tournament.sport !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(FORMAT_LABELS, tournament.format) ||
+      !['setup', 'in-progress', 'finished'].includes(tournament.status) ||
+      !Array.isArray(tournament.participants) ||
+      !tournament.participants.every(
+        (p) => p && typeof p.name === 'string' && typeof p.id === 'string',
+      ) ||
+      !validMatches(tournament.matches) ||
+      !Array.isArray(tournament.groups) ||
+      !tournament.groups.every(
+        (group) =>
+          group &&
+          validMatches(group.matches) &&
+          Array.isArray(group.participantIds) &&
+          Array.isArray(group.standings) &&
+          group.standings.every((row) => row && typeof row.participantId === 'string'),
+      ) ||
+      (tournament.knockoutStage && !validMatches(tournament.knockoutStage.matches)) ||
+      (tournament.format === 'mosconi-cup' &&
+        (!Array.isArray(tournament.mosconiTeams) ||
+          !tournament.mosconiTeams.every(
+            (team) => team && ['A', 'B'].includes(team.id) && typeof team.name === 'string',
+          )))
+    )
+      return null
+    return tournament
+  } catch {
+    return null
+  }
 }
 
 export function useShare() {
   const exporting = ref(false)
-  const sharing = ref(false)
-  const { copy } = useClipboard()
 
   async function exportImage(el: HTMLElement, tournamentName: string): Promise<void> {
     if (exporting.value) return
@@ -56,86 +121,5 @@ export function useShare() {
     }
   }
 
-  async function encodeTournament(tournament: Tournament): Promise<string> {
-    const json = JSON.stringify(tournament)
-    const compressed = await gzipText(json)
-    if (compressed) return compressed
-    return `raw:${btoa(unescape(encodeURIComponent(json)))}`
-  }
-
-  async function decodeTournament(encoded: string): Promise<Tournament | null> {
-    try {
-      if (encoded.startsWith('gz:')) {
-        const json = await gunzipText(encoded.slice(3))
-        if (!json) return null
-        return JSON.parse(json) as Tournament
-      }
-
-      if (encoded.startsWith('raw:')) {
-        const json = decodeURIComponent(escape(atob(encoded.slice(4))))
-        return JSON.parse(json) as Tournament
-      }
-
-      const fallbackJson = decodeURIComponent(escape(atob(encoded)))
-      return JSON.parse(fallbackJson) as Tournament
-    } catch {
-      return null
-    }
-  }
-
-  async function copyShareLink(tournament: Tournament): Promise<boolean> {
-    sharing.value = true
-    try {
-      const encoded = await encodeTournament(tournament)
-      const url = `${window.location.origin}${window.location.pathname}#share=${encoded}`
-
-      if (url.length > 8000) {
-        await copy(encoded)
-        return false
-      }
-
-      await copy(url)
-      return true
-    } finally {
-      sharing.value = false
-    }
-  }
-
-  async function getSharedTournament(): Promise<Tournament | null> {
-    const hash = window.location.hash
-    if (!hash.startsWith('#share=')) return null
-
-    const encoded = hash.slice(7)
-    const tournament = await decodeTournament(encoded)
-    if (
-      !tournament ||
-      typeof tournament.id !== 'string' ||
-      !tournament.id ||
-      typeof tournament.name !== 'string' ||
-      typeof tournament.sport !== 'string' ||
-      !Object.prototype.hasOwnProperty.call(FORMAT_LABELS, tournament.format) ||
-      !['setup', 'in-progress', 'finished'].includes(tournament.status) ||
-      !Array.isArray(tournament.participants) ||
-      !tournament.participants.every(
-        (p) => p && typeof p.name === 'string' && typeof p.id === 'string',
-      ) ||
-      !Array.isArray(tournament.matches) ||
-      !Array.isArray(tournament.groups) ||
-      !tournament.groups.every((group) => group && Array.isArray(group.matches)) ||
-      (tournament.knockoutStage && !Array.isArray(tournament.knockoutStage.matches))
-    ) {
-      alert('Liên kết giải đấu không hợp lệ hoặc chưa được sao chép đầy đủ.')
-      return null
-    }
-    history.replaceState(history.state, '', location.pathname + location.search)
-    return tournament
-  }
-
-  return {
-    exporting,
-    sharing,
-    exportImage,
-    copyShareLink,
-    getSharedTournament,
-  }
+  return { exporting, exportImage }
 }

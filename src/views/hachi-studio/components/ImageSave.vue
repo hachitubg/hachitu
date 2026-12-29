@@ -21,6 +21,7 @@ function canSend(file: File) {
   }
 }
 async function send(file: File) {
+  if (sharing.value) return
   sharing.value = true
   try {
     await navigator.share({ files: [file] })
@@ -28,10 +29,7 @@ async function send(file: File) {
     emit('notice', 'Đã chuyển ảnh cho hệ thống.')
   } catch (err) {
     if (disposed) return
-    if (err instanceof Error && err.name === 'AbortError') {
-      close()
-      return
-    }
+    if (err instanceof Error && err.name === 'AbortError') return
     fallback(file)
   } finally {
     sharing.value = false
@@ -45,7 +43,7 @@ function downloaded() {
   emit('notice', 'Đã yêu cầu tải ảnh. Kiểm tra mục Tải xuống.')
 }
 async function save(blob: Blob, name: string) {
-  if (disposed) return
+  if (disposed || sharing.value) return
   const file = new File([blob], name, { type: blob.type })
   const apple =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -98,7 +96,9 @@ onScopeDispose(() => {
 <style scoped>
 .image-save {
   margin: auto;
-  padding: 16px;
+  padding: 0 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 0;
   border-radius: 20px;
   width: min(92vw, 380px);
@@ -110,13 +110,21 @@ onScopeDispose(() => {
   background: #151025a8;
 }
 header {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding-block: 6px;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
+header button {
+  min-width: 44px;
+  background: #f3effb;
+}
 img {
   width: 100%;
-  max-height: 42dvh;
+  max-height: min(42dvh, max(100px, 90dvh - 240px));
   object-fit: contain;
   border-radius: 10px;
   -webkit-touch-callout: default;

@@ -1650,7 +1650,7 @@
   }
   .ww-header-actions button {
     padding: 7px;
-    min-width: 36px;
+    min-width: 44px;
   }
 }
 @media (max-width: 405px) {

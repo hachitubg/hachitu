@@ -19,7 +19,7 @@ function getName(id: string): string {
       {{ title }}
     </p>
     <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+      <table class="w-full text-sm tabular-nums max-sm:[&_:is(th,td)]:px-1 max-sm:text-xs">
         <thead>
           <tr class="border-b border-border-default text-left text-xs text-text-dim">
             <th class="px-3 py-2">#</th>
@@ -42,7 +42,9 @@ function getName(id: string): string {
             ]"
           >
             <td class="px-3 py-2 font-display text-xs text-text-dim">{{ i + 1 }}</td>
-            <td class="px-3 py-2 font-semibold text-text-primary">
+            <td
+              class="min-w-16 max-w-44 [overflow-wrap:anywhere] px-3 py-2 font-semibold text-text-primary"
+            >
               {{ getName(s.participantId) }}
             </td>
             <td class="px-3 py-2 text-center text-text-secondary">{{ s.played }}</td>

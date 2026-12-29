@@ -17,6 +17,11 @@ nav,
   align-items: center;
   gap: 10px;
 }
+header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 header {
   margin-bottom: 16px;
 }
@@ -327,7 +332,6 @@ textarea {
 }
 textarea[readonly] {
   background: #f7f5fc;
-  font-size: 14px;
 }
 dialog .full {
   margin-top: 10px;

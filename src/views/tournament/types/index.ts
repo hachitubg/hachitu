@@ -88,10 +88,10 @@ export interface Tournament {
 export type TournamentView = 'list' | 'create' | 'detail'
 
 export const FORMAT_LABELS: Record<TournamentFormat, string> = {
-  'single-elimination': 'Single Elimination',
-  'double-elimination': 'Double Elimination',
-  'group-knockout': 'Group Stage + Knockout',
-  'round-robin': 'Round Robin',
+  'single-elimination': 'Loại trực tiếp',
+  'double-elimination': 'Nhánh thắng và nhánh thua',
+  'group-knockout': 'Vòng bảng và loại trực tiếp',
+  'round-robin': 'Vòng tròn',
   'mosconi-cup': 'Mosconi Cup',
 }
 

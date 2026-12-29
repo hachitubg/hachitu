@@ -8,7 +8,7 @@ const Machine = defineAsyncComponent(() => import('./NumberMachine.vue'))
 const Coin = defineAsyncComponent(() => import('./RandomCoin.vue'))
 const Cards = defineAsyncComponent(() => import('./RandomCards.vue'))
 const Contest = defineAsyncComponent(() => import('./RandomContest.vue'))
-const menu = ['Tung xu', 'Quay số', 'Danh sách', 'Bốc bài', 'Xúc xắc 3D']
+const menu = ['Tung xu', 'Quay số', 'Chọn từ danh sách', 'Bốc bài', 'Xúc xắc 3D']
 const mode = ref(-1),
   sub = ref('')
 const title = computed(() => sub.value || menu[mode.value] || 'Random')

@@ -99,13 +99,14 @@ function randomize() {
 .avatar-style-tabs {
   display: flex;
   gap: 5px;
-  overflow: auto;
+  flex-wrap: wrap;
   margin: 12px 0;
 }
 .avatar-style-tabs button {
   white-space: nowrap;
   font-size: 12px;
-  min-height: 36px;
+  flex: 1 0 auto;
+  min-height: 44px;
   padding: 6px 10px;
 }
 .new-avatar-grid {

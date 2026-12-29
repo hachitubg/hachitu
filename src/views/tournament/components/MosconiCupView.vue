@@ -51,8 +51,12 @@ function cancelEditor() {
 
 function saveMatch(matchId: string) {
   error.value = ''
-  if (scoreAInput.value < 0 || scoreBInput.value < 0) {
-    error.value = 'Điểm phải lớn hơn hoặc bằng 0.'
+  if (
+    ![scoreAInput.value, scoreBInput.value].every(
+      (score) => Number.isSafeInteger(score) && score >= 0,
+    )
+  ) {
+    error.value = 'Nhập điểm nguyên từ 0 cho cả hai bên.'
     return
   }
   if (scoreAInput.value === scoreBInput.value) {
@@ -154,7 +158,7 @@ function saveMatch(matchId: string) {
 
           <button
             v-if="editable"
-            class="inline-flex items-center gap-1.5 text-xs text-accent-sky transition hover:text-accent-sky/80"
+            class="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-bg-deep px-3 text-sm text-accent-sky transition hover:text-accent-sky/80"
             @click="openEditor(match.id, match.scoreA, match.scoreB)"
           >
             <Icon icon="lucide:edit-3" class="size-3.5" />
@@ -168,6 +172,9 @@ function saveMatch(matchId: string) {
               <label class="mb-1 block text-xs text-text-dim">{{ teamA.name }}</label>
               <input
                 v-model.number="scoreAInput"
+                inputmode="numeric"
+                :aria-label="teamA.name"
+                @focus="($event.target as HTMLInputElement).select()"
                 type="number"
                 min="0"
                 class="w-full border border-border-default bg-bg-deep px-3 py-2 text-sm text-text-primary outline-none transition focus:border-accent-coral"
@@ -180,6 +187,9 @@ function saveMatch(matchId: string) {
               <label class="mb-1 block text-xs text-text-dim">{{ teamB.name }}</label>
               <input
                 v-model.number="scoreBInput"
+                inputmode="numeric"
+                :aria-label="teamB.name"
+                @focus="($event.target as HTMLInputElement).select()"
                 type="number"
                 min="0"
                 class="w-full border border-border-default bg-bg-deep px-3 py-2 text-sm text-text-primary outline-none transition focus:border-accent-sky"

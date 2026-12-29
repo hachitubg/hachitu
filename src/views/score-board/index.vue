@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { focusName, nextName } from '@/utils/nameInput'
 import SiteBrand from '@/components/SiteBrand.vue'
 import ToolSwitch from '@/components/ToolSwitch.vue'
 import ToolSheet from '@/components/ToolSheet.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, watch, watchEffect, nextTick } from 'vue'
 import { Icon } from '@iconify/vue'
-import { useLocalStorage } from '@vueuse/core'
+import { useSavedData } from '@/composables/useSavedData'
+import SaveNotice from '@/components/SaveNotice.vue'
 import { toPng } from 'html-to-image'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -65,10 +67,11 @@ const DEFAULT_SESSION: GameSession = {
 
 // ─── Persistent state ─────────────────────────────────────────────────────────
 
-const session = useLocalStorage<GameSession>(
-  'hachitu-score-board',
-  structuredClone(DEFAULT_SESSION),
-)
+const {
+  data: session,
+  saveWarning,
+  retrySave,
+} = useSavedData<GameSession>('hachitu-score-board', structuredClone(DEFAULT_SESSION))
 
 // ─── Setup screen state ───────────────────────────────────────────────────────
 
@@ -104,6 +107,7 @@ function addSetupPlayer() {
   if (setupPlayers.value.length >= 10) return
   const used = setupPlayers.value.map((p) => p.color)
   setupPlayers.value.push({ id: crypto.randomUUID(), name: '', color: nextColor(used) })
+  focusName(setupPlayers.value.length - 1)
 }
 
 function removeSetupPlayer(id: string) {
@@ -382,6 +386,7 @@ function addPlayerDuringGame() {
 
 const endCardRef = ref<HTMLElement | null>(null)
 const exporting = ref(false)
+const exportError = ref('')
 
 const finalRanking = computed(() =>
   [...session.value.players].sort((a, b) => totalScore(b.id) - totalScore(a.id)),
@@ -416,6 +421,7 @@ function newGame() {
 
 async function exportImage() {
   if (!endCardRef.value) return
+  exportError.value = ''
   exporting.value = true
   try {
     const dataUrl = await toPng(endCardRef.value, {
@@ -427,6 +433,8 @@ async function exportImage() {
     link.download = `${session.value.name || 'bang-diem'}.png`
     link.href = dataUrl
     link.click()
+  } catch {
+    exportError.value = 'Chưa xuất được ảnh. Dữ liệu vẫn còn trên màn hình, hãy thử lại.'
   } finally {
     exporting.value = false
   }
@@ -479,6 +487,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
 
 <template>
   <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
+    <SaveNotice v-if="saveWarning" :message="saveWarning" :retry="retrySave" />
     <!-- ══════════════════════════════════════════════════════════════
          SETUP SCREEN
     ════════════════════════════════════════════════════════════════ -->
@@ -531,7 +540,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
             <!-- Main row -->
             <div class="flex items-center gap-2 px-3 py-2">
               <button
-                class="size-7 rounded-full border-2 border-white shadow-sm shrink-0 transition hover:scale-110 ring-offset-1"
+                class="size-10 rounded-full border-[6px] border-white shadow-sm shrink-0 transition hover:scale-110 ring-offset-1"
                 :class="colorPickerOpen === p.id ? 'ring-2 ring-accent-coral' : ''"
                 :aria-label="'Chọn màu người chơi ' + (index + 1)"
                 :style="{ backgroundColor: p.color }"
@@ -539,6 +548,10 @@ const MEDAL = ['🥇', '🥈', '🥉']
               />
               <input
                 v-model="p.name"
+                :id="'setup-name-' + index"
+                :enterkeyhint="index + 1 < setupPlayers.length ? 'next' : 'done'"
+                autocomplete="off"
+                @keydown.enter.prevent="nextName($event, index, setupPlayers.length)"
                 :aria-label="'Người chơi ' + (index + 1)"
                 type="text"
                 :placeholder="`Người chơi ${index + 1}`"
@@ -546,7 +559,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
               />
               <button
                 v-if="setupPlayers.length > 2"
-                class="grid place-items-center size-9 text-text-dim hover:text-accent-coral transition shrink-0"
+                class="grid place-items-center size-10 text-text-dim hover:text-accent-coral transition shrink-0"
                 :aria-label="'Xóa người chơi ' + (index + 1)"
                 @click="removeSetupPlayer(p.id)"
               >
@@ -968,6 +981,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
           />
           {{ exporting ? 'Đang xuất...' : 'Xuất ảnh bảng điểm' }}
         </button>
+        <p v-if="exportError" role="alert" class="text-sm text-red-800">{{ exportError }}</p>
         <div class="flex gap-3">
           <button
             class="flex-1 border border-border-default bg-bg-surface py-3 font-display font-semibold text-sm text-text-secondary transition hover:border-accent-sky hover:text-accent-sky"
@@ -1197,7 +1211,8 @@ const MEDAL = ['🥇', '🥈', '🥉']
                 <button
                   v-for="hex in PALETTE"
                   :key="hex"
-                  class="size-7 rounded-full border-2 transition focus:outline-none"
+                  :aria-pressed="p.color === hex"
+                  class="size-9 rounded-full border-2 transition"
                   :class="
                     session.players.some((sp) => sp.id !== p.id && sp.color === hex)
                       ? 'opacity-25 cursor-not-allowed'
