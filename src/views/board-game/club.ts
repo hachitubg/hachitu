@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch, onUnmounted } from 'vue'
-import { useDocumentVisibility, useIntervalFn, usePreferredReducedMotion } from '@vueuse/core'
+import { useDocumentVisibility, usePreferredReducedMotion } from '@vueuse/core'
 import {
   actor,
   apply,
@@ -17,16 +17,8 @@ import {
 } from './engine'
 
 const storageKey = 'hachitu.boardGame.v1'
-export const styles = [
-  { name: 'Ngà voi', stars: 0, key: 'ivory' },
-  { name: 'San hô', stars: 1, key: 'coral' },
-  { name: 'Đại dương', stars: 3, key: 'ocean' },
-  { name: 'Hoàng kim', stars: 7, key: 'sun' },
-] as const
-type Skin = (typeof styles)[number]
 export const games: Game[] = ['horse', 'city']
 export const skills: Record<Skill, string> = { easy: 'Dễ', normal: 'Vừa', hard: 'Khó' }
-export const art = { horse: '/board-game/ponies.webp', city: '/board-game/capital.webp' }
 export const coin = (n: number) => n.toLocaleString('vi-VN')
 export const botNames = ['Bạn', 'Bơ', 'Mây', 'Mít']
 export function seats(count: number, color: number): Seat[] {
@@ -36,35 +28,22 @@ export function seats(count: number, color: number): Seat[] {
     bot: id !== 0,
   }))
 }
-type Result = { game: Game; date: string; winner: string; won: boolean }
 type Profile = {
   saves: Partial<Record<Game, Match>>
-  wins: number
-  played: number
-  streak: number
-  lastDay: number
-  stars: number
-  recent: Result[]
-  skin: Skin['key']
+  last: Game
   sound: boolean
   fast: boolean
 }
 function readProfile(): Profile {
   const fresh: Profile = {
     saves: {},
-    wins: 0,
-    played: 0,
-    streak: 0,
-    lastDay: 0,
-    stars: 0,
-    recent: [],
-    skin: 'ivory',
+    last: 'horse',
     sound: true,
     fast: false,
   }
   try {
     const data = JSON.parse(localStorage.getItem(storageKey) || 'null') as Profile | null
-    if (!data?.saves || !Array.isArray(data.recent)) return fresh
+    if (!data?.saves || typeof data.saves !== 'object') return fresh
     for (const mode of games) {
       const m = data.saves[mode]
       if (
@@ -78,16 +57,11 @@ function readProfile(): Profile {
       )
         delete data.saves[mode]
     }
-    return { ...fresh, ...data }
+    return { ...fresh, ...data, last: data.last === 'city' ? 'city' : 'horse' }
   } catch {
     return fresh
   }
 }
-function localDay() {
-  const now = new Date()
-  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000
-}
-
 // Short percussive effects only. Unlock audio on a click, including when resuming a game.
 function useEffects() {
   let audio: AudioContext | undefined
@@ -126,16 +100,7 @@ function useEffects() {
   return play
 }
 export type Motion = { seat: number; id: number; step: number }
-export type Panel =
-  | ''
-  | 'setup'
-  | 'rules'
-  | 'pause'
-  | 'stats'
-  | 'lot'
-  | 'manage'
-  | 'history'
-  | 'result'
+export type Panel = '' | 'setup' | 'rules' | 'pause' | 'lot' | 'manage' | 'history' | 'result'
 export function useClub() {
   const profile = ref(readProfile())
   const saved = ref(true)
@@ -147,40 +112,38 @@ export function useClub() {
       saved.value = false
     }
   }
-  const day = ref(localDay())
-  useIntervalFn(() => {
-    day.value = localDay()
-  }, 30000)
-  const challenge = computed(() => games[day.value % 2]!)
-  const earned = ref(false)
-  const streak = computed(() => (profile.value.lastDay < day.value - 1 ? 0 : profile.value.streak))
   const visible = useDocumentVisibility()
   const reduced = usePreferredReducedMotion()
   const play = useEffects()
   function effect(kind: Parameters<typeof play>[0] = 'click') {
     if (profile.value.sound) play(kind)
   }
-  function selectSkin(skin: Skin) {
-    if (profile.value.stars < skin.stars) return
-    profile.value.skin = skin.key
-    persist()
-    effect()
-  }
   function toggle(pref: 'sound' | 'fast') {
     profile.value[pref] = !profile.value[pref]
     persist()
     effect()
   }
-  const match = shallowRef<Match>()
+  const initial = profile.value.last
+  const match = shallowRef<Match>(
+    profile.value.saves[initial] ?? newMatch(initial, true, 'normal', seats(2, 0)),
+  )
   const panel = ref<Panel>('')
-  const dice = ref<number[]>([])
+  const dice = ref<number[]>(match.value.dice)
   const rolling = ref(false)
   const motion = shallowRef<Motion>()
   const busy = ref(false)
-  const decider = computed(() => (match.value ? actor(match.value) : 0))
-  const mover = computed(() => match.value?.players[decider.value])
+  const decider = computed(() => actor(match.value))
+  const mover = computed(() => match.value.players[decider.value]!)
+  const choices = computed(() => legalMoves(match.value))
+  // Several horses still in the stable can represent exactly the same move.
+  const forced = computed(() => {
+    const [first, ...rest] = choices.value
+    return first && rest.every((x) => x.dest === first.dest && x.from === first.from)
+      ? first
+      : undefined
+  })
   const manual = computed(
-    () => !!mover.value && !mover.value.bot && !busy.value && match.value?.phase !== 'done',
+    () => !mover.value.bot && !forced.value && !busy.value && match.value.phase !== 'done',
   )
   let generation = 0
   function cancel() {
@@ -195,22 +158,18 @@ export function useClub() {
     match.value = m
     profile.value.saves[m.mode] = m
     dice.value = m.dice
-    earned.value = false
+    profile.value.last = m.mode
     effect()
     persist()
   }
   function start(mode: Game, quick = true, skill: Skill = 'normal', people = seats(2, 0)) {
     enter(newMatch(mode, quick, skill, people))
   }
-  function resume(mode: Game) {
-    const m = profile.value.saves[mode]
-    if (m) enter(m)
+  function switchGame(mode: Game) {
+    if (mode === match.value.mode && match.value.phase !== 'done') return
+    const table = profile.value.saves[mode]
+    if (table) enter(table)
     else start(mode)
-  }
-  function leave() {
-    cancel()
-    match.value = undefined
-    effect()
   }
   function replay() {
     const m = match.value!
@@ -222,34 +181,16 @@ export function useClub() {
     )
   }
   function finish(m: Match) {
-    const data = profile.value
-    delete data.saves[m.mode]
-    data.played++
-    const won = m.winners.includes(0)
-    if (won) data.wins++
-    data.recent.unshift({
-      game: m.mode,
-      won,
-      date: new Date().toLocaleDateString('vi-VN'),
-      winner: m.winners.map((i) => m.players[i]!.name).join(', '),
-    })
-    data.recent.length = Math.min(8, data.recent.length)
-    day.value = localDay()
-    if (m.mode === challenge.value && data.lastDay !== day.value) {
-      data.streak = streak.value + 1
-      data.lastDay = day.value
-      data.stars++
-      earned.value = true
-    }
+    delete profile.value.saves[m.mode]
     panel.value = 'result'
     effect('win')
   }
   const fast = computed(
-    () => profile.value.fast || !!match.value?.players.filter((p) => !p.out).every((p) => p.bot),
+    () => profile.value.fast || match.value.players.every((p) => p.out || p.bot),
   )
   const wait = (ms: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, ms / (fast.value ? 2 : 1)))
-  // A roll is atomic. Leaving mid-animation always preserves the previous playable position.
+  // Only the active table can commit the end of an animation.
   async function perform(action: Action) {
     const m = match.value
     if (!m || panel.value || busy.value || m.phase === 'done') return
@@ -257,14 +198,19 @@ export function useClub() {
     if (!apply(next, action)) return
     const thisGame = generation
     busy.value = true
+    // Remember the accepted action even if the user switches tables during its animation.
+    if (next.phase !== 'done') {
+      profile.value.saves[next.mode] = next
+      persist()
+    }
     if (action.type === 'roll') {
       dice.value = next.dice
       rolling.value = true
       effect('roll')
-      await wait(reduced.value === 'reduce' ? 100 : 525)
+      await wait(reduced.value === 'reduce' ? 65 : 395)
       if (thisGame !== generation) return
       rolling.value = false
-      await wait(180)
+      await wait(85)
     } else effect()
     if (thisGame !== generation) return
     if ((action.type === 'roll' && m.mode === 'city') || action.type === 'move') {
@@ -283,54 +229,50 @@ export function useClub() {
             step: horse < 0 ? (from + i) % coast.length : from + i,
           }
           if (!fast.value || i % 2) effect('step')
-          await wait(horse < 0 ? 101 : 114)
+          await wait(horse < 0 ? 73 : 91)
         }
-        if (horse < 0 && next.turn !== m.turn) await wait(370)
+        if (horse < 0 && next.turn !== m.turn) await wait(210)
       }
     }
     if (thisGame !== generation) return
     match.value = next
     motion.value = undefined
-    if (next.phase === 'done') finish(next)
-    else profile.value.saves[next.mode] = next
+    if (next.phase === 'done') {
+      finish(next)
+      persist()
+    }
     busy.value = false
-    persist()
   }
   function act(action: Action) {
     if (manual.value) void perform(action)
   }
   function primary() {
-    const m = match.value
-    if (!m || !manual.value || panel.value) return
-    if (m.phase === 'roll') act({ type: 'roll' })
-    else if (m.phase === 'move' && legalMoves(m).length === 1)
-      act({ type: 'move', id: legalMoves(m)[0]!.id })
+    if (match.value.phase === 'roll') act({ type: 'roll' })
   }
   watch(
     [match, panel, busy, visible, fast],
     ([m, open, animating, visibility, quick], _, cleanup) => {
-      if (
-        !m ||
-        open ||
-        animating ||
-        visibility === 'hidden' ||
-        m.phase === 'done' ||
-        !m.players[actor(m)]!.bot
+      if (open || animating || visibility === 'hidden' || m.phase === 'done') return
+      const bot = m.players[actor(m)]!.bot
+      const only = forced.value
+      if (!bot && !only) return
+      const delay = only ? 225 : m.phase === 'roll' ? 370 : m.phase === 'move' ? 310 : 610
+      const timer = setTimeout(
+        () => {
+          if (match.value !== m || panel.value || document.hidden) return
+          void perform(only ? { type: 'move', id: only.id } : choose(m))
+        },
+        quick ? delay / 2 : delay,
       )
-        return
-      const timer = setTimeout(() => void perform(choose(m)), quick ? 335 : 670)
       cleanup(() => clearTimeout(timer))
     },
+    { immediate: true },
   )
   onUnmounted(cancel)
   return {
     profile,
-    day,
-    earned,
-    streak,
-    challenge,
     toggle,
-    selectSkin,
+    forced,
     saved,
     match,
     panel,
@@ -343,8 +285,7 @@ export function useClub() {
     motion,
     fast,
     start,
-    resume,
-    leave,
+    switchGame,
     replay,
     act,
     primary,

@@ -41,10 +41,10 @@ export type Action =
   | { type: 'move' | 'sell' | 'build'; id: number }
 export const titles = { horse: 'Cờ cá ngựa', city: 'Cờ tỷ phú' }
 export const colors = [
-  { label: 'Đỏ', main: '#fb5862', light: '#ffaf81', dark: '#9c1438', tint: '#ffe1d5' },
-  { label: 'Xanh dương', main: '#408dff', light: '#8beaff', dark: '#19399f', tint: '#daedff' },
-  { label: 'Xanh lá', main: '#18c783', light: '#abf468', dark: '#00745f', tint: '#c8f9db' },
-  { label: 'Vàng', main: '#ffb12c', light: '#fff377', dark: '#b9590b', tint: '#fff0b3' },
+  { label: 'Đỏ', main: '#d95745', light: '#f4876c', dark: '#993e2e', tint: '#f4cabb' },
+  { label: 'Xanh dương', main: '#3785bd', light: '#69b5dd', dark: '#245480', tint: '#c4e0ef' },
+  { label: 'Xanh lá', main: '#35996d', light: '#73bd87', dark: '#266846', tint: '#cce4cd' },
+  { label: 'Vàng', main: '#e2a329', light: '#ffd260', dark: '#96600d', tint: '#f7e4ad' },
 ]
 export const ring = 52
 export const gate = ring - 1
@@ -113,7 +113,7 @@ export const districts = [
 export function newMatch(mode: Game, quick: boolean, skill: Skill, seats: Seat[]): Match {
   const players = seats.map((s) => ({
     ...s,
-    horses: quick ? [0, -1] : [-1, -1, -1, -1],
+    horses: quick ? [0, 7] : [-1, -1, -1, -1],
     captures: 0,
     money: 1500,
     pos: 0,
@@ -136,7 +136,7 @@ export function newMatch(mode: Game, quick: boolean, skill: Skill, seats: Seat[]
     log: [
       mode === 'horse'
         ? quick
-          ? 'Mỗi đội đã có một ngựa xuất phát.'
+          ? 'Hai ngựa mỗi đội đã sẵn sàng trên đường đua.'
           : 'Tung 1 hoặc 6 để đưa ngựa ra sân.'
         : 'Mỗi người có 1.500 xu lập nghiệp.',
     ],
@@ -149,21 +149,18 @@ export function inventory(m: Match, id: number) {
 }
 export function paired(m: Match, id: number) {
   const lot = m.lots[id]!
-  return (
-    lot.owner >= 0 &&
-    coast.some(
-      (area, i) => i !== id && area.group === coast[id]!.group && m.lots[i]!.owner === lot.owner,
-    )
-  )
+  return lot.owner >= 0 && m.lots[partner(id)]?.owner === lot.owner
 }
 export const buildCost = (id: number) => coast[id]!.price / 2
 export const assetValue = (m: Match, id: number) =>
   coast[id]!.price + m.lots[id]!.level * buildCost(id)
 export const resale = (m: Match, id: number) => Math.floor((assetValue(m, id) * 7) / 10)
-export function rent(m: Match, id: number) {
-  return Math.round(
-    coast[id]!.price * [0.28, 0.55, 0.9, 1.35][m.lots[id]!.level]! * (paired(m, id) ? 1.5 : 1),
-  )
+export function partner(id: number) {
+  return coast.findIndex((p, i) => p.group >= 0 && p.group === coast[id]!.group && i !== id)
+}
+export function rent(m: Match, id: number, level = m.lots[id]!.level, owner = m.lots[id]!.owner) {
+  const pair = owner >= 0 && m.lots[partner(id)]?.owner === owner
+  return Math.round(coast[id]!.price * [0.28, 0.55, 0.9, 1.35][level]! * (pair ? 1.5 : 1))
 }
 export function canBuild(m: Match, id: number) {
   const lot = m.lots[id]
@@ -447,10 +444,14 @@ export function apply(m: Match, action: Action, random: () => number = Math.rand
       if (m.phase !== 'auction' || !m.sale) return false
       const sale = m.sale
       const id = sale.queue[0]!
+      if (action.type === 'pass') note(m, m.players[id]!.name + ' rời phiên đấu giá.')
       if (action.type === 'bid') {
         const bid = nextBid(m)
         if (m.players[id]!.money < bid) return false
+        // The visitor may counter only after someone else opens bidding.
         if (sale.leader !== -1) sale.queue.push(sale.leader)
+        else sale.queue.push(m.turn)
+        note(m, m.players[id]!.name + ' trả ' + bid + ' xu cho ' + coast[p.pos]!.name + '.')
         sale.leader = id
         sale.bid = bid
       }
@@ -485,7 +486,7 @@ export function choose(m: Match, random: () => number = Math.random): Action {
     easy = m.skill === 'easy'
   const reserve = easy ? 80 : smart ? 220 : 160
   const landId = player(m).pos
-  const pair = inventory(m, turn).some((i) => coast[i]!.group === coast[landId]!.group)
+  const pair = m.lots[partner(landId)]?.owner === turn
   switch (m.phase) {
     case 'move': {
       const choices = legalMoves(m)
@@ -525,7 +526,14 @@ export function choose(m: Match, random: () => number = Math.random): Action {
     }
     case 'roll': {
       if (m.mode === 'city' && !m.built) {
-        const roi = (i: number) => rent(m, i) * (paired(m, i) ? 1.3 : 1)
+        const roi = (i: number) => {
+          const increase = rent(m, i, m.lots[i]!.level + 1) - rent(m, i)
+          const soon = m.players.some((other, k) => {
+            const distance = (i - other.pos + coast.length) % coast.length
+            return k !== turn && !other.out && distance >= 2 && distance <= 12
+          })
+          return increase * (smart && soon ? 2 : 1)
+        }
         const id = inventory(m, turn)
           .filter(
             (i) => canBuild(m, i) && p.money - buildCost(i) > (easy ? 600 : smart ? 350 : 450),

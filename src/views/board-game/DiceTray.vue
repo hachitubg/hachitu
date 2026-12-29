@@ -53,7 +53,7 @@ const angles = [
 </template>
 <style scoped>
 .dice-cup {
-  --size: clamp(38px, 4.1vw, 73px);
+  --size: clamp(48px, 7.6dvh, 78px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -67,7 +67,7 @@ const angles = [
   position: absolute;
   inset: 5% 0;
   border-radius: 50%;
-  background: radial-gradient(ellipse closest-side, #8581ff4a, transparent);
+  background: radial-gradient(ellipse closest-side, #ffefb620, transparent);
 }
 .die,
 .die-core,
@@ -93,7 +93,7 @@ const angles = [
   top: 118%;
   left: -14%;
   filter: blur(4px);
-  background: #09082799;
+  background: #071c1999;
   transform: translateZ(-58px);
 }
 .die-core div {
@@ -122,7 +122,7 @@ const angles = [
   justify-self: center;
   width: 73%;
   aspect-ratio: 1;
-  background: var(--pip, #292345);
+  background: var(--pip, #233630);
   border-radius: 50%;
   box-shadow:
     inset 1px 2px 2px #0008,
@@ -130,7 +130,7 @@ const angles = [
 }
 .die-core div:first-child i {
   width: 105%;
-  background: var(--pip, #ef3957);
+  background: var(--pip, #d6442b);
 }
 .rolling .die-core {
   animation: club-toss var(--roll) cubic-bezier(0.22, 0.65, 0.26, 1);
