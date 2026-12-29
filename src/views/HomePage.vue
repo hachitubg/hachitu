@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIntervalFn, useEventListener } from '@vueuse/core'
+import { finishSplash } from '@/utils/splash'
 import SkyTitle from '@/components/home/SkyTitle.vue'
 import PixelIcon from '@/components/home/PixelIcon.vue'
 import PixelYard from '@/components/home/yard/PixelYard.vue'
@@ -122,7 +123,7 @@ function close() {
   else void router.replace({ query: { ...route.query, room: undefined, view: undefined } })
 }
 function sync() {
-  if (!ready.value) return
+  if (panel.value) finishSplash()
   dialog.value?.querySelector('section')?.scrollTo(0, 0)
   if (panel.value) {
     if (!dialog.value?.open) dialog.value?.showModal()
@@ -130,13 +131,27 @@ function sync() {
   }
   if (!panel.value) dialog.value?.close()
 }
+// Opening an app or a direct room link must never depend on the decorative images.
 const ready = ref(false)
+const failed = ref(false)
+let loadTimer: number
 function showYard() {
+  clearTimeout(loadTimer)
   ready.value = true
-  sync()
+  finishSplash()
 }
+function showFallback() {
+  clearTimeout(loadTimer)
+  failed.value = true
+  finishSplash()
+}
+onMounted(() => {
+  sync()
+  if (!panel.value && !failed.value) loadTimer = window.setTimeout(finishSplash, 6000)
+})
 watch(panel, sync, { flush: 'post' })
 onBeforeUnmount(() => {
+  clearTimeout(loadTimer)
   clearTimeout(timeout)
   clearTimeout(speechTimer)
   void audio?.close()
@@ -145,6 +160,9 @@ onBeforeUnmount(() => {
 <template>
   <main class="yard" :class="period">
     <PixelYard
+      v-if="!failed"
+      :inert="!ready"
+      @failed="showFallback"
       :speech="speech"
       @ready="showYard"
       @quiet="speech = ''"
@@ -152,7 +170,17 @@ onBeforeUnmount(() => {
       :paused="!!panel"
       @activate="interact"
     />
-    <SkyTitle @guide="open('links')" />
+    <nav v-if="failed || !ready" class="yard-fallback links" aria-label="Lối vào HACHITU">
+      <div>
+        <strong>HACHITU</strong>
+        <p role="status">{{ failed ? 'Chưa tải được ảnh sân nhà.' : 'Đang tải ảnh sân nhà…' }}</p>
+        <button @click="open('arcade')"><PixelIcon name="pad" />{{ titles.arcade }}</button>
+        <button @click="open('projects')"><PixelIcon name="map" />{{ titles.projects }}</button>
+        <button @click="open('links')"><PixelIcon name="gem" />{{ titles.links }}</button>
+        <a v-if="failed" href="/">Tải lại sân nhà</a>
+      </div>
+    </nav>
+    <SkyTitle v-else @guide="open('links')" />
     <output v-show="bubble" class="hint">{{ bubble }}</output>
     <dialog
       ref="dialog"
@@ -165,23 +193,27 @@ onBeforeUnmount(() => {
       <ArcadeMenu v-if="panel === 'arcade'" />
       <section v-else-if="panel === 'links'" class="links">
         <h2><img src="/favicon.svg?v=ct" width="34" height="34" alt="" />Hướng dẫn khám phá</h2>
-        <p>Chạm vào đồ vật trong sân hoặc chọn ngay bên dưới.</p>
+        <p>
+          {{
+            failed ? 'Chọn một mục bên dưới.' : 'Chạm vào đồ vật trong sân hoặc chọn ngay bên dưới.'
+          }}
+        </p>
         <button @click="open('arcade')">
           <PixelIcon name="pad" />Máy game · Trò chơi và ứng dụng
         </button>
         <button @click="open('profile')"><PixelIcon name="gem" />Nhân vật · Hồ sơ của Tú</button>
         <button @click="open('skills')"><PixelIcon name="bag" />Balo · Kỹ năng</button>
         <button @click="open('projects')"><PixelIcon name="map" />Ngôi nhà · Dự án của Tú</button>
-        <button @click="previewTime">
+        <button v-if="!failed" @click="previewTime">
           <PixelIcon name="clock" />Bầu trời · Đổi buổi trong ngày
         </button>
-        <button v-if="override" @click="override = undefined">
+        <button v-if="override && !failed" @click="override = undefined">
           <PixelIcon name="clock" />Theo giờ hiện tại
         </button>
         <button :aria-pressed="sound" @click="toggle">
           <PixelIcon name="music" />{{ sound ? 'Tắt' : 'Bật' }} âm thanh
         </button>
-        <p>
+        <p v-if="!failed">
           Chạm vào sân để ném bóng cho CT, chạm vào CT để gãi tai. Chạm vào đèn trước hiên để bật
           hoặc tắt đèn.
         </p>

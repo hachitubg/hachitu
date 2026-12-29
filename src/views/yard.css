@@ -200,3 +200,34 @@ dialog.arcade :deep(h2) {
   min-height: 44px;
   padding-right: 48px;
 }
+.yard-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-items: safe center;
+  padding: 20px;
+  overflow: auto;
+  background: linear-gradient(155deg, #282052, #745592 60%, #f5b58e);
+}
+.yard-fallback > div {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 370px);
+  background: var(--color-bg-deep);
+  padding: 22px;
+  border-radius: var(--panel-radius);
+  box-shadow: 0 4px 0 #37214f;
+}
+.yard-fallback strong {
+  color: var(--color-accent-coral);
+  letter-spacing: 0.12em;
+}
+.yard-fallback a {
+  justify-content: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none;
+  }
+}

@@ -3,7 +3,9 @@ import { Icon } from '@iconify/vue'
 import { computed, ref } from 'vue'
 import type { Tournament, TournamentFormat } from '../types'
 import { FORMAT_LABELS, STATUS_LABELS } from '../types'
-import { useShare } from '../composables/useShare'
+import ShareFeedback from '@/components/ShareFeedback.vue'
+import { useShareCopy } from '@/composables/useShareCopy'
+import { sharePayload, useShare } from '../composables/useShare'
 import BracketView from './BracketView.vue'
 import GroupStageView from './GroupStageView.vue'
 import MosconiCupView from './MosconiCupView.vue'
@@ -34,7 +36,7 @@ const emit = defineEmits<{
   setAdvancePerGroup: [count: number]
 }>()
 
-const { exporting, sharing, exportImage, copyShareLink } = useShare()
+const { exporting, exportImage } = useShare()
 
 const isSetup = computed(() => props.tournament.status === 'setup')
 const isInProgress = computed(() => props.tournament.status === 'in-progress')
@@ -42,7 +44,7 @@ const isFinished = computed(() => props.tournament.status === 'finished')
 
 const randomize = ref(true)
 const error = ref('')
-const shareMsg = ref('')
+const { copying: sharing, message: shareMsg, manualCopy, clearCopy, copyShare } = useShareCopy()
 
 const showSettings = ref(false)
 const tournamentContentRef = ref<HTMLElement | null>(null)
@@ -73,23 +75,24 @@ async function handleExportImage() {
   try {
     await exportImage(tournamentContentRef.value, props.tournament.name)
   } catch {
+    clearCopy()
     shareMsg.value = 'Không xuất được ảnh. Vui lòng thử lại.'
   }
 }
 
 async function handleCopyShareLink() {
-  shareMsg.value = ''
+  clearCopy()
   try {
-    const isUrl = await copyShareLink(props.tournament)
-    shareMsg.value = isUrl
-      ? 'Đã sao chép link chia sẻ.'
-      : 'Dữ liệu quá lớn, đã sao chép mã giải đấu để bạn gửi thủ công.'
+    const { text, isUrl } = sharePayload(props.tournament)
+    await copyShare(
+      text,
+      isUrl
+        ? 'Đã sao chép liên kết. Người nhận sẽ thấy kết quả tại thời điểm gửi.'
+        : 'Đã sao chép mã. Người nhận chọn “Nhập mã giải” trong Quản lý giải đấu rồi dán mã.',
+    )
   } catch {
-    shareMsg.value = 'Không sao chép được. Hãy kiểm tra quyền sử dụng bộ nhớ tạm.'
+    shareMsg.value = 'Không tạo được mã cho giải này. Hãy thử xuất ảnh kết quả.'
   }
-  setTimeout(() => {
-    shareMsg.value = ''
-  }, 3000)
 }
 
 function getChampionName(): string {
@@ -125,16 +128,16 @@ function getMosconiTeamCount(teamId: 'A' | 'B'): number {
 <template>
   <div>
     <button
-      class="mb-6 inline-flex items-center gap-2 text-sm text-text-secondary transition hover:text-text-primary"
+      class="mb-3 min-h-11 inline-flex items-center gap-2 text-sm text-text-secondary transition hover:text-text-primary"
       @click="emit('back')"
     >
       <Icon icon="lucide:arrow-left" class="size-4" />
       Quay lại danh sách
     </button>
 
-    <div class="mb-8 border border-border-default bg-bg-surface p-6">
-      <div class="flex items-start justify-between gap-4">
-        <div>
+    <div class="mb-5 border border-border-default bg-bg-surface p-4 sm:p-6">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0 [overflow-wrap:anywhere]">
           <h2 class="font-display text-2xl font-bold text-text-primary">
             {{ tournament.name }}
           </h2>
@@ -153,14 +156,19 @@ function getMosconiTeamCount(teamId: 'A' | 'B'): number {
             </span>
           </div>
         </div>
-        <span :class="['border px-3 py-1 text-xs font-semibold', statusColor(tournament.status)]">
+        <span
+          :class="[
+            'shrink-0 rounded-full bg-bg-deep px-2.5 py-1.5 text-xs font-semibold',
+            statusColor(tournament.status),
+          ]"
+        >
           {{ STATUS_LABELS[tournament.status] }}
         </span>
       </div>
 
       <div v-if="isInProgress || isFinished" class="mt-4 flex flex-wrap items-center gap-2">
         <button
-          class="inline-flex items-center gap-1.5 border border-border-default px-3 py-1.5 text-xs text-text-dim transition hover:border-accent-sky hover:text-accent-sky disabled:opacity-50"
+          class="inline-flex min-h-11 items-center gap-1.5 border border-border-default px-3 py-1.5 text-sm text-text-dim transition hover:border-accent-sky hover:text-accent-sky disabled:opacity-50"
           :disabled="exporting"
           @click="handleExportImage"
         >
@@ -168,15 +176,15 @@ function getMosconiTeamCount(teamId: 'A' | 'B'): number {
           {{ exporting ? 'Đang xuất...' : 'Xuất ảnh' }}
         </button>
         <button
-          class="inline-flex items-center gap-1.5 border border-border-default px-3 py-1.5 text-xs text-text-dim transition hover:border-accent-amber hover:text-accent-amber disabled:opacity-50"
+          class="inline-flex min-h-11 items-center gap-1.5 border border-border-default px-3 py-1.5 text-sm text-text-dim transition hover:border-accent-amber hover:text-accent-amber disabled:opacity-50"
           :disabled="sharing"
           @click="handleCopyShareLink"
         >
           <Icon icon="lucide:share-2" class="size-3.5" />
-          Chia sẻ link
+          {{ sharing ? 'Đang sao chép…' : 'Chia sẻ' }}
         </button>
-        <span v-if="shareMsg" class="text-xs text-accent-sky">{{ shareMsg }}</span>
       </div>
+      <ShareFeedback :message="shareMsg" :manual-copy="manualCopy" @close="clearCopy" />
 
       <div
         v-if="isFinished && getChampionName()"

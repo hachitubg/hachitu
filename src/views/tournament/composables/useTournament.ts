@@ -1,4 +1,4 @@
-import { useLocalStorage } from '@vueuse/core'
+import { useSavedData } from '@/composables/useSavedData'
 import { computed, ref } from 'vue'
 import type { Match, Participant, Tournament, TournamentFormat, TournamentView } from '../types'
 import {
@@ -174,7 +174,11 @@ function getMosconiScore(tournament: Tournament) {
 }
 
 export function useTournament() {
-  const tournaments = useLocalStorage<Tournament[]>('vibe-tournaments', [])
+  const {
+    data: tournaments,
+    saveWarning,
+    retrySave,
+  } = useSavedData<Tournament[]>('vibe-tournaments', [])
   const currentView = ref<TournamentView>('list')
   const currentTournamentId = ref<string | null>(null)
   const editingTournamentId = ref<string | null>(null)
@@ -430,14 +434,14 @@ export function useTournament() {
     if (participantCount < 2) return { ok: false, error: 'Cần ít nhất 2 người tham gia' }
 
     if (tournament.format === 'group-knockout' && participantCount < 4) {
-      return { ok: false, error: 'Group Stage + Knockout cần ít nhất 4 người tham gia' }
+      return { ok: false, error: 'Thi đấu vòng bảng cần ít nhất 4 người tham gia' }
     }
 
     if (tournament.format === 'mosconi-cup') {
       const teamA = getTeamParticipants(tournament.participants, 'A')
       const teamB = getTeamParticipants(tournament.participants, 'B')
       if (teamA.length !== MOSCONI_PLAYERS_PER_TEAM || teamB.length !== MOSCONI_PLAYERS_PER_TEAM) {
-        return { ok: false, error: 'Mosconi custom này cần đúng 5 người cho mỗi đội' }
+        return { ok: false, error: 'Mosconi Cup cần đúng 5 người cho mỗi đội' }
       }
 
       const schedule = buildMosconiSchedule(teamA, teamB)
@@ -575,7 +579,7 @@ export function useTournament() {
     const tournament = tournaments.value.find((item) => item.id === tournamentId)
     if (!tournament) return { ok: false, error: 'Giải đấu không tồn tại' }
     if (tournament.format !== 'group-knockout') {
-      return { ok: false, error: 'Chỉ dùng cho Group Stage + Knockout' }
+      return { ok: false, error: 'Chỉ dùng khi có vòng bảng' }
     }
     if (!isGroupStageComplete(tournament.groups)) {
       return { ok: false, error: 'Vòng bảng chưa hoàn tất' }
@@ -674,6 +678,8 @@ export function useTournament() {
   }
 
   return {
+    saveWarning,
+    retrySave,
     tournaments,
     currentView,
     currentTournamentId,

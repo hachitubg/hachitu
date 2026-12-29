@@ -350,3 +350,15 @@ html:has(dialog[open]) {
 .workbench input[type='text']:not([inputmode]) {
   min-height: 44px;
 }
+
+/* Keep the app's bottom actions visible while a save warning occupies the top. */
+.workbench:has(> .h-dvh):has(> :is(.save-notice, .photo-status)) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.workbench > :is(.save-notice, .photo-status) ~ .h-dvh {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}

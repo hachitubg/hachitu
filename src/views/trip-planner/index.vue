@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import ShareFeedback from '@/components/ShareFeedback.vue'
+import { useShareCopy } from '@/composables/useShareCopy'
+import { handleVNDInput, parseVNDInput } from '@/utils/moneyInput'
 import SiteBrand from '@/components/SiteBrand.vue'
 import ToolSheet from '@/components/ToolSheet.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, onMounted } from 'vue'
 import { Icon } from '@iconify/vue'
 
-import { useLocalStorage } from '@vueuse/core'
+import { useSavedData } from '@/composables/useSavedData'
+import SaveNotice from '@/components/SaveNotice.vue'
 import { toPng } from 'html-to-image'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -90,19 +94,6 @@ function fmtVND(n: number) {
   return Math.round(n).toLocaleString('vi-VN') + '₫'
 }
 
-function parseVNDInput(s: string): number {
-  const digits = s.replace(/[^\d]/g, '')
-  return digits ? parseInt(digits, 10) : 0
-}
-
-function handleVNDInput(e: Event): string {
-  const raw = (e.target as HTMLInputElement).value
-  const n = parseVNDInput(raw)
-  const formatted = n ? n.toLocaleString('vi-VN') : ''
-  ;(e.target as HTMLInputElement).value = formatted
-  return formatted
-}
-
 /** Get date label for a given day (1-based) of a trip */
 function dayLabel(startDate: string, day: number, short = false): string {
   const d = new Date(startDate + 'T00:00:00')
@@ -176,7 +167,11 @@ function decodeTripFromHash(hash: string): TripPlan | null {
 
 // ─── Persistence ──────────────────────────────────────────────────────────────
 
-const trips = useLocalStorage<TripPlan[]>('hachitu-trip-planner-v2', [])
+const {
+  data: trips,
+  saveWarning,
+  retrySave,
+} = useSavedData<TripPlan[]>('hachitu-trip-planner-v2', [])
 
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
@@ -192,6 +187,7 @@ function openTrip(id: string) {
 }
 
 function backToList() {
+  clearCopy()
   view.value = 'list'
   currentTripId.value = null
 }
@@ -363,6 +359,9 @@ async function exportImage() {
     a.download = `${currentTrip.value.title || 'ke-hoach'}.png`
     a.href = url
     a.click()
+  } catch {
+    clearCopy()
+    shareMsg.value = 'Không xuất được ảnh. Thử lại hoặc sao chép liên kết.'
   } finally {
     exporting.value = false
   }
@@ -370,25 +369,19 @@ async function exportImage() {
 
 // ─── Share link ───────────────────────────────────────────────────────────────
 
-const shareMsg = ref('')
-
+const { copyShare, message: shareMsg, manualCopy, copying, clearCopy } = useShareCopy()
 async function shareLink() {
   if (!currentTrip.value) return
-  const url = encodeTripToUrl(currentTrip.value)
-  try {
-    await navigator.clipboard.writeText(url)
-    shareMsg.value = 'Đã sao chép link!'
-  } catch {
-    shareMsg.value = 'Không sao chép được, thử lại'
-  }
-  setTimeout(() => {
-    shareMsg.value = ''
-  }, 3000)
+  await copyShare(
+    encodeTripToUrl(currentTrip.value),
+    'Đã sao chép liên kết. Người nhận sẽ thấy lịch trình tại thời điểm gửi.',
+  )
 }
 </script>
 
 <template>
   <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
+    <SaveNotice v-if="saveWarning" :message="saveWarning" :retry="retrySave" />
     <!-- ══════════════════════════════════════════════════════════════
          LIST VIEW
     ════════════════════════════════════════════════════════════════ -->
@@ -541,18 +534,14 @@ async function shareLink() {
           <div class="relative">
             <button
               class="w-full flex items-center justify-center gap-2 border border-accent-sky text-accent-sky py-2.5 font-display font-semibold text-sm transition hover:bg-accent-sky/10"
+              :disabled="copying"
               @click="shareLink"
             >
-              <Icon icon="lucide:share-2" class="size-4" />Gửi link
+              <Icon icon="lucide:share-2" class="size-4" />Sao chép link
             </button>
-            <div
-              v-if="shareMsg"
-              class="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 whitespace-nowrap bg-bg-surface border border-border-default px-2.5 py-1 text-xs font-semibold text-accent-sky shadow-sm"
-            >
-              {{ shareMsg }}
-            </div>
           </div>
         </div>
+        <ShareFeedback :message="shareMsg" :manual-copy="manualCopy" @close="clearCopy" />
       </header>
 
       <!-- Day selector -->

@@ -18,15 +18,29 @@ const exclude = ref(false)
 const max = computed(() => limits[mode.value]!)
 const spinning = computed(() => mode.value === 0)
 const count = computed(() => names.value.length)
+function clearEntries() {
+  text.value = ''
+  message.value = ''
+}
 function save() {
   if (!text.value.trim()) return
   const name = prompt('Tên danh sách')?.trim()
   if (!name) return
+  if (
+    lists.value.some((l) => l.name === name && l.text !== text.value) &&
+    !confirm('Tên này đã có. Thay thế danh sách đã lưu?')
+  )
+    return
   lists.value = [{ name, text: text.value }, ...lists.value.filter((l) => l.name !== name)]
 }
 async function paste() {
   try {
-    text.value = await navigator.clipboard.readText()
+    const pasted = await navigator.clipboard.readText()
+    if (!pasted.trim()) {
+      message.value = 'Không có nội dung để dán. Danh sách cũ vẫn được giữ.'
+      return
+    }
+    text.value = pasted
     message.value = ''
   } catch {
     message.value = 'Nhấn giữ ô nhập để dán danh sách.'
@@ -48,14 +62,17 @@ function enter() {
           ><button @click="save" :disabled="!count">Lưu</button>
         </div>
       </div>
+      <p v-if="message" role="alert">{{ message }}</p>
       <textarea
+        @input="message = ''"
         v-model="text"
         rows="4"
         aria-label="Danh sách"
         placeholder="Nhập hoặc dán danh sách…"
       />
       <div class="line">
-        <small>{{ count }} lựa chọn</small><button @click="text = ''">Xóa hết</button>
+        <small>{{ count }} lựa chọn</small
+        ><button :disabled="!text" @click="clearEntries">Xóa hết</button>
       </div>
       <details v-if="lists.length">
         <summary>Đã lưu ({{ lists.length }})</summary>
@@ -99,5 +116,4 @@ function enter() {
     @result="emit('result', $event)"
     @back="sub = ''"
   />
-  <p v-if="message" role="alert">{{ message }}</p>
 </template>

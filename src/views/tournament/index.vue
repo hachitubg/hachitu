@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import SiteBrand from '@/components/SiteBrand.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
-import { onMounted } from 'vue'
+import SaveNotice from '@/components/SaveNotice.vue'
+import { useEventListener } from '@vueuse/core'
+import { onMounted, ref } from 'vue'
 
 import type { TournamentFormat } from './types'
 import TournamentCreate from './components/TournamentCreate.vue'
 import TournamentDetail from './components/TournamentDetail.vue'
 import TournamentList from './components/TournamentList.vue'
-import { useShare } from './composables/useShare'
+import { readTournament } from './composables/useShare'
 import { useTournament } from './composables/useTournament'
 
 const {
+  saveWarning,
+  retrySave,
   tournaments,
   currentView,
   currentTournament,
@@ -30,26 +34,36 @@ const {
   getMosconiScore,
 } = useTournament()
 
-const { getSharedTournament } = useShare()
-
-onMounted(async () => {
-  const shared = await getSharedTournament()
-  if (!shared) return
-
-  const existing = tournaments.value.find((t) => t.id === shared.id)
-  if (existing) {
-    if (
-      JSON.stringify(existing) !== JSON.stringify(shared) &&
-      confirm(
-        'Đã có giải đấu này trên thiết bị. Thay bằng bản được chia sẻ? Chọn Hủy để giữ kết quả hiện tại.',
-      )
+const importError = ref('')
+function openShared(value: string) {
+  const shared = readTournament(value)
+  if (!shared) {
+    importError.value = 'Mã giải không hợp lệ. Hãy sao chép đầy đủ mã hoặc liên kết rồi thử lại.'
+    return
+  }
+  importError.value = ''
+  const index = tournaments.value.findIndex((t) => t.id === shared.id)
+  const existing = tournaments.value[index]
+  if (!existing) tournaments.value.push(shared)
+  else if (
+    JSON.stringify(existing) !== JSON.stringify(shared) &&
+    confirm(
+      'Đã có giải đấu này trên thiết bị. Thay bằng bản được chia sẻ? Chọn Hủy để giữ kết quả hiện tại.',
     )
-      Object.assign(existing, shared)
-  } else {
-    tournaments.value.push(shared)
+  ) {
+    tournaments.value[index] = shared
   }
   navigateTo('detail', shared.id)
-})
+}
+
+function openHash() {
+  if (!location.hash.startsWith('#share=')) return
+  openShared(location.hash)
+  history.replaceState(history.state, '', location.pathname + location.search)
+  if (importError.value) navigateTo('list')
+}
+onMounted(openHash)
+useEventListener(window, 'hashchange', openHash)
 
 function handleCreate(name: string, sport: string, format: TournamentFormat) {
   const result = createTournament(name, sport, format)
@@ -143,6 +157,7 @@ function handleSetAdvancePerGroup(count: number) {
 
 <template>
   <div class="workbench min-h-screen bg-bg-deep">
+    <SaveNotice v-if="saveWarning" :message="saveWarning" :retry="retrySave" />
     <div class="mx-auto max-w-5xl px-4 py-5">
       <ToolHeading
         v-if="currentView === 'list'"
@@ -160,6 +175,9 @@ function handleSetAdvancePerGroup(count: number) {
         <TournamentList
           v-if="currentView === 'list'"
           :tournaments="tournaments"
+          :import-error="importError"
+          @import-code="openShared"
+          @clear-error="importError = ''"
           @navigate="navigateTo"
           @delete="handleDelete"
         />

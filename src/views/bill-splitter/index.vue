@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import { preparePhoto } from './photos'
 import { wholeDong } from './settlement'
+import { handleVNDInput, parseVNDInput } from '@/utils/moneyInput'
+import { focusName, nextName } from '@/utils/nameInput'
 import SiteBrand from '@/components/SiteBrand.vue'
 import ToolSwitch from '@/components/ToolSwitch.vue'
 import ToolSheet from '@/components/ToolSheet.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
 import { ref, computed, watch } from 'vue'
 import { Icon } from '@iconify/vue'
-import { useLocalStorage } from '@vueuse/core'
+import { useSavedData } from '@/composables/useSavedData'
+import SaveNotice from '@/components/SaveNotice.vue'
 import { toPng } from 'html-to-image'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -120,32 +124,26 @@ const DEFAULT_SESSION: BillSession = {
 
 // ─── VND number formatting ────────────────────────────────────────────────────
 
-/** Strip formatting → raw number string (digits only) */
-function parseVNDInput(s: string): number {
-  const digits = s.replace(/[^\d]/g, '')
-  return digits ? parseInt(digits, 10) : 0
-}
-
 /** Format raw number → "1.000.000" (vi-VN dot thousands) */
 function formatVND(n: number): string {
   if (!n) return ''
   return n.toLocaleString('vi-VN')
 }
 
-/** Handle keystrokes on a VND text input — returns new display string */
-function handleVNDInput(e: Event): string {
-  const raw = (e.target as HTMLInputElement).value
-  const n = parseVNDInput(raw)
-  const formatted = n ? n.toLocaleString('vi-VN') : ''
-  ;(e.target as HTMLInputElement).value = formatted
-  return formatted
-}
-
 // ─── Persistence ──────────────────────────────────────────────────────────────
 
-const session = useLocalStorage<BillSession>(
+const {
+  data: session,
+  saveWarning,
+  retrySave,
+} = useSavedData<BillSession>(
   'hachitu-bill-splitter',
   structuredClone(DEFAULT_SESSION),
+  (bill) => ({
+    ...bill,
+    qrDataUrl: '',
+    members: bill.members.map((m) => (isPhoto(m.avatar) ? { ...m, avatar: undefined } : m)),
+  }),
 )
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
@@ -157,7 +155,6 @@ const setupFundDisplay = ref(
 )
 const colorPickerOpen = ref<string | null>(null)
 const avatarPickerOpen = ref<string | null>(null)
-const avatarFileInputs = ref<Record<string, HTMLInputElement | null>>({})
 
 function nextColor(used: string[]) {
   return PALETTE.find((c) => !used.includes(c)) ?? DEFAULT_MEMBER_COLORS[0]
@@ -187,6 +184,7 @@ function addSetupMember() {
   if (setupMembers.value.length >= 20) return
   const used = setupMembers.value.map((m) => m.color)
   setupMembers.value.push({ id: crypto.randomUUID(), name: '', color: nextColor(used) })
+  focusName(setupMembers.value.length - 1)
 }
 
 function removeSetupMember(id: string) {
@@ -222,18 +220,33 @@ function setSetupEmoji(id: string, emoji: string) {
   }
 }
 
-function uploadSetupAvatar(id: string, e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = (ev) => {
-    const m = setupMembers.value.find((m) => m.id === id)
-    if (m) {
-      m.avatar = ev.target?.result as string
+const processing = ref(false)
+const photoError = ref('')
+async function uploadPhoto(event: Event, member: Member | undefined | null) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file || processing.value || member === undefined) return
+  input.value = ''
+  photoError.value = ''
+  processing.value = true
+  const current = session.value
+  const previous = member?.avatar
+  try {
+    const photo = await preparePhoto(file, member ? 'avatar' : 'qr')
+    if (current !== session.value) return
+    if (member) {
+      if (member.avatar !== previous) return
+      member.avatar = photo
       avatarPickerOpen.value = null
+      editAvatarId.value = null
+    } else {
+      current.qrDataUrl = photo
     }
+  } catch {
+    photoError.value = 'Không đọc được ảnh. Hãy chọn ảnh khác dạng JPG, PNG hoặc WebP.'
+  } finally {
+    processing.value = false
   }
-  reader.readAsDataURL(file)
 }
 
 function removeSetupAvatar(id: string) {
@@ -241,7 +254,12 @@ function removeSetupAvatar(id: string) {
   if (m) m.avatar = undefined
 }
 
-const canStart = computed(() => setupMembers.value.filter((m) => m.name.trim()).length >= 2)
+const canStart = computed(
+  () =>
+    !processing.value &&
+    setupMembers.value.filter((m) => m.name.trim()).length >= 2 &&
+    (!setupFundEnabled.value || parseVNDInput(setupFundDisplay.value) > 0),
+)
 
 function startSession() {
   if (!canStart.value) return
@@ -264,7 +282,6 @@ function startSession() {
 // ─── Avatar management during active session ──────────────────────────────────
 
 const editAvatarId = ref<string | null>(null)
-const activeAvatarFileInputs = ref<Record<string, HTMLInputElement | null>>({})
 
 function setActiveEmoji(id: string, emoji: string) {
   const m = session.value.members.find((m) => m.id === id)
@@ -272,20 +289,6 @@ function setActiveEmoji(id: string, emoji: string) {
     m.avatar = emoji
     editAvatarId.value = null
   }
-}
-
-function uploadActiveAvatar(id: string, e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = (ev) => {
-    const m = session.value.members.find((m) => m.id === id)
-    if (m) {
-      m.avatar = ev.target?.result as string
-      editAvatarId.value = null
-    }
-  }
-  reader.readAsDataURL(file)
 }
 
 function removeActiveAvatar(id: string) {
@@ -527,16 +530,6 @@ function toggleFundContributor(id: string) {
 
 const qrInputRef = ref<HTMLInputElement | null>(null)
 
-function uploadQR(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = (ev) => {
-    session.value.qrDataUrl = ev.target?.result as string
-  }
-  reader.readAsDataURL(file)
-}
-
 function removeQR() {
   session.value.qrDataUrl = ''
   if (qrInputRef.value) qrInputRef.value.value = ''
@@ -546,9 +539,11 @@ function removeQR() {
 
 const settlementCardRef = ref<HTMLElement | null>(null)
 const exporting = ref(false)
+const exportError = ref('')
 
 async function exportImage() {
   if (!settlementCardRef.value) return
+  exportError.value = ''
   exporting.value = true
   try {
     const dataUrl = await toPng(settlementCardRef.value, {
@@ -560,6 +555,8 @@ async function exportImage() {
     a.download = `${session.value.name || 'chi-phi-nhom'}.png`
     a.href = dataUrl
     a.click()
+  } catch {
+    exportError.value = 'Chưa xuất được ảnh. Dữ liệu vẫn còn trên màn hình, hãy thử lại.'
   } finally {
     exporting.value = false
   }
@@ -569,6 +566,7 @@ async function exportImage() {
 
 function newSession() {
   if (!confirm('Tạo phiên mới sẽ xóa dữ liệu phiên hiện tại. Tiếp tục?')) return
+  photoError.value = ''
   session.value = structuredClone(DEFAULT_SESSION)
   setupName.value = ''
   setupFundEnabled.value = false
@@ -599,6 +597,21 @@ function isPhoto(avatar?: string) {
 
 <template>
   <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
+    <SaveNotice v-if="saveWarning" :message="saveWarning" :retry="retrySave" />
+    <p
+      v-if="processing || photoError"
+      role="status"
+      class="photo-status sticky top-0 z-30 flex items-center justify-center gap-3 bg-bg-elevated px-4 py-2 text-sm"
+    >
+      {{ processing ? 'Đang xử lý ảnh…' : photoError }}
+      <button
+        v-if="photoError"
+        class="min-h-11 px-2 font-semibold text-accent-coral"
+        @click="photoError = ''"
+      >
+        Đóng
+      </button>
+    </p>
     <!-- ══════════════════════════════════════════════════════════════
          SETUP SCREEN
     ════════════════════════════════════════════════════════════════ -->
@@ -657,6 +670,9 @@ function isPhoto(avatar?: string) {
               )
             }}</span>
           </p>
+          <p v-if="!parseVNDInput(setupFundDisplay)" class="mt-2 text-sm text-text-secondary">
+            Nhập số tiền mỗi người đóng để bắt đầu.
+          </p>
         </div>
       </div>
 
@@ -688,7 +704,7 @@ function isPhoto(avatar?: string) {
             <div class="flex items-center gap-2 px-3 py-2">
               <!-- Avatar trigger -->
               <button
-                class="size-9 rounded-full shrink-0 overflow-hidden border-2 border-white shadow-sm transition hover:scale-110 ring-offset-1 relative"
+                class="size-10 rounded-full shrink-0 overflow-hidden border-2 border-white shadow-sm transition hover:scale-110 ring-offset-1 relative"
                 :class="avatarPickerOpen === m.id ? 'ring-2 ring-accent-coral' : ''"
                 :style="!m.avatar || !isPhoto(m.avatar) ? { backgroundColor: m.color } : {}"
                 :aria-label="'Chọn ảnh thành viên ' + (index + 1)"
@@ -708,7 +724,7 @@ function isPhoto(avatar?: string) {
 
               <!-- Color dot -->
               <button
-                class="size-6 rounded-full shrink-0 border border-white shadow-sm transition hover:scale-110 ring-offset-1"
+                class="size-10 rounded-full shrink-0 border-[8px] border-white shadow-sm transition hover:scale-110 ring-offset-1"
                 :class="colorPickerOpen === m.id ? 'ring-2 ring-accent-coral' : ''"
                 :aria-label="'Chọn màu thành viên ' + (index + 1)"
                 :style="{ backgroundColor: m.color }"
@@ -717,6 +733,10 @@ function isPhoto(avatar?: string) {
 
               <input
                 v-model="m.name"
+                :id="'setup-name-' + index"
+                :enterkeyhint="index + 1 < setupMembers.length ? 'next' : 'done'"
+                autocomplete="off"
+                @keydown.enter.prevent="nextName($event, index, setupMembers.length)"
                 :aria-label="'Thành viên ' + (index + 1)"
                 type="text"
                 :placeholder="`Thành viên ${index + 1}`"
@@ -724,7 +744,7 @@ function isPhoto(avatar?: string) {
               />
               <button
                 v-if="setupMembers.length > 2"
-                class="grid place-items-center size-9 text-text-dim hover:text-accent-coral transition shrink-0"
+                class="grid place-items-center size-10 text-text-dim hover:text-accent-coral transition shrink-0"
                 :aria-label="'Xóa thành viên ' + (index + 1)"
                 @click="removeSetupMember(m.id)"
               >
@@ -742,34 +762,30 @@ function isPhoto(avatar?: string) {
                 <div class="flex items-center gap-2">
                   <button
                     v-if="m.avatar"
-                    class="text-xs text-text-dim hover:text-accent-coral transition flex items-center gap-1"
+                    class="min-h-11 text-sm text-text-dim hover:text-accent-coral transition flex items-center gap-1"
                     @click="removeSetupAvatar(m.id)"
                   >
                     <Icon icon="lucide:trash-2" class="size-3" />Xóa
                   </button>
                   <label
-                    class="cursor-pointer text-xs text-accent-sky hover:text-text-primary transition flex items-center gap-1"
+                    class="min-h-11 cursor-pointer text-sm text-accent-sky hover:text-text-primary transition flex items-center gap-1"
                   >
                     <Icon icon="lucide:upload" class="size-3" />Tải ảnh
                     <input
                       type="file"
                       accept="image/*"
                       class="hidden"
-                      :ref="
-                        (el) => {
-                          avatarFileInputs[m.id] = el as HTMLInputElement
-                        }
-                      "
-                      @change="uploadSetupAvatar(m.id, $event)"
+                      :disabled="processing"
+                      @change="uploadPhoto($event, m)"
                     />
                   </label>
                 </div>
               </div>
-              <div class="grid grid-cols-10 gap-1">
+              <div class="grid grid-cols-[repeat(auto-fit,minmax(40px,1fr))] gap-1">
                 <button
                   v-for="emoji in AVATAR_EMOJIS"
                   :key="emoji"
-                  class="text-xl leading-none size-8 flex items-center justify-center rounded hover:bg-bg-surface transition border-2"
+                  class="text-xl leading-none min-h-11 flex items-center justify-center rounded hover:bg-bg-surface transition border-2"
                   :class="
                     m.avatar === emoji ? 'border-accent-coral bg-bg-surface' : 'border-transparent'
                   "
@@ -789,7 +805,8 @@ function isPhoto(avatar?: string) {
                 v-for="hex in PALETTE"
                 :aria-label="`Màu ${hex}`"
                 :key="hex"
-                class="size-7 rounded-full border-2 transition focus:outline-none"
+                :aria-pressed="m.color === hex"
+                class="size-9 rounded-full border-2 transition"
                 :class="
                   setupMembers.some((sp) => sp.id !== m.id && sp.color === hex)
                     ? 'opacity-25 cursor-not-allowed'
@@ -851,14 +868,15 @@ function isPhoto(avatar?: string) {
         v-if="session.fundAmount > 0"
         class="shrink-0 border-b border-border-default bg-bg-elevated px-4 py-2.5"
       >
-        <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap max-h-[22dvh] overflow-auto">
           <span class="text-text-dim text-xs font-display tracking-wide shrink-0"
             >QUỸ {{ fmtVND(session.fundAmount) }}/người:</span
           >
           <button
             v-for="m in session.members"
             :key="m.id"
-            class="flex items-center gap-1.5 px-2 py-0.5 border text-xs font-display font-semibold transition"
+            :aria-pressed="session.fundContributors.includes(m.id)"
+            class="flex items-center min-h-10 gap-1.5 px-2 py-0.5 border text-xs font-display font-semibold transition"
             :class="
               session.fundContributors.includes(m.id)
                 ? 'text-white'
@@ -1271,6 +1289,7 @@ function isPhoto(avatar?: string) {
               <button
                 v-if="session.qrDataUrl"
                 class="size-10 inline-grid place-items-center text-text-dim hover:text-accent-coral transition"
+                aria-label="Xóa ảnh QR"
                 @click="removeQR"
               >
                 <Icon icon="lucide:trash-2" class="size-4" />
@@ -1289,7 +1308,7 @@ function isPhoto(avatar?: string) {
                 type="file"
                 accept="image/*"
                 class="hidden"
-                @change="uploadQR"
+                @change="uploadPhoto($event, null)"
               />
               <button
                 class="w-full border border-dashed border-border-default py-3 flex items-center justify-center gap-2 text-sm text-text-dim hover:border-accent-sky hover:text-accent-sky transition"
@@ -1349,34 +1368,30 @@ function isPhoto(avatar?: string) {
                 <div class="flex items-center gap-2">
                   <button
                     v-if="memberById(editAvatarId)?.avatar"
-                    class="text-xs text-text-dim hover:text-accent-coral transition flex items-center gap-1"
+                    class="min-h-11 text-sm text-text-dim hover:text-accent-coral transition flex items-center gap-1"
                     @click="removeActiveAvatar(editAvatarId!)"
                   >
                     <Icon icon="lucide:trash-2" class="size-3" />Xóa
                   </button>
                   <label
-                    class="cursor-pointer text-xs text-accent-sky hover:text-text-primary transition flex items-center gap-1"
+                    class="min-h-11 cursor-pointer text-sm text-accent-sky hover:text-text-primary transition flex items-center gap-1"
                   >
                     <Icon icon="lucide:upload" class="size-3" />Tải ảnh
                     <input
                       type="file"
                       accept="image/*"
                       class="hidden"
-                      :ref="
-                        (el) => {
-                          activeAvatarFileInputs[editAvatarId!] = el as HTMLInputElement
-                        }
-                      "
-                      @change="uploadActiveAvatar(editAvatarId!, $event)"
+                      :disabled="processing"
+                      @change="editAvatarId && uploadPhoto($event, memberById(editAvatarId))"
                     />
                   </label>
                 </div>
               </div>
-              <div class="grid grid-cols-10 gap-1">
+              <div class="grid grid-cols-[repeat(auto-fit,minmax(40px,1fr))] gap-1">
                 <button
                   v-for="emoji in AVATAR_EMOJIS"
                   :key="emoji"
-                  class="text-xl leading-none size-8 flex items-center justify-center rounded hover:bg-bg-elevated transition border-2"
+                  class="text-xl leading-none min-h-11 flex items-center justify-center rounded hover:bg-bg-elevated transition border-2"
                   :class="
                     memberById(editAvatarId)?.avatar === emoji
                       ? 'border-accent-coral bg-bg-elevated'
@@ -1392,7 +1407,7 @@ function isPhoto(avatar?: string) {
 
           <button
             class="w-full flex items-center justify-center gap-2 border border-accent-coral bg-accent-coral py-3 font-display font-semibold text-bg-surface transition hover:brightness-95 disabled:opacity-50"
-            :disabled="exporting"
+            :disabled="exporting || processing"
             @click="exportImage"
           >
             <Icon
@@ -1402,6 +1417,7 @@ function isPhoto(avatar?: string) {
             />
             {{ exporting ? 'Đang xuất...' : 'Xuất ảnh kết toán' }}
           </button>
+          <p v-if="exportError" role="alert" class="text-sm text-red-800">{{ exportError }}</p>
           <div class="h-4" />
         </div>
       </div>
@@ -1409,7 +1425,7 @@ function isPhoto(avatar?: string) {
       <!-- FAB -->
       <button
         v-if="activeTab !== 'settlement'"
-        class="fixed bottom-20 right-4 lg:right-[calc(50%-20rem)] z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
+        class="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 lg:right-[calc(50%-20rem)] z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
         :aria-label="activeTab === 'expenses' ? 'Thêm khoản chi' : 'Thêm khoản vay'"
         @click="activeTab === 'expenses' ? openAddExpense() : openAddLoan()"
       >
@@ -1437,6 +1453,7 @@ function isPhoto(avatar?: string) {
             { id: 'settlement', icon: 'lucide:calculator', label: 'Kết toán', count: 0 },
           ]"
           :key="tab.id"
+          :aria-pressed="activeTab === tab.id"
           class="flex-1 flex flex-col items-center gap-0.5 py-2.5 transition"
           :class="
             activeTab === tab.id ? 'text-accent-coral' : 'text-text-dim hover:text-text-secondary'
@@ -1452,7 +1469,7 @@ function isPhoto(avatar?: string) {
               {{ tab.count > 9 ? '9+' : tab.count }}
             </span>
           </div>
-          <span class="text-[10px] font-display font-semibold tracking-wide">{{ tab.label }}</span>
+          <span class="text-xs font-display font-semibold">{{ tab.label }}</span>
         </button>
       </nav>
     </div>

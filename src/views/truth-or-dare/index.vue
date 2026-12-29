@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, nextTick } from 'vue'
-import { useStorage, useClipboard } from '@vueuse/core'
+import { useStorage } from '@vueuse/core'
 import {
   createDraw,
   parseDeck,
@@ -70,12 +70,18 @@ const truth = ref('')
 const dare = ref('')
 const error = ref('')
 const step = ref<'ai' | 'manual'>('ai')
-const { copy, copied } = useClipboard({ legacy: true })
+const copied = ref(false)
+const copyFailed = ref(false)
 async function copyPrompt() {
+  copyFailed.value = false
   try {
-    await copy(prompt.value)
+    await navigator.clipboard.writeText(prompt.value)
+    error.value = ''
+    copied.value = true
   } catch {
-    error.value = 'Hãy nhấn giữ đoạn prompt và chọn Sao chép.'
+    copied.value = false
+    copyFailed.value = true
+    modal.value?.querySelector('textarea[readonly]')?.scrollIntoView({ block: 'center' })
   }
 }
 async function show(deck?: Deck) {
@@ -94,6 +100,8 @@ function edit(d?: Deck, mode: 'manual' | 'ai' = 'manual') {
   editing.value = d?.name ?? ''
   step.value = mode
   raw.value = ''
+  copied.value = false
+  copyFailed.value = false
   topic.value = ''
   fill(d)
   show()
@@ -104,7 +112,13 @@ function setStep(s: 'manual' | 'ai') {
 }
 function read() {
   try {
-    fill(parseDeck(raw.value))
+    const deck = parseDeck(raw.value)
+    if (
+      (title.value || truth.value || dare.value) &&
+      !confirm('Thay phần đang tự nhập bằng bộ bài vừa dán?')
+    )
+      return
+    fill(deck)
     step.value = 'manual'
     error.value = ''
     if (modal.value) modal.value.scrollTop = 0
@@ -311,7 +325,11 @@ function toggle(d: Deck) {
         </nav>
         <template v-if="step === 'ai'">
           <label
-            >1. Chủ đề<input v-model="topic" placeholder="Ví dụ: Hội bạn thân" maxlength="100"
+            >1. Chủ đề<input
+              v-model="topic"
+              @input="copied = false"
+              placeholder="Ví dụ: Hội bạn thân"
+              maxlength="100"
           /></label>
           <label
             >2. Sao chép prompt và gửi cho AI<textarea
@@ -321,6 +339,7 @@ function toggle(d: Deck) {
               @focus="($event.target as HTMLTextAreaElement).select()"
             />
           </label>
+          <p v-if="copyFailed" role="alert">Nhấn giữ đoạn prompt rồi chọn Sao chép.</p>
           <button class="full lucky" @click="copyPrompt">
             {{ copied ? 'Đã sao chép' : 'Sao chép prompt' }}
           </button>

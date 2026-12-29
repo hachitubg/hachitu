@@ -23,10 +23,10 @@ const formats: TournamentFormat[] = [
 ]
 
 const formatDescriptions: Record<TournamentFormat, string> = {
-  'single-elimination': 'Thua 1 trận = bị loại. Nhanh gọn, phù hợp giải nhỏ.',
+  'single-elimination': 'Thua một trận là bị loại. Phù hợp với giải nhỏ.',
   'double-elimination': 'Phải thua 2 trận mới bị loại. Có nhánh thắng và nhánh thua.',
   'group-knockout': 'Chia bảng đấu vòng tròn, sau đó top mỗi bảng vào vòng loại trực tiếp.',
-  'round-robin': 'Tất cả đấu với nhau, tính điểm xếp hạng. Phù hợp giải league.',
+  'round-robin': 'Tất cả đấu với nhau, tính điểm để xếp hạng.',
   'mosconi-cup':
     'Biến thể Mosconi cho 2 đội 5 người: hệ thống tự chia ngẫu nhiên 20 game, mỗi người 3 trận đơn và 2 trận đôi.',
 }
@@ -48,7 +48,7 @@ function handleSubmit() {
 <template>
   <div>
     <button
-      class="mb-6 inline-flex items-center gap-2 text-sm text-text-secondary transition hover:text-text-primary"
+      class="mb-4 min-h-11 inline-flex items-center gap-2 text-sm text-text-secondary transition hover:text-text-primary"
       @click="emit('cancel')"
     >
       <Icon icon="lucide:arrow-left" class="size-4" />
