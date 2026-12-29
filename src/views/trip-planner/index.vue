@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { arrange, coverPhoto } from './schedule'
+import { ask, tell } from '@/composables/usePrompt'
 import ShareFeedback from '@/components/ShareFeedback.vue'
 import { useShareCopy } from '@/composables/useShareCopy'
 import { handleVNDInput, parseVNDInput } from '@/utils/moneyInput'
@@ -29,6 +31,7 @@ interface Activity {
 }
 
 interface TripPlan {
+  cover?: string
   id: string
   title: string
   description: string
@@ -129,7 +132,7 @@ function tripTypeInfo(type: TripType) {
 }
 
 function encodeTripToUrl(trip: TripPlan): string {
-  const json = JSON.stringify(trip)
+  const json = JSON.stringify({ ...trip, cover: undefined })
   const encoded = btoa(unescape(encodeURIComponent(json)))
   return `${window.location.origin}${window.location.pathname}#trip=${encoded}`
 }
@@ -159,6 +162,11 @@ function decodeTripFromHash(hash: string): TripPlan | null {
       )
     )
       return null
+    delete trip.cover
+    for (const act of trip.activities) {
+      if (!act.id || typeof act.id !== 'string') act.id = crypto.randomUUID()
+      if (!Number.isInteger(act.day) || act.day < 1 || act.day > trip.days) act.day = 1
+    }
     return trip
   } catch {
     return null
@@ -194,18 +202,19 @@ function backToList() {
 
 // ─── Shared link on mount ─────────────────────────────────────────────────────
 
-onMounted(() => {
+onMounted(async () => {
   const shared = decodeTripFromHash(window.location.hash)
   if (!shared && window.location.hash.startsWith('#trip='))
-    alert('Liên kết kế hoạch không hợp lệ hoặc chưa được sao chép đầy đủ.')
+    tell('Liên kết kế hoạch không hợp lệ hoặc chưa được sao chép đầy đủ.')
   if (shared) {
     const idx = trips.value.findIndex((t) => t.id === shared.id)
+    if (idx !== -1 && trips.value[idx]?.cover) shared.cover = trips.value[idx]?.cover
     if (idx === -1) trips.value.unshift(shared)
     else if (
       JSON.stringify(trips.value[idx]) !== JSON.stringify(shared) &&
-      confirm(
+      (await ask(
         'Đã có kế hoạch này trên thiết bị. Thay bằng bản được chia sẻ? Chọn Hủy để giữ bản hiện tại.',
-      )
+      ))
     )
       trips.value[idx] = shared
     history.replaceState(history.state, '', window.location.pathname + window.location.search)
@@ -225,8 +234,36 @@ const createForm = ref({
   coverEmoji: '🏖️',
 })
 const createError = ref('')
+const cover = ref('')
+const coverBusy = ref(false)
+let uploadId = 0
+async function upload(event: Event, trip?: TripPlan) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  input.value = ''
+  const id = ++uploadId
+  coverBusy.value = true
+  try {
+    const resized = await coverPhoto(file)
+    if (id !== uploadId) return
+    if (trip) trip.cover = resized
+    else cover.value = resized
+  } catch {
+    tell('Ảnh này chưa mở được. Bạn thử ảnh khác nhé.')
+  } finally {
+    if (id === uploadId) coverBusy.value = false
+  }
+}
 
+function pickSymbol(symbol: string, e: Event) {
+  createForm.value.coverEmoji = symbol
+  ;(e.currentTarget as HTMLElement).closest('details')?.removeAttribute('open')
+}
 function openCreate() {
+  uploadId++
+  coverBusy.value = false
+  cover.value = ''
   createForm.value = {
     title: '',
     description: '',
@@ -256,6 +293,7 @@ function submitCreate() {
     date: createForm.value.date,
     days: Math.max(1, Math.min(14, createForm.value.days)),
     coverEmoji: createForm.value.coverEmoji,
+    cover: cover.value || undefined,
     activities: [],
     createdAt: Date.now(),
   }
@@ -264,8 +302,8 @@ function submitCreate() {
   openTrip(trip.id)
 }
 
-function confirmDeleteTrip(id: string) {
-  if (confirm('Xóa kế hoạch này?')) {
+async function confirmDeleteTrip(id: string) {
+  if (await ask('Xóa kế hoạch này?')) {
     trips.value = trips.value.filter((t) => t.id !== id)
     if (currentTripId.value === id) backToList()
   }
@@ -284,7 +322,22 @@ const actForm = ref({
   costDisplay: '',
 })
 
+const editing = ref('')
+function editActivity(act: Activity) {
+  editing.value = act.id
+  actForm.value = {
+    day: act.day,
+    time: act.time,
+    title: act.title,
+    location: act.location ?? '',
+    note: act.note ?? '',
+    icon: act.icon,
+    costDisplay: act.cost ? act.cost.toLocaleString('vi-VN') : '',
+  }
+  showActivitySheet.value = true
+}
 function openAddActivity() {
+  editing.value = ''
   actForm.value = {
     day: activeDay.value,
     time: '09:00',
@@ -302,8 +355,9 @@ const actFormCost = computed(() => parseVNDInput(actForm.value.costDisplay))
 function submitActivity() {
   const t = currentTrip.value
   if (!t || !actForm.value.title.trim()) return
-  t.activities.push({
-    id: crypto.randomUUID(),
+  const previous = t.activities.find((a) => a.id === editing.value)
+  const item: Activity = {
+    id: previous?.id ?? crypto.randomUUID(),
     day: actForm.value.day,
     time: actForm.value.time,
     title: actForm.value.title.trim(),
@@ -311,21 +365,52 @@ function submitActivity() {
     note: actForm.value.note.trim(),
     icon: actForm.value.icon,
     cost: actFormCost.value,
-    done: false,
-  })
+    done: previous?.done ?? false,
+  }
+  if (previous) Object.assign(previous, item)
+  else t.activities.push(item)
   t.activities.sort((a, b) => (a.day !== b.day ? a.day - b.day : a.time.localeCompare(b.time)))
   activeDay.value = actForm.value.day
   showActivitySheet.value = false
 }
 
+const dragId = ref('')
+const target = ref<number | string>()
+function dragStart(event: PointerEvent, id: string) {
+  if (!event.isPrimary || event.button !== 0) return
+  dragId.value = id
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+}
+function dragMove(e: PointerEvent) {
+  if (!dragId.value || !e.isPrimary) return
+  const under = document
+    .elementFromPoint(e.clientX, e.clientY)
+    ?.closest<HTMLElement>('[data-visit],[data-day]')
+  target.value = under?.dataset.day ? Number(under.dataset.day) : under?.dataset.visit
+}
+function cancelDrag() {
+  dragId.value = ''
+  target.value = undefined
+}
+function drop() {
+  if (currentTrip.value && dragId.value && target.value) {
+    arrange(currentTrip.value.activities, dragId.value, target.value)
+    if (typeof target.value === 'number') activeDay.value = target.value
+  }
+  dragId.value = ''
+  target.value = undefined
+}
 function toggleActivity(id: string) {
   const act = currentTrip.value?.activities.find((a) => a.id === id)
   if (act) act.done = !act.done
 }
 
-function removeActivity(id: string) {
+async function removeActivity(id: string) {
   const t = currentTrip.value
-  if (t && confirm('Xóa hoạt động này?')) t.activities = t.activities.filter((a) => a.id !== id)
+  if (t && (await ask('Xóa hoạt động này?'))) {
+    t.activities = t.activities.filter((a) => a.id !== id)
+    showActivitySheet.value = false
+  }
 }
 
 const activitiesForDay = computed(
@@ -416,6 +501,7 @@ async function shareLink() {
           class="group border border-border-default bg-bg-surface hover:border-accent-coral/50 transition cursor-pointer"
           @click="openTrip(trip.id)"
         >
+          <img v-if="trip.cover" class="cover-preview" :src="trip.cover" alt="" />
           <div class="flex items-start gap-3 p-4">
             <span class="text-3xl leading-none shrink-0 mt-0.5">{{ trip.coverEmoji }}</span>
             <div class="flex-1 min-w-0">
@@ -485,7 +571,10 @@ async function shareLink() {
     <!-- ══════════════════════════════════════════════════════════════
          DETAIL VIEW
     ════════════════════════════════════════════════════════════════ -->
-    <div v-else-if="view === 'detail' && currentTrip" class="flex flex-col h-dvh max-w-2xl mx-auto">
+    <div
+      v-else-if="view === 'detail' && currentTrip"
+      class="itinerary flex flex-col h-dvh max-w-4xl mx-auto"
+    >
       <!-- Header -->
       <header class="shrink-0 border-b border-border-default bg-bg-surface px-4 py-3">
         <div class="flex items-start gap-3 mb-3">
@@ -498,7 +587,18 @@ async function shareLink() {
           </button>
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2">
-              <span class="text-lg leading-none">{{ currentTrip.coverEmoji }}</span>
+              <label class="change-photo" title="Đổi ảnh bìa">
+                <input
+                  class="sr-only"
+                  type="file"
+                  accept="image/*"
+                  aria-label="Đổi ảnh bìa"
+                  @change="upload($event, currentTrip ?? undefined)" />
+                <img v-if="currentTrip.cover" :src="currentTrip.cover" alt="" /><span v-else>{{
+                  currentTrip.coverEmoji
+                }}</span>
+                <Icon icon="lucide:camera" class="size-4"
+              /></label>
               <h1 class="font-display font-bold text-text-primary leading-tight truncate">
                 {{ currentTrip.title }}
               </h1>
@@ -514,7 +614,7 @@ async function shareLink() {
               }}</span>
             </div>
           </div>
-          <SiteBrand icon-only />
+          <SiteBrand arcade grid-icon icon-only />
         </div>
 
         <!-- Export + Share — nổi bật -->
@@ -549,6 +649,8 @@ async function shareLink() {
         <div class="flex min-w-max">
           <button
             v-for="d in currentTrip.days ?? 1"
+            :data-day="d"
+            :data-drop="target === d"
             :key="d"
             class="flex flex-col items-center px-4 py-2.5 border-b-2 transition shrink-0"
             :class="
@@ -568,6 +670,7 @@ async function shareLink() {
 
       <!-- Activities for selected day -->
       <div class="flex-1 overflow-y-auto">
+        <img v-if="currentTrip.cover" class="cover-preview" :src="currentTrip.cover" alt="" />
         <div class="px-4 py-4">
           <!-- Day header -->
           <div class="flex items-center justify-between mb-4">
@@ -579,12 +682,12 @@ async function shareLink() {
                 Chi phí hôm nay: <span class="font-semibold">{{ fmtVND(totalCostForDay) }}</span>
               </p>
             </div>
-            <button
-              class="flex items-center gap-1.5 text-xs text-accent-sky hover:text-text-primary transition font-display font-semibold"
-              @click="openAddActivity"
+            <span v-if="activitiesForDay.length" class="visit-count"
+              >{{ activitiesForDay.filter((a) => a.done).length }}/{{
+                activitiesForDay.length
+              }}
+              xong</span
             >
-              <Icon icon="lucide:plus" class="size-3.5" />Thêm
-            </button>
           </div>
 
           <!-- Empty state for this day -->
@@ -594,22 +697,19 @@ async function shareLink() {
           >
             <Icon icon="lucide:calendar-clock" class="size-9 text-text-dim/30" />
             <p class="text-text-dim text-sm">Ngày {{ activeDay }} chưa có hoạt động</p>
-            <button
-              class="flex items-center gap-1.5 border border-accent-sky text-accent-sky px-4 py-2 text-xs font-display font-semibold transition hover:bg-accent-sky/10"
-              @click="openAddActivity"
-            >
-              <Icon icon="lucide:plus" class="size-3.5" />Thêm hoạt động
-            </button>
+            <small>Chọn “Thêm hoạt động” để lên lịch cho ngày này.</small>
           </div>
 
           <!-- Timeline -->
           <div v-else class="relative">
             <div
               v-if="activitiesForDay.length > 1"
-              class="absolute top-[18px] bottom-[18px] left-[18px] w-px bg-border-default"
+              class="absolute top-[18px] bottom-[18px] left-[17px] w-[3px] bg-[#d7c6f3]"
             />
             <div
               v-for="act in activitiesForDay"
+              :data-visit="act.id"
+              :data-drop="target === act.id && dragId !== act.id"
               :key="act.id"
               class="group relative flex gap-3 py-1.5"
               :class="act.done ? 'opacity-55' : ''"
@@ -651,23 +751,40 @@ async function shareLink() {
                         {{ fmtVND(act.cost) }}
                       </span>
                     </div>
-                    <p
+                    <a
+                      :href="
+                        'https://www.google.com/maps/search/?api=1&query=' +
+                        encodeURIComponent(act.location)
+                      "
+                      target="_blank"
+                      rel="noopener noreferrer"
                       v-if="act.location"
                       class="inline-flex items-center gap-1 text-xs text-text-dim mt-0.5"
                     >
-                      <Icon icon="lucide:map-pin" class="size-3 shrink-0" />{{ act.location }}
-                    </p>
+                      <Icon icon="lucide:map-pin" class="size-3 shrink-0" />{{ act.location }} ↗</a
+                    >
                     <p v-if="act.note" class="text-xs text-text-dim/70 italic mt-0.5">
                       {{ act.note }}
                     </p>
                   </div>
-                  <button
-                    class="shrink-0 text-text-dim hover:text-accent-coral transition inline-grid place-items-center size-10"
-                    :aria-label="'Xóa hoạt động ' + act.title"
-                    @click="removeActivity(act.id)"
-                  >
-                    <Icon icon="lucide:trash-2" class="size-3.5" />
-                  </button>
+                  <div class="visit-tools">
+                    <button :aria-label="'Sửa hoạt động ' + act.title" @click="editActivity(act)">
+                      Sửa
+                    </button>
+                    <button
+                      class="grip"
+                      title="Kéo để đổi giờ hoặc chuyển sang ngày khác"
+                      :aria-label="'Di chuyển ' + act.title"
+                      @pointerdown="dragStart($event, act.id)"
+                      @pointermove="dragMove"
+                      @pointerup="drop"
+                      @pointercancel="cancelDrag"
+                      @keydown.enter.prevent="editActivity(act)"
+                      @keydown.space.prevent="editActivity(act)"
+                    >
+                      ⠿
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -689,14 +806,11 @@ async function shareLink() {
         </div>
       </div>
 
-      <!-- FAB -->
-      <button
-        aria-label="Thêm hoạt động"
-        class="fixed bottom-6 right-4 lg:right-[calc(50%-20rem)] z-30 size-12 rounded-full bg-accent-coral text-white shadow-lg flex items-center justify-center hover:brightness-95 transition active:scale-95"
-        @click="openAddActivity"
-      >
-        <Icon icon="lucide:plus" class="size-6" />
-      </button>
+      <div class="visit-add">
+        <button @click="openAddActivity">
+          <Icon icon="lucide:plus" class="size-5" />Thêm hoạt động
+        </button>
+      </div>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════
@@ -714,6 +828,12 @@ async function shareLink() {
           color: #2f241f;
         "
       >
+        <img
+          v-if="currentTrip.cover"
+          :src="currentTrip.cover"
+          alt=""
+          style="display: block; width: 100%; margin-bottom: 18px; border-radius: 12px"
+        />
         <!-- Trip header -->
         <div
           style="
@@ -905,28 +1025,35 @@ async function shareLink() {
             </button>
           </div>
           <div class="overflow-y-auto flex-1 px-4 py-4 space-y-5">
-            <!-- Cover emoji -->
-            <div>
-              <label class="block text-text-dim text-xs font-display tracking-wide mb-2"
-                >BIỂU TƯỢNG</label
+            <div class="cover-choices">
+              <details>
+                <summary>{{ createForm.coverEmoji }} Biểu tượng ▾</summary>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="e in COVER_EMOJIS"
+                    :key="e"
+                    class="size-10 flex items-center justify-center text-xl border transition"
+                    :class="
+                      createForm.coverEmoji === e
+                        ? 'border-accent-coral bg-accent-coral/10 scale-110'
+                        : 'border-border-default bg-bg-surface hover:border-accent-coral/50'
+                    "
+                    @click="pickSymbol(e, $event)"
+                  >
+                    {{ e }}
+                  </button>
+                </div>
+              </details>
+              <label
+                ><input type="file" class="sr-only" accept="image/*" @change="upload($event)" />{{
+                  coverBusy ? 'Đang xử lý…' : cover ? 'Đổi ảnh bìa' : '＋ Ảnh bìa'
+                }}</label
               >
-              <div class="flex flex-wrap gap-1.5">
-                <button
-                  v-for="e in COVER_EMOJIS"
-                  :key="e"
-                  class="size-10 flex items-center justify-center text-xl border transition"
-                  :class="
-                    createForm.coverEmoji === e
-                      ? 'border-accent-coral bg-accent-coral/10 scale-110'
-                      : 'border-border-default bg-bg-surface hover:border-accent-coral/50'
-                  "
-                  @click="createForm.coverEmoji = e"
-                >
-                  {{ e }}
-                </button>
-              </div>
             </div>
-
+            <img v-if="cover" class="cover-preview" :src="cover" alt="Ảnh bìa" />
+            <small v-if="cover"
+              >Ảnh hiện trên thiết bị này và ảnh xuất, liên kết chỉ chứa lịch trình.</small
+            >
             <!-- Title -->
             <div>
               <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
@@ -1018,6 +1145,7 @@ async function shareLink() {
           <div class="px-4 py-3 border-t border-border-default shrink-0">
             <button
               class="w-full flex items-center justify-center gap-2 border border-accent-coral bg-accent-coral py-3 font-display font-semibold text-bg-surface transition hover:brightness-95"
+              :disabled="coverBusy"
               @click="submitCreate"
             >
               <Icon icon="lucide:rocket" class="size-4" />Tạo kế hoạch
@@ -1038,7 +1166,9 @@ async function shareLink() {
           <div
             class="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0"
           >
-            <h2 class="font-display font-bold text-text-primary">Thêm hoạt động</h2>
+            <h2 class="font-display font-bold text-text-primary">
+              {{ editing ? 'Sửa hoạt động' : 'Thêm hoạt động' }}
+            </h2>
             <button
               class="text-text-dim hover:text-text-primary transition"
               aria-label="Đóng"
@@ -1070,7 +1200,7 @@ async function shareLink() {
                   </button>
                 </div>
               </div>
-              <div class="w-24 shrink-0">
+              <div class="w-32 shrink-0">
                 <label class="block text-text-dim text-xs font-display tracking-wide mb-1.5"
                   >GIỜ</label
                 >
@@ -1164,6 +1294,9 @@ async function shareLink() {
               </div>
             </div>
           </div>
+          <button v-if="editing" class="remove-visit" @click="removeActivity(editing)">
+            Xóa hoạt động
+          </button>
 
           <div class="px-4 py-3 border-t border-border-default shrink-0">
             <button
@@ -1176,7 +1309,7 @@ async function shareLink() {
               :disabled="!actForm.title.trim()"
               @click="submitActivity"
             >
-              <Icon icon="lucide:plus" class="size-4" />Thêm vào lịch trình
+              {{ editing ? 'Lưu thay đổi' : 'Thêm vào lịch trình' }}
             </button>
           </div>
         </div>
@@ -1184,3 +1317,126 @@ async function shareLink() {
     </Teleport>
   </div>
 </template>
+<style scoped>
+.itinerary {
+  background: #f9f7ff;
+  border-inline: 1px solid #e9e4f7;
+}
+.cover-preview {
+  width: 100%;
+  height: clamp(96px, 16vh, 150px);
+  object-fit: cover;
+  border-radius: 14px;
+}
+.itinerary .cover-preview {
+  border-radius: 0;
+}
+.cover-choices,
+.visit-tools,
+.change-photo,
+.visit-add button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cover-choices {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.cover-choices :is(label, summary),
+.change-photo,
+.visit-tools button,
+.visit-count {
+  background: #f2edfc;
+  color: #583790;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cover-choices details[open] {
+  width: 100%;
+}
+.cover-choices details[open] summary {
+  margin-bottom: 6px;
+}
+.change-photo {
+  padding: 4px;
+  gap: 4px;
+  min-height: 38px;
+}
+.change-photo img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.visit-tools {
+  gap: 3px;
+  align-self: center;
+}
+.visit-tools button {
+  min-height: 42px;
+  padding: 0 8px;
+}
+.visit-tools .grip {
+  cursor: grab;
+  touch-action: none;
+  font-size: 22px;
+  user-select: none;
+  color: #776a90;
+  background: transparent;
+  min-width: 32px;
+}
+.visit-count {
+  font-size: 12px;
+  cursor: default;
+}
+[data-visit] a {
+  text-decoration: underline;
+  color: #236887;
+  padding: 5px 0;
+}
+[data-drop='true'] {
+  outline: 2px dashed #7642d1;
+  outline-offset: -2px;
+  background: #eae0ff;
+  border-radius: 12px;
+}
+.visit-add {
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  background: white;
+  border-top: 1px solid #e7def6;
+}
+.visit-add button {
+  background: #623fb5;
+  color: white;
+  min-height: 46px;
+  justify-content: center;
+  width: 100%;
+  max-width: 380px;
+  margin: auto;
+  font-weight: 600;
+}
+.remove-visit {
+  color: #9b2143;
+  min-height: 44px;
+  font-weight: 600;
+}
+@media (min-width: 800px) {
+  .itinerary > header {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+  }
+  .itinerary > header > div:first-child {
+    margin: 0;
+  }
+  .itinerary [data-visit] > div {
+    padding: 18px;
+  }
+}
+</style>

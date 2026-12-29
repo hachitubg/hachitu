@@ -1,10 +1,18 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref, nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import { useTextTransform, clampTextSize } from './useTextTransform'
+import { useTextTransform, clampTextSize, alignCenter } from './useTextTransform'
 import { newLayer, type TextBounds } from '../utils/decorations'
 
 describe('direct text transforms', () => {
+  it('snaps within five screen pixels and clamps outside the image', () => {
+    expect(alignCenter(0.51, 300)).toBe(0.5)
+    expect(alignCenter(0.51, 800)).toBe(0.51)
+    expect(alignCenter(0.495, 400)).toBe(0.5)
+    expect(alignCenter(-0.08, 300)).toBe(0)
+    expect(alignCenter(1.15, 300)).toBe(1)
+  })
+
   async function setup() {
     const text = reactive({ ...newLayer(1, 'text', 'Đà Lạt'), size: 6 })
     const canvas = ref<HTMLCanvasElement>()

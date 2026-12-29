@@ -118,6 +118,21 @@ watch(
   },
 )
 const group = ref('Tất cả')
+const favoriteLooks = useLocalStorage<string[]>('hachitu-studio-favorites', [])
+const recentLooks = useLocalStorage<string[]>('hachitu-studio-recent', [])
+const starred = computed(() => favoriteLooks.value.includes(selected.value.id))
+function toggleFavorite() {
+  const id = selected.value.id
+  favoriteLooks.value = starred.value
+    ? favoriteLooks.value.filter((k) => k !== id)
+    : [id, ...favoriteLooks.value]
+  if (group.value === 'Yêu thích' && !favoriteLooks.value.length) group.value = 'Tất cả'
+}
+function pickLook(id: string) {
+  selectLook(id)
+  if (id !== 'original' && group.value !== 'Gần đây')
+    recentLooks.value = [id, ...recentLooks.value.filter((k) => k !== id)].slice(0, 12)
+}
 const strength = ref(100)
 const adjustments = reactive<ColorAdjustments>({ ...NEUTRAL_COLOR })
 const recipeName = ref('')
@@ -509,9 +524,26 @@ const downloadBlob = shallowRef<Blob>()
 const downloadUrl = useObjectUrl(downloadBlob)
 const exportCanvas = document.createElement('canvas')
 const filmStrip = ref<HTMLElement>()
-const visibleLooks = computed(() =>
-  looks.filter((item) => group.value === 'Tất cả' || item.group === group.value),
-)
+const lookGroups = computed(() => [
+  'Tất cả',
+  ...(favoriteLooks.value.length ? ['Yêu thích'] : []),
+  ...(recentLooks.value.length ? ['Gần đây'] : []),
+  ...groups.filter((g) => g !== 'Tất cả'),
+])
+const visibleLooks = computed(() => {
+  const ids =
+    group.value === 'Gần đây'
+      ? recentLooks.value
+      : group.value === 'Yêu thích'
+        ? favoriteLooks.value
+        : null
+  if (ids)
+    return [
+      looks[0]!,
+      ...ids.flatMap((id) => looks.find((l) => l.id === id && id !== 'original') ?? []),
+    ]
+  return looks.filter((item) => group.value === 'Tất cả' || item.group === group.value)
+})
 const constraints = computed<MediaStreamConstraints>(() => ({
   audio: false,
   video: { facingMode: { ideal: facing.value }, width: { ideal: 1920 }, height: { ideal: 1440 } },
@@ -878,6 +910,34 @@ function resetEdits() {
   textTransform.reset()
 }
 
+let swipePoint: Touch | undefined
+function beginSwipe(e: TouchEvent) {
+  swipePoint = undefined
+  if (
+    !compact.value ||
+    locked.value ||
+    e.touches.length !== 1 ||
+    !(e.target instanceof Element) ||
+    e.target.closest('input,textarea,select,[role=slider]')
+  )
+    return
+  const scroll = e.target.closest('.sheet-content')
+  if ((scroll?.scrollTop ?? 0) > 1 || (sheet.value?.scrollTop ?? 0) > 1) return
+  swipePoint = e.touches[0]
+}
+function finishSwipe(e: TouchEvent) {
+  const start = swipePoint,
+    end = e.changedTouches[0]
+  swipePoint = undefined
+  if (
+    start &&
+    end &&
+    !locked.value &&
+    end.clientY - start.clientY > 68 &&
+    Math.abs(end.clientX - start.clientX) < 40
+  )
+    closeSheet()
+}
 function closeSheet() {
   cleanDrafts()
   textTransform.reset()
@@ -1795,7 +1855,7 @@ onScopeDispose(() => {
       @drop.prevent="drop"
     >
       <header class="app-top">
-        <SiteBrand icon-only />
+        <SiteBrand arcade icon-only />
         <h2 class="app-brand">{{ area === 'camera' ? 'Camera' : 'Chỉnh sửa ảnh' }}</h2>
         <template v-if="!welcome && area === 'studio'">
           <button
@@ -1888,6 +1948,12 @@ onScopeDispose(() => {
             }"
             aria-label="Chữ và sticker trên ảnh, kéo để thay đổi vị trí"
           />
+          <template v-if="textEditable && textTransform.moving.value">
+            <i v-if="current?.x === 0.5" class="snap-mark vertical" /><i
+              v-if="current?.y === 0.5"
+              class="snap-mark horizontal"
+            />
+          </template>
           <div
             v-if="textEditable && textTransform.selected.value && textTransform.box.value"
             class="text-selection"
@@ -2197,6 +2263,9 @@ onScopeDispose(() => {
         v-show="tool"
         :inert="saving || recording || busy"
         ref="sheet"
+        @touchstart.passive="beginSwipe"
+        @touchend.passive="finishSwipe"
+        @touchcancel="swipePoint = undefined"
         class="editor-sheet"
         :data-panel="tool"
         :aria-label="tool ? titles[tool] : undefined"
@@ -2576,7 +2645,7 @@ onScopeDispose(() => {
             </div>
             <div class="collection-tabs" aria-label="Nhóm màu">
               <button
-                v-for="item in groups"
+                v-for="item in lookGroups"
                 :key="item"
                 :aria-pressed="group === item"
                 :class="{ active: group === item }"
@@ -2585,7 +2654,12 @@ onScopeDispose(() => {
                 {{ item }}
               </button>
             </div>
-            <div :key="group" ref="filmStrip" class="film-strip" aria-label="Thư viện màu">
+            <div
+              :key="group === 'Yêu thích' ? favoriteLooks.join(',') : group"
+              ref="filmStrip"
+              class="film-strip"
+              aria-label="Thư viện màu"
+            >
               <button
                 v-for="look in visibleLooks"
                 :key="look.id"
@@ -2595,10 +2669,15 @@ onScopeDispose(() => {
                 :title="look.note"
                 :aria-pressed="selected.id === look.id"
                 :class="{ active: selected.id === look.id }"
-                @click="selectLook(look.id)"
+                @click="pickLook(look.id)"
               >
                 <div>
-                  <img :src="thumbnails[look.id]" alt="" loading="lazy" /><span
+                  <img
+                    v-if="thumbnails[look.id]"
+                    :src="thumbnails[look.id]"
+                    alt=""
+                    loading="lazy"
+                  /><i v-else class="look-placeholder" aria-hidden="true" /><span
                     v-if="selected.id === look.id"
                     ><Icon icon="lucide:check" class="size-3"
                   /></span>
@@ -2607,7 +2686,15 @@ onScopeDispose(() => {
               </button>
             </div>
             <div class="strength-control" v-if="selected.id !== 'original'">
-              <label class="slider-label" for="color-strength"
+              <button
+                class="star-look"
+                :aria-pressed="starred"
+                :aria-label="starred ? 'Bỏ yêu thích bộ lọc' : 'Yêu thích bộ lọc'"
+                @click="toggleFavorite"
+              >
+                {{ starred ? '★' : '☆' }}
+              </button>
+              <label class="slider-label strength-label" for="color-strength"
                 >Độ mạnh <span>{{ strength }}%</span></label
               ><input
                 id="color-strength"
@@ -3074,6 +3161,53 @@ onScopeDispose(() => {
 .text-overlay.draggable:active {
   cursor: grabbing;
 }
+.snap-mark {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  background: #ffe675;
+  box-shadow: 0 0 2px #30313b;
+}
+.snap-mark.vertical {
+  top: 0;
+  left: 50%;
+  height: 100%;
+  width: 1px;
+}
+.snap-mark.horizontal {
+  top: 50%;
+  left: 0;
+  height: 1px;
+  width: 100%;
+}
+.look-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(130deg, #ddd5ec, #f3f0fb 50%, #e1d7f3);
+  border-radius: inherit;
+}
+.workspace .strength-control {
+  position: relative;
+  padding-left: 46px;
+}
+.workspace .strength-control .star-look {
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 25px;
+  line-height: 1;
+  background: #f1ebff;
+  color: #603bb0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.workspace .star-look[aria-pressed='true'] {
+  color: #a25b07;
+  background: #ffefc8;
+}
 .text-selection {
   position: absolute;
   border-radius: 8px;
@@ -3084,10 +3218,10 @@ onScopeDispose(() => {
 }
 .remove-layer {
   position: absolute;
-  top: -16px;
-  left: -16px;
-  width: 26px;
-  height: 26px;
+  top: -25px;
+  left: -25px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -3098,10 +3232,10 @@ onScopeDispose(() => {
 .text-resize-handle {
   border-radius: 50%;
   position: absolute;
-  right: -21px;
-  bottom: -21px;
-  width: 32px;
-  height: 32px;
+  right: -28px;
+  bottom: -28px;
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
   background: var(--color-bg-surface);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiteBrand from '@/components/SiteBrand.vue'
 import { ref, computed, defineAsyncComponent } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { Icon } from '@iconify/vue'
@@ -9,6 +10,11 @@ const Coin = defineAsyncComponent(() => import('./RandomCoin.vue'))
 const Cards = defineAsyncComponent(() => import('./RandomCards.vue'))
 const Contest = defineAsyncComponent(() => import('./RandomContest.vue'))
 const menu = ['Tung xu', 'Quay số', 'Chọn từ danh sách', 'Bốc bài', 'Xúc xắc 3D']
+const last = useStorage('random.last-mode', -1)
+function choose(i: number) {
+  mode.value = i
+  last.value = i
+}
 const mode = ref(-1),
   sub = ref('')
 const title = computed(() => sub.value || menu[mode.value] || 'Random')
@@ -33,9 +39,7 @@ function toggleSound() {
   <main class="random">
     <div class="shell">
       <header>
-        <RouterLink v-if="mode < 0" to="/" aria-label="Về HACHITU"
-          ><img src="/icons/random/180.png" alt=""
-        /></RouterLink>
+        <SiteBrand v-if="mode < 0" arcade icon-only />
         <button v-else aria-label="Quay lại" @click="back">←</button>
         <h1>{{ title }}</h1>
         <button aria-label="Âm thanh" :aria-pressed="sound" @click="toggleSound">
@@ -59,7 +63,7 @@ function toggleSound() {
       </header>
       <template v-if="mode < 0">
         <nav aria-label="Trò chơi">
-          <button v-for="(item, i) in menu" :key="item" :class="'pick' + i" @click="mode = i">
+          <button v-for="(item, i) in menu" :key="item" :class="'pick' + i" @click="choose(i)">
             <template v-if="i === 2">
               <img class="art" src="/random/home.webp" alt="" width="475" height="268" />
               <span class="shine" aria-hidden="true">✦</span>
@@ -73,7 +77,8 @@ function toggleSound() {
                 item
               }}</template
             >
-            <span class="chev" aria-hidden="true">›</span>
+            <small v-if="last === i" class="last-mode">Gần đây</small
+            ><span class="chev" aria-hidden="true">›</span>
           </button>
         </nav>
       </template>

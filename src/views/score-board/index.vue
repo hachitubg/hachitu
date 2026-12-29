@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/usePrompt'
 import { focusName, nextName } from '@/utils/nameInput'
 import SiteBrand from '@/components/SiteBrand.vue'
 import ToolSwitch from '@/components/ToolSwitch.vue'
@@ -27,6 +28,7 @@ interface GameSession {
   name: string
   players: Player[]
   rounds: Record<string, number>[]
+  draft?: Record<string, string>
   config: GameConfig
   phase: 'setup' | 'playing' | 'ended'
 }
@@ -159,6 +161,55 @@ const currentInputTexts = ref<Record<string, string>>({})
 const editedInputs = ref<Record<string, boolean>>({})
 const deltaFlash = ref<Record<string, number>>({})
 const showHistory = ref(false)
+const activeRow = ref('')
+const editingRound = ref<number>()
+const correction = ref<Record<string, string>>({})
+const correctedSum = computed(() =>
+  session.value.players.reduce((n, p) => n + Number(correction.value[p.id]), 0),
+)
+const validEdit = computed(
+  () =>
+    session.value.players.every(
+      (p) =>
+        /^-?\d+$/.test(correction.value[p.id] ?? '') &&
+        Number.isSafeInteger(Number(correction.value[p.id])),
+    ) &&
+    (!session.value.config.balanceCheck || correctedSum.value === 0),
+)
+function editRound(index: number) {
+  const round = session.value.rounds[index]
+  if (!round) return
+  correction.value = Object.fromEntries(
+    session.value.players.map((p) => [p.id, String(round[p.id] ?? 0)]),
+  )
+  editingRound.value = index
+}
+function updateRound() {
+  const index = editingRound.value
+  if (index === undefined || !validEdit.value || !session.value.rounds[index]) return
+  session.value.rounds[index] = Object.fromEntries(
+    session.value.players.map((p) => [p.id, Number(correction.value[p.id])]),
+  )
+  editingRound.value = undefined
+  deltaFlash.value = {}
+}
+let swipeStart: Touch | undefined
+function swipeScore(id: string, e: TouchEvent) {
+  const end = e.changedTouches[0]
+  if (!swipeStart || !end) return
+  const dx = end.clientX - swipeStart.clientX
+  if (Math.abs(dx) > 56 && Math.abs(end.clientY - swipeStart.clientY) < 32) {
+    changeInput(id, dx > 0 ? 1 : -1)
+    activeRow.value = id
+  }
+  swipeStart = undefined
+}
+function activate(id: string) {
+  activeRow.value = activeRow.value === id ? '' : id
+}
+watch(showHistory, () => {
+  editingRound.value = undefined
+})
 const showConfigSheet = ref(false)
 const showManagePlayers = ref(false)
 
@@ -180,6 +231,7 @@ const newPlayerColor = computed(() => {
 })
 
 function initInputs() {
+  activeRow.value = ''
   editedInputs.value = {}
   const inputs: Record<string, number> = {}
   const inputTexts: Record<string, string> = {}
@@ -208,11 +260,29 @@ watch(
 watch(
   () => session.value.phase,
   (phase) => {
-    if (phase === 'playing' && Object.keys(currentInputs.value).length === 0) initInputs()
+    if (phase === 'playing' && Object.keys(currentInputs.value).length === 0) {
+      initInputs()
+      for (const p of session.value.players) {
+        const saved = session.value.draft?.[p.id]
+        if (typeof saved === 'string') setInput(p.id, saved)
+      }
+    }
   },
   { immediate: true },
 )
 
+watch(
+  [currentInputTexts, editedInputs],
+  () => {
+    if (session.value.phase !== 'playing') return
+    session.value.draft = Object.fromEntries(
+      session.value.players
+        .filter((p) => editedInputs.value[p.id])
+        .map((p) => [p.id, currentInputTexts.value[p.id] ?? '0']),
+    )
+  },
+  { deep: true },
+)
 const totalScore = (playerId: string) =>
   session.value.rounds.reduce((s, r) => s + (r[playerId] ?? 0), 0)
 
@@ -347,9 +417,9 @@ function setPlayerColor(id: string, hex: string) {
   colorPickerOpen.value = null
 }
 
-function removePlayer(id: string) {
+async function removePlayer(id: string) {
   if (session.value.players.length <= 2) return
-  if (!confirm('Xóa người chơi và điểm của họ trong tất cả các ván?')) return
+  if (!(await ask('Xóa người chơi và điểm của họ trong tất cả các ván?'))) return
   session.value.players = session.value.players.filter((p) => p.id !== id)
   session.value.rounds.forEach((r) => delete r[id])
   delete currentInputs.value[id]
@@ -400,16 +470,19 @@ function resumeGame() {
   session.value.phase = 'playing'
 }
 
-function playAgain() {
-  if (session.value.rounds.length && !confirm('Chơi lại sẽ xóa điểm các ván vừa chơi. Tiếp tục?'))
+async function playAgain() {
+  if (
+    session.value.rounds.length &&
+    !(await ask('Chơi lại sẽ xóa điểm các ván vừa chơi. Tiếp tục?'))
+  )
     return
   session.value.rounds = []
   session.value.phase = 'playing'
   initInputs()
 }
 
-function newGame() {
-  if (!confirm('Tạo phiên mới sẽ xóa điểm và danh sách người chơi. Tiếp tục?')) return
+async function newGame() {
+  if (!(await ask('Tạo phiên mới sẽ xóa điểm và danh sách người chơi. Tiếp tục?'))) return
   session.value = structuredClone(DEFAULT_SESSION)
   setupName.value = ''
   setupConfig.value = { autoSort: false, balanceCheck: false }
@@ -606,13 +679,15 @@ const MEDAL = ['🥇', '🥈', '🥉']
         >
       </div>
 
-      <button
-        class="w-full border border-accent-coral bg-accent-coral py-3.5 font-display font-semibold text-bg-surface transition hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
-        :disabled="!canStart"
-        @click="startGame"
-      >
-        Bắt đầu chơi
-      </button>
+      <div class="start-bar">
+        <button
+          class="w-full border border-accent-coral bg-accent-coral py-3.5 font-display font-semibold text-bg-surface transition hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          :disabled="!canStart"
+          @click="startGame"
+        >
+          Bắt đầu chơi
+        </button>
+      </div>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════
@@ -627,7 +702,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
         class="flex items-center justify-between px-4 py-3 border-b border-border-default bg-bg-surface shrink-0"
       >
         <div class="flex items-center gap-2 min-w-0">
-          <SiteBrand icon-only />
+          <SiteBrand arcade icon-only />
           <div class="min-w-0">
             <h1 class="font-display font-bold text-text-primary leading-tight truncate">
               {{ session.name }}
@@ -660,12 +735,20 @@ const MEDAL = ['🥇', '🥈', '🥉']
         </div>
       </header>
 
-      <!-- Player rows: mỗi người một hàng ngang full width, chia đều chiều cao -->
+      <div class="score-head">
+        <span>Người chơi</span><span>Tổng điểm</span><span>Điểm ván này</span>
+      </div>
       <div class="flex-1 overflow-y-auto flex flex-col">
         <div
           v-for="p in displayPlayers"
           :key="p.id"
           class="player-row flex flex-col border-b border-border-default"
+          :class="{ 'active-row': activeRow === p.id }"
+          @touchstart.passive="
+            swipeStart = $event.touches.length === 1 ? $event.touches[0] : undefined
+          "
+          @touchend.passive="swipeScore(p.id, $event)"
+          @touchcancel="swipeStart = undefined"
           :style="{
             borderLeftColor: p.color,
             borderLeftWidth: '4px',
@@ -675,7 +758,12 @@ const MEDAL = ['🥇', '🥈', '🥉']
           <!-- Hàng trên: tên | điểm | [-/input/+] -->
           <div class="score-line" :class="{ wide: p.scoreText.length > 8 }">
             <!-- Trái: tên -->
-            <div class="min-w-0 flex flex-col justify-center px-3 py-1">
+            <button
+              class="min-w-0 flex flex-col justify-center px-3 py-1 text-left"
+              :aria-expanded="activeRow === p.id"
+              :aria-label="'Nhập nhanh cho ' + p.name"
+              @click="activate(p.id)"
+            >
               <span
                 class="font-display font-bold leading-tight truncate"
                 :class="nameSizeClass"
@@ -686,10 +774,11 @@ const MEDAL = ['🥇', '🥈', '🥉']
               <span v-if="p.id === balancePlayerId" class="mt-1 text-xs text-accent-sky">
                 Đã tự điền · có thể sửa
               </span>
-            </div>
+            </button>
 
             <!-- Giữa: điểm + delta -->
             <div
+              @click="activate(p.id)"
               class="score-cell flex flex-col items-center justify-center px-1"
               :class="scoreSizeClass"
             >
@@ -741,7 +830,12 @@ const MEDAL = ['🥇', '🥈', '🥉']
                 class="border border-border-default bg-bg-elevated text-center font-display font-semibold text-text-primary focus:border-accent-coral focus:outline-none py-1 transition"
                 :class="inputWidthClass"
                 @input="(e) => setInput(p.id, (e.target as HTMLInputElement).value)"
-                @focus="(e) => (e.target as HTMLInputElement).select()"
+                @focus="
+                  (e) => {
+                    activeRow = p.id
+                    ;(e.target as HTMLInputElement).select()
+                  }
+                "
                 @blur="commitInput(p.id)"
               />
               <button
@@ -756,7 +850,7 @@ const MEDAL = ['🥇', '🥈', '🥉']
           </div>
 
           <!-- Hàng dưới: quick buttons full-width -->
-          <div class="grid grid-cols-7 gap-1.5 px-3 pb-2.5 pt-0.5">
+          <div v-show="activeRow === p.id" class="grid grid-cols-7 gap-1.5 px-3 pb-2.5 pt-0.5">
             <template v-for="delta in [-10, -5, -3, 0, 3, 5, 10]" :key="delta">
               <button
                 v-if="delta === 0"
@@ -786,7 +880,9 @@ const MEDAL = ['🥇', '🥈', '🥉']
         </div>
       </div>
 
-      <!-- Balance indicator -->
+      <p v-if="!session.rounds.length && !activeRow" class="score-hint">
+        Chạm tên để nhập nhanh · Vuốt trái −1, phải +1
+      </p>
       <div
         v-if="session.config.balanceCheck"
         class="px-4 py-2 border-t text-xs font-display flex items-center gap-2 shrink-0"
@@ -855,14 +951,14 @@ const MEDAL = ['🥇', '🥈', '🥉']
         <Icon icon="lucide:arrow-left" class="size-4" />
         Quay lại chơi
       </button>
-      <SiteBrand icon-only class="float-right" /><!-- Exportable card -->
-      <div ref="endCardRef" class="bg-bg-surface border border-border-default p-6 mb-6">
+      <SiteBrand arcade grid-icon icon-only class="float-right" /><!-- Exportable card -->
+      <div ref="endCardRef" class="podium bg-bg-surface border border-border-default p-6 mb-6">
         <div class="flex items-center justify-between mb-6">
           <div>
             <h2 class="font-display text-2xl font-bold text-text-primary">{{ session.name }}</h2>
             <p class="text-text-dim text-xs">{{ session.rounds.length }} ván · HACHITU</p>
           </div>
-          <span class="text-accent-coral font-display text-sm tracking-widest">//</span>
+          <Icon icon="lucide:trophy" class="size-8 text-accent-amber" />
         </div>
 
         <!-- Podium top 3 -->
@@ -1027,7 +1123,43 @@ const MEDAL = ['🥇', '🥈', '🥉']
             </button>
           </div>
           <div class="overflow-auto flex-1">
-            <div v-if="session.rounds.length === 0" class="py-12 text-center text-text-dim text-sm">
+            <form
+              v-if="editingRound !== undefined"
+              class="correction"
+              @submit.prevent="updateRound"
+            >
+              <h3>Sửa ván {{ editingRound + 1 }}</h3>
+              <label v-for="p in session.players" :key="p.id"
+                ><span>{{ p.name }}</span>
+                <button
+                  type="button"
+                  :aria-label="'Đổi dấu của ' + p.name"
+                  @click="correction[p.id] = String(-Number(correction[p.id] || 0))"
+                >
+                  ±
+                </button>
+                <input
+                  v-model="correction[p.id]"
+                  inputmode="numeric"
+                  :aria-label="'Điểm cũ của ' + p.name"
+                  maxlength="12"
+              /></label>
+              <p v-if="!validEdit" role="alert">
+                {{
+                  session.config.balanceCheck
+                    ? 'Cần nhập số nguyên và cân bằng tổng về 0.'
+                    : 'Hãy nhập điểm bằng số nguyên.'
+                }}
+              </p>
+              <div>
+                <button type="button" @click="editingRound = undefined">Hủy</button
+                ><button :disabled="!validEdit">Lưu điểm</button>
+              </div>
+            </form>
+            <div
+              v-else-if="session.rounds.length === 0"
+              class="py-12 text-center text-text-dim text-sm"
+            >
               Chưa có ván nào được ghi nhận
             </div>
             <table v-else class="w-full text-sm border-collapse">
@@ -1050,7 +1182,15 @@ const MEDAL = ['🥇', '🥈', '🥉']
                   :key="i"
                   class="border-b border-border-default hover:bg-bg-elevated transition"
                 >
-                  <td class="px-3 py-2.5 text-text-dim font-display text-xs">{{ i + 1 }}</td>
+                  <td class="px-2 py-1 sticky left-0 bg-white">
+                    <button
+                      class="edit-round"
+                      :aria-label="'Sửa ván ' + (i + 1)"
+                      @click="editRound(i)"
+                    >
+                      {{ i + 1 }} ✎
+                    </button>
+                  </td>
                   <td
                     v-for="p in session.players"
                     :key="p.id"
@@ -1294,6 +1434,130 @@ const MEDAL = ['🥇', '🥈', '🥉']
 </template>
 
 <style scoped>
+.start-bar {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+  z-index: 1;
+}
+.start-bar button:disabled {
+  opacity: 1;
+  background: #e6ddf6;
+  color: #766790;
+  border-color: #e6ddf6;
+}
+.score-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr minmax(145px, 25%);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #625678;
+  background: #f7f4fe;
+  padding: 8px 0;
+}
+.score-head span:first-child {
+  text-align: left;
+  padding-left: 14px;
+}
+.score-session .player-row {
+  flex: 1 0 auto;
+  max-height: 130px;
+  touch-action: pan-y pinch-zoom;
+}
+.score-session .score-line {
+  min-height: 58px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(145px, 25%);
+}
+.score-session .score-line > div:last-child {
+  justify-content: center;
+  padding: 0 4px;
+}
+.score-session .score-line button span {
+  max-width: 100%;
+}
+.score-session .score-line input {
+  width: clamp(50px, 8vw, 88px);
+  max-width: calc(100% - 80px);
+  background: white;
+}
+.score-session .active-row {
+  box-shadow: inset 0 0 0 2px #7048b84f;
+  max-height: 184px;
+}
+.score-cell {
+  cursor: pointer;
+}
+.score-hint {
+  text-align: center;
+  color: #665778;
+  font-size: 12px;
+  padding: 9px;
+}
+.podium {
+  background: linear-gradient(white, #f8f4ff 230px, white);
+  border-radius: 22px;
+}
+.podium > div:nth-child(2) > div > div:last-child {
+  background: linear-gradient(#eadfff, #f6f2ff);
+  border-radius: 9px 9px 0 0;
+}
+.podium > div:nth-child(2) > div:nth-child(2) > div:last-child {
+  background: linear-gradient(#ffe69f, #fff5de);
+}
+.correction {
+  padding: 12px 18px 18px;
+}
+.correction h3 {
+  font-weight: 700;
+}
+.correction label,
+.correction div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.correction span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.correction input,
+.correction button,
+.edit-round {
+  min-height: 42px;
+  min-width: 44px;
+  background: #f0ebff;
+  color: #6035a7;
+  text-align: center;
+  font-weight: 600;
+  border-radius: 9px;
+}
+.correction input {
+  width: 90px;
+  border: 1px solid #cdbfea;
+  background: white;
+}
+.correction div button {
+  flex: 1;
+}
+.correction div button:last-child {
+  background: #6341ac;
+  color: white;
+}
+.correction button:disabled {
+  opacity: 0.45;
+}
+.correction p {
+  font-size: 14px;
+  color: #a33;
+}
+@media (max-width: 520px) {
+  .score-session .score-line.wide {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
 .delta-enter-active,
 .delta-leave-active {
   transition: all 0.3s ease;

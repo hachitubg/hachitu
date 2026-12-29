@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent } from 'vue'
 import { useHead, useSeoMeta } from '@unhead/vue'
 import { RouterView, useRoute } from 'vue-router'
 import site from '@/data/site.json'
+import AppPrompt from '@/components/AppPrompt.vue'
 import ErrorBoundary from '@/components/ErrorBoundary.vue'
 
 const AppNavbar = defineAsyncComponent(() => import('@/components/AppNavbar.vue'))
@@ -41,6 +42,7 @@ useSeoMeta({
 </script>
 
 <template>
+  <AppPrompt />
   <AppNavbar v-if="isCorePage" />
   <RouterView v-slot="{ Component }">
     <ErrorBoundary>

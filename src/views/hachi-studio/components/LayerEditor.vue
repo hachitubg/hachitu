@@ -50,7 +50,11 @@ const paint = computed({
 })
 </script>
 <template>
-  <div class="editor" @click.capture="dismissKeyboard">
+  <div
+    :class="{ styling: background && text && item.text.trim() }"
+    class="editor"
+    @click.capture="dismissKeyboard"
+  >
     <div class="row main-row">
       <textarea
         v-if="text"
@@ -443,6 +447,12 @@ p {
   border-radius: 24px;
 }
 @media (max-width: 899px), (max-height: 550px) {
+  .styling .main-row {
+    display: none;
+  }
+  .styling .tabs button:first-child {
+    font-weight: 700;
+  }
   .editor {
     gap: 5px;
     padding-top: 0;

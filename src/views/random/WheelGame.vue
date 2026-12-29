@@ -272,6 +272,7 @@ function keyboard(e: KeyboardEvent) {
     <small v-if="done">Đã hết lượt. Xem mục còn lại trong Danh sách.</small>
   </div>
   <DrawDialog
+    game="Vòng quay"
     ref="dialog"
     :names="names"
     :wins="wins"

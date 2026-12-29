@@ -232,6 +232,7 @@ function release() {
     </template>
   </div>
   <DrawDialog
+    :game="flip ? 'Lật ô' : 'Thả bi'"
     ref="dialog"
     :names="names"
     :wins="wins"

@@ -732,3 +732,67 @@
 .random .shell:has(.fortune, .derby, .prize-game, .cardtable, .dice-game) > .fortune {
   width: min(100%, max(265px, calc(92dvh - 246px)));
 }
+.random nav button {
+  position: relative;
+}
+.random nav .last-mode {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  font-size: 10px;
+  background: #3a1c58;
+  color: white;
+  padding: 3px 7px;
+  border-radius: 9px;
+  z-index: 2;
+}
+.random .picker-modes button small {
+  display: block;
+  font-weight: 500;
+  font-size: 12px;
+  color: inherit;
+}
+.random .picker-modes button > span:last-child {
+  text-align: left;
+  line-height: 1.3;
+}
+.random .picker-modes button:disabled {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+.random .picker-modes button {
+  padding-inline: 6px;
+}
+@media (min-width: 860px) {
+  .random .shell:has(nav) {
+    grid-template-rows: auto auto;
+  }
+  .random nav .last-mode {
+    left: 10px;
+    top: 9px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 859px) {
+  .random .shell:has(.picker-modes) {
+    gap: 9px;
+  }
+  .random .shell:has(.picker-modes) h1 {
+    font-size: clamp(14px, 4.1vw, 21px);
+  }
+  .random .entries textarea {
+    min-height: 98px;
+    height: clamp(98px, 16dvh, 160px);
+  }
+  .random .shell .continue-pick {
+    position: sticky;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 1;
+  }
+  .random .continue-pick:disabled {
+    opacity: 1;
+    background: #ddd5ee;
+    color: #625476;
+    box-shadow: 0 3px #bdb1d3;
+  }
+}

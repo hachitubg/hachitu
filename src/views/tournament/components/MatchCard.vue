@@ -9,6 +9,7 @@ const props = defineProps<{
   nameB: string
   editable: boolean
   allowDraw: boolean
+  upcoming?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +21,11 @@ const scoreA = ref(props.match.scoreA ?? 0)
 const scoreB = ref(props.match.scoreB ?? 0)
 const error = ref('')
 
+function badge(id: string) {
+  let hue = 0
+  for (const ch of id) hue = (hue * 31 + ch.charCodeAt(0)) % 360
+  return 'hsl(' + hue + ' 60% 46%)'
+}
 function openEdit() {
   scoreA.value = props.match.scoreA ?? 0
   scoreB.value = props.match.scoreB ?? 0
@@ -54,25 +60,27 @@ function cancel() {
 <template>
   <div
     :class="[
-      'border bg-bg-surface p-3 transition',
+      'match-tile border bg-bg-surface p-3 transition',
+      { upcoming: upcoming && editable },
       match.isBye
         ? 'border-border-default opacity-50'
         : 'border-border-default hover:border-accent-coral/50',
     ]"
   >
-    <div v-if="match.isBye" class="text-center text-xs text-text-dim">{{ nameA }} — BYE</div>
+    <div v-if="match.isBye" class="text-center text-xs text-text-dim">{{ nameA }} · Miễn đấu</div>
     <template v-else>
       <div v-if="!isEditing" class="space-y-1.5">
         <div class="flex items-center justify-between gap-2">
           <span
             :class="[
               'flex-1 truncate text-sm',
-              match.winner === match.participantA
+              match.winner && match.winner === match.participantA
                 ? 'font-semibold text-accent-coral'
                 : 'text-text-primary',
             ]"
           >
-            {{ nameA }}
+            <i v-if="match.participantA" :style="{ background: badge(match.participantA) }"></i
+            >{{ nameA }}
           </span>
           <span
             v-if="match.status === 'done'"
@@ -85,12 +93,13 @@ function cancel() {
           <span
             :class="[
               'flex-1 truncate text-sm',
-              match.winner === match.participantB
+              match.winner && match.winner === match.participantB
                 ? 'font-semibold text-accent-coral'
                 : 'text-text-primary',
             ]"
           >
-            {{ nameB }}
+            <i v-if="match.participantB" :style="{ background: badge(match.participantB) }"></i
+            >{{ nameB }}
           </span>
           <span
             v-if="match.status === 'done'"
@@ -103,7 +112,9 @@ function cancel() {
           <span v-if="match.status === 'done' && !match.winner" class="text-xs text-accent-amber"
             >Hòa</span
           >
-          <span v-else-if="match.status === 'pending'" class="text-xs text-text-dim">Chưa đấu</span>
+          <span v-else-if="match.status === 'pending'" class="text-xs text-text-dim">{{
+            upcoming ? 'Tiếp theo' : match.participantA && match.participantB ? 'Chưa đấu' : ''
+          }}</span>
           <span v-else />
           <button
             v-if="editable && match.participantA && match.participantB"
@@ -162,3 +173,25 @@ function cancel() {
     </template>
   </div>
 </template>
+<style scoped>
+.match-tile {
+  border-radius: 14px;
+  min-width: 0;
+}
+.match-tile.upcoming {
+  border-color: #7144c6;
+  box-shadow: inset 0 0 0 1px #7144c6;
+  background: linear-gradient(110deg, #f5f0ff, white);
+}
+.match-tile.upcoming button {
+  background: #6442b5;
+  color: white;
+}
+.match-tile i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+</style>

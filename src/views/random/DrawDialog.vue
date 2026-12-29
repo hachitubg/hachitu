@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import ShareResult from './ShareResult.vue'
 import { computed, nextTick, ref, toRefs } from 'vue'
 import { searchKey } from './wheelLabels'
 const props = defineProps<{
+  game: string
   names: string[]
   wins: { name: string; slot: number }[]
   winner: number | undefined
@@ -49,6 +51,7 @@ defineExpose({ open })
         <button aria-label="Đóng" @click="popup?.close()">×</button>
       </div>
       <template v-if="view === 'Kết quả'">
+        <ShareResult v-if="winner !== undefined" :title="game" :names="[names[winner]!]" />
         <p class="full">{{ winner === undefined ? '' : names[winner] }}</p>
       </template>
       <template v-else>
