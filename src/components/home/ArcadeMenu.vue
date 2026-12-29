@@ -23,6 +23,7 @@ const tab = computed(() =>
   route.query.view === 'favorites' || route.query.view === 'recent' ? route.query.view : 'all',
 )
 const hints: Record<string, string> = {
+  '/board-game': 'Cờ cá ngựa, Cờ tỷ phú',
   '/random': 'Tung xu, đua thú, thả bi, bốc bài',
   '/werewolf-host': 'Chia vai và dẫn ván chơi',
   '/truth-or-dare': 'Rút thẻ vui cùng hội bạn',
@@ -33,6 +34,7 @@ const hints: Record<string, string> = {
   '/bill-splitter': 'Chia chi phí và tính quỹ',
 }
 const aliases: Record<string, string> = {
+  '/board-game': 'cờ cá ngựa cờ tỷ phú cờ tỉ phú boardgame chơi với máy',
   '/random': 'ngẫu nhiên quay số vòng quay danh sách xúc xắc lật ô chia bài',
   '/truth-or-dare': 'truth or dare thật hay thử thách',
   '/score-board': 'bảng điểm tiến lên',
