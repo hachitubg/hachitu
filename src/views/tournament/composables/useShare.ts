@@ -106,10 +106,36 @@ export function useShare() {
   async function exportImage(el: HTMLElement, tournamentName: string): Promise<void> {
     if (exporting.value) return
     exporting.value = true
+    const copy = el.cloneNode(true) as HTMLElement
+    copy.setAttribute('aria-hidden', 'true')
+    copy.querySelectorAll('button').forEach((b) => b.remove())
+    const title = document.createElement('h1')
+    title.textContent = tournamentName
+    Object.assign(title.style, {
+      fontSize: '24px',
+      fontWeight: '700',
+      color: '#402670',
+      marginBottom: '20px',
+      overflowWrap: 'anywhere',
+    })
+    copy.prepend(title)
+    const maxRounds = Math.max(
+      0,
+      ...Array.from(copy.querySelectorAll('.tournament-tree'), (t) => t.children.length),
+    )
+    Object.assign(copy.style, {
+      position: 'fixed',
+      left: '-99999px',
+      top: '0',
+      padding: '18px',
+      width: Math.max(el.clientWidth, maxRounds * 248 + 40, 800) + 'px',
+    })
+    el.parentElement?.appendChild(copy)
     try {
       const { toPng } = await import('html-to-image')
-      const dataUrl = await toPng(el, {
-        backgroundColor: '#0F1923',
+      const dataUrl = await toPng(copy, {
+        backgroundColor: '#f9f7ff',
+        style: { position: 'static', left: 'auto' },
         pixelRatio: 2,
       })
       const link = document.createElement('a')
@@ -117,6 +143,7 @@ export function useShare() {
       link.href = dataUrl
       link.click()
     } finally {
+      copy.remove()
       exporting.value = false
     }
   }

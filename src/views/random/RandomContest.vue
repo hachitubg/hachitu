@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask, askText } from '@/composables/usePrompt'
 import { computed, ref } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { lines } from './engine'
@@ -9,8 +10,9 @@ const sub = defineModel<string>({ required: true })
 const emit = defineEmits<{ result: [string] }>()
 const modes = ['Vòng quay', 'Đua thú', 'Lật ô', 'Thả bi']
 const limits = [100, 12, 100, 48]
-const mode = ref(1),
+const mode = useStorage('random.last-picker', 1),
   text = useStorage('random.entries', 'Tú\nMinh\nLan\nHương')
+if (!Number.isInteger(mode.value) || !modes[mode.value]) mode.value = 1
 const lists = useStorage<{ name: string; text: string }[]>('random.saved', [])
 const names = computed(() => lines(text.value))
 const message = ref('')
@@ -22,13 +24,13 @@ function clearEntries() {
   text.value = ''
   message.value = ''
 }
-function save() {
+async function save() {
   if (!text.value.trim()) return
-  const name = prompt('Tên danh sách')?.trim()
+  const name = (await askText('Tên danh sách'))?.trim()
   if (!name) return
   if (
     lists.value.some((l) => l.name === name && l.text !== text.value) &&
-    !confirm('Tên này đã có. Thay thế danh sách đã lưu?')
+    !(await ask('Tên này đã có. Thay thế danh sách đã lưu?'))
   )
     return
   lists.value = [{ name, text: text.value }, ...lists.value.filter((l) => l.name !== name)]
@@ -83,16 +85,33 @@ function enter() {
       </details>
     </div>
     <h2>Cách chọn</h2>
-    <div class="modes">
-      <button v-for="(m, i) in modes" :key="m" :aria-pressed="mode === i" @click="mode = i">
-        <span aria-hidden="true" :class="['loot item3', 'animal', 'loot item6', 'orb'][i]" />{{ m }}
+    <div class="modes picker-modes">
+      <button
+        v-for="(m, i) in modes"
+        :key="m"
+        :aria-pressed="mode === i"
+        :aria-label="m"
+        :disabled="count > limits[i]!"
+        @click="mode = i"
+      >
+        <span aria-hidden="true" :class="['loot item3', 'animal', 'loot item6', 'orb'][i]" /><span
+          >{{ m }}<small>2–{{ limits[i] }} mục</small></span
+        >
       </button>
     </div>
     <label class="line">Loại người đã trúng<input v-model="exclude" type="checkbox" /></label>
     <p v-if="count < 2 || count > max" role="alert">
-      Nhập từ 2 đến {{ max }} dòng cho {{ modes[mode] }}.
+      {{
+        count < 2
+          ? 'Thêm ít nhất hai lựa chọn.'
+          : count > 100
+            ? 'Tối đa 100 lựa chọn.'
+            : modes[mode] + ' tối đa ' + max + ' mục. Chọn cách khác ở trên nhé.'
+      }}
     </p>
-    <button class="go" :disabled="count < 2 || count > max" @click="enter">Tiếp tục</button>
+    <button class="go continue-pick" :disabled="count < 2 || count > max" @click="enter">
+      Tiếp tục
+    </button>
   </template>
   <RaceGame
     v-else-if="mode === 1"

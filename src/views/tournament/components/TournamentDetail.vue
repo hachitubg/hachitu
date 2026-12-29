@@ -365,14 +365,14 @@ function getMosconiTeamCount(teamId: 'A' | 'B'): number {
           :tournament="tournament"
           :matches="wbMatches"
           :editable="isInProgress"
-          bracket-label="WINNERS BRACKET"
+          bracket-label="Nhánh thắng"
           @submit-result="(id, a, b) => emit('submitResult', id, a, b)"
         />
         <BracketView
           :tournament="tournament"
           :matches="lbMatches"
           :editable="isInProgress"
-          bracket-label="LOSERS BRACKET"
+          bracket-label="Nhánh thua"
           @submit-result="(id, a, b) => emit('submitResult', id, a, b)"
         />
         <BracketView
@@ -380,7 +380,7 @@ function getMosconiTeamCount(teamId: 'A' | 'B'): number {
           :tournament="tournament"
           :matches="gfMatches"
           :editable="isInProgress"
-          bracket-label="GRAND FINAL"
+          bracket-label="Chung kết tổng"
           @submit-result="(id, a, b) => emit('submitResult', id, a, b)"
         />
       </div>

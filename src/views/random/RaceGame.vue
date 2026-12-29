@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ShareResult from './ShareResult.vue'
 import { computed, ref, onMounted, nextTick } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { race } from './arena'
@@ -198,6 +199,7 @@ function run() {
             <b>{{ i + 1 }}</b
             ><i :style="portrait(finished[id]!)" /><span>{{ team[id]!.name }}</span>
           </div>
+          <ShareResult title="Đua thú" :names="order.map((i) => team[i]!.name)" />
           <p v-if="done">Còn lại {{ team[order[1]!]!.name }}</p>
           <details v-if="wins.length > 1">
             <summary>Đã thắng ({{ wins.length }})</summary>

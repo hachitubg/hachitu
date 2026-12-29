@@ -45,6 +45,25 @@ const code = ref(invitedCode)
 function editRoomCode() {
   invitation.value = false
 }
+const guide = computed(
+  () =>
+    [
+      ['villager', 'Vào làng', 'Bạn bè quét QR, nhập tên rồi bấm Sẵn sàng. Quản trò chọn bộ bài.'],
+      [
+        'seer',
+        'Xem bài',
+        'Chạm để lật, xác nhận đã xem và úp lại. Đừng để người khác thấy vai của bạn.',
+      ],
+      [
+        'werewolf',
+        'Đêm xuống',
+        state.value?.cardsOnly
+          ? 'Quản trò gọi từng vai và ghi lại lựa chọn.'
+          : 'Đợi quản trò gọi vai. Chọn mục tiêu và xác nhận khi đến lượt.',
+      ],
+      ['hunter', 'Bình minh', 'Cùng thảo luận và bỏ phiếu. Quản trò công bố kết quả.'],
+    ] as const,
+)
 const name = ref('')
 const avatar = ref(randomAvatar())
 const avatarPicker = ref<HTMLInputElement>()
@@ -505,7 +524,7 @@ function handleDialogClick(event: MouseEvent) {
 <template>
   <div class="ww-app" :class="{ 'ww-night': state?.phase === 'night', 'ww-dark': deathWaiting }">
     <header class="ww-header">
-      <SiteBrand icon-only /><span class="ww-brand" :class="{ compact: state }"
+      <SiteBrand arcade icon-only /><span class="ww-brand" :class="{ compact: state }"
         ><PixelIcon name="wolf" />Quản trò Ma Sói</span
       >
       <div class="ww-header-actions">
@@ -534,6 +553,10 @@ function handleDialogClick(event: MouseEvent) {
         </button>
       </div>
     </header>
+    <div v-if="!connected && !error" class="ww-alert reconnecting" role="status">
+      <span>{{ state ? 'Đang khôi phục kết nối…' : 'Đang kết nối tới làng…' }}</span
+      ><button @click="reconnect">Thử lại</button>
+    </div>
     <div v-if="error" class="ww-alert" role="alert">
       {{ error }}<button v-if="!connected" @click="reconnect">Kết nối lại</button
       ><button aria-label="Đóng thông báo" @click="error = ''"><Icon icon="lucide:x" /></button>
@@ -550,7 +573,7 @@ function handleDialogClick(event: MouseEvent) {
     </div>
 
     <main v-if="!state" class="ww-entry">
-      <section class="entry-story">
+      <section class="entry-story" :class="{ invited: invitation }">
         <h1>Quản trò Ma Sói</h1>
         <p>Nhập mã để vào làng hoặc tạo phòng nếu bạn là quản trò.</p>
         <div class="card-fan">
@@ -561,14 +584,15 @@ function handleDialogClick(event: MouseEvent) {
         </div>
       </section>
       <form class="entry-form" @submit.prevent="enter">
-        <RoomMode v-model="mode" :disabled="busy" />
-        <p class="entry-help">
+        <RoomMode v-if="!invitation" v-model="mode" :disabled="busy" />
+        <p v-if="!invitation" class="entry-help">
           {{
             mode === 'create'
               ? 'Bạn sẽ làm quản trò và chia bài cho người chơi.'
               : 'Nhập mã 6 ký tự do quản trò cung cấp.'
           }}
         </p>
+        <h2 v-if="invitation">Bạn được mời vào làng</h2>
         <label for="ww-name">Tên của bạn</label
         ><input
           id="ww-name"
@@ -647,6 +671,19 @@ function handleDialogClick(event: MouseEvent) {
           </div>
         </div>
         <p class="fineprint">Quét QR bằng camera điện thoại hoặc nhập mã phòng.</p>
+        <div v-if="state.host && people.length" class="host-overview">
+          <progress aria-label="Đã sẵn sàng" :value="readyCount" :max="people.length" />
+          <span v-if="readyCount < people.length"
+            >Chờ
+            {{
+              people
+                .filter((p) => !p.ready || !p.connected)
+                .map((p) => p.name)
+                .join(', ')
+            }}</span
+          >
+          <b v-else>Tất cả đã sẵn sàng</b>
+        </div>
         <div class="lobby-controls" v-if="state.host">
           <section class="manual-mode-config">
             <div>
@@ -931,6 +968,22 @@ function handleDialogClick(event: MouseEvent) {
                     : 'đủ người, quản trò sẽ bắt đầu đêm đầu tiên.'
                 }}
               </p>
+              <div class="host-overview" v-if="state.host && state.phase === 'reveal'">
+                <progress
+                  aria-label="Đã xem bài"
+                  :max="people.length || 1"
+                  :value="people.filter((p) => p.seen).length"
+                />
+                <span
+                  >Chờ
+                  {{
+                    people
+                      .filter((p) => !p.seen)
+                      .map((p) => p.name)
+                      .join(', ')
+                  }}</span
+                >
+              </div>
               <div
                 v-if="state.host && state.phase === 'dealt' && !state.cardsOnly"
                 class="identity-list"
@@ -1044,6 +1097,22 @@ function handleDialogClick(event: MouseEvent) {
                 }}
               </p>
               <p v-else>Quản trò có thể gọi cả làng thức dậy.</p>
+              <div v-if="state.host && state.current" class="host-overview">
+                <progress
+                  aria-label="Xác nhận lượt"
+                  :value="state.current.confirmed"
+                  :max="state.current.total || 1"
+                />
+                <span v-if="state.choices.some((c) => c.confirmed)"
+                  >Đã xong ·
+                  {{
+                    state.choices
+                      .filter((c) => c.confirmed)
+                      .map((c) => personName(c.id))
+                      .join(', ')
+                  }}</span
+                >
+              </div>
               <p v-if="state.host && state.current" class="turn-instructions">
                 {{
                   state.current.key === 'wolves'
@@ -1710,62 +1779,75 @@ function handleDialogClick(event: MouseEvent) {
           </div>
           <p v-else class="journal-empty">Chưa có người chơi trong buổi này.</p>
         </template>
-        <template v-if="modal === 'help'"
-          ><div v-if="state?.cardsOnly" class="help-steps">
-            <p>
-              <b>01 · Chia bài.</b> Người chơi đặt tên, chọn avatar và sẵn sàng. Quản trò chốt bộ
-              bài; quản trò không nhận bài, chỉ quản trò thấy toàn bộ vai.
-            </p>
-            <p>
-              <b>02 · Điều phối ngoài bàn chơi.</b> Quản trò bấm bắt đầu đêm, gọi vai và xử lý kỹ
-              năng trực tiếp. Không cần người chơi chọn mục tiêu trên điện thoại.
-            </p>
-            <p>
-              <b>03 · Ghi diễn biến.</b> Công bố người chết để chuyển sang ngày; chọn người treo cổ
-              sau thảo luận ngoài bàn. Nếu nhầm, dùng Khôi phục để sửa và ghi thêm lịch sử.
-            </p>
-            <p>
-              <b>04 · Chốt kết quả.</b> Chọn phe và xác nhận từng người thắng, kể cả người đã chết
-              hoặc đổi phe. Hết ván mới công khai vai trò, lịch sử cho tất cả. Thành tích giữ trong
-              buổi chơi; server restart hoặc phòng hết hạn sẽ mất dữ liệu.
-            </p>
-          </div>
-          <div v-else class="help-steps">
-            <p>
-              <b>01 · Về làng.</b> Quản trò tạo phòng, bạn bè quét QR, chọn tên và bấm Sẵn sàng.
-              Quản trò không nhận bài.
-            </p>
-            <p>
-              <b>02 · Nhận bài.</b> Chốt bộ bài, đếm ngược 5 giây, lật bài rồi xác nhận đã xem. Úp
-              lại để giữ bí mật.
-            </p>
-            <p>
-              <b>03 · Đêm xuống.</b> Quản trò gọi từng vai. Người có lượt chọn trên điện thoại và
-              xác nhận; kết quả riêng chỉ mở sau xác nhận. Sói thống nhất một mục tiêu trước khi
-              cùng xác nhận.
-            </p>
-            <p>
-              <b>04 · Bình minh.</b> Sau 10 giây, công bố người bị loại. Thảo luận trực tiếp rồi
-              vote chọn người giải thích. Hòa thì vote lại giữa những người hòa; hòa tiếp sẽ không
-              treo.
-            </p>
-            <p>
-              <b>05 · Phán quyết.</b> Người được chọn giải thích, cả làng vote Có/Không treo cổ. Cần
-              hơn nửa trọng số phiếu Có. Thị trưởng có 2 phiếu; các vai đặc biệt tuân theo lá bài.
-            </p>
-            <p>
-              <b>06 · Hạ màn.</b> Dân thắng khi không còn Sói/Ma cà rồng. Sói thắng theo số lượng
-              sau khi hết Ma cà rồng. Ma cà rồng, Sói đơn độc, cặp đôi và vai thắng riêng được chấm
-              theo hướng dẫn lá bài. Thợ săn phải xử lý xong phát bắn trước khi chốt kết quả. Lịch
-              sử mở cho mọi người cuối ván.
-            </p>
-            <p>
-              Mất kết nối sẽ tạm dừng ván. Lịch sử chỉ giữ trong phòng, tối đa 24 giờ; server khởi
-              động lại sẽ kết thúc buổi chơi. Người bị loại chờ tới cuối ván, trừ lượt kỹ năng của
-              Thợ săn/Hồn ma. Bảo vệ được chọn mình, không bảo vệ cùng người hai đêm liên tiếp.
-              Không giới hạn thời gian hành động.
-            </p>
-          </div></template
+        <template v-if="modal === 'help'">
+          <ol class="guide">
+            <li v-for="([id, title, desc], i) in guide" :key="id">
+              <i :style="artStyle(id)" />
+              <div>
+                <strong>{{ i + 1 }}. {{ title }}</strong>
+                <p>{{ desc }}</p>
+              </div>
+            </li>
+          </ol>
+          <details class="guide-rules">
+            <summary>Luật và tình huống đặc biệt</summary>
+            <div v-if="state?.cardsOnly" class="help-steps">
+              <p>
+                <b>01 · Chia bài.</b> Người chơi đặt tên, chọn avatar và sẵn sàng. Quản trò chốt bộ
+                bài; quản trò không nhận bài, chỉ quản trò thấy toàn bộ vai.
+              </p>
+              <p>
+                <b>02 · Điều phối ngoài bàn chơi.</b> Quản trò bấm bắt đầu đêm, gọi vai và xử lý kỹ
+                năng trực tiếp. Không cần người chơi chọn mục tiêu trên điện thoại.
+              </p>
+              <p>
+                <b>03 · Ghi diễn biến.</b> Công bố người chết để chuyển sang ngày; chọn người treo
+                cổ sau thảo luận ngoài bàn. Nếu nhầm, dùng Khôi phục để sửa và ghi thêm lịch sử.
+              </p>
+              <p>
+                <b>04 · Chốt kết quả.</b> Chọn phe và xác nhận từng người thắng, kể cả người đã chết
+                hoặc đổi phe. Hết ván mới công khai vai trò, lịch sử cho tất cả. Thành tích giữ
+                trong buổi chơi; server restart hoặc phòng hết hạn sẽ mất dữ liệu.
+              </p>
+            </div>
+            <div v-else class="help-steps">
+              <p>
+                <b>01 · Về làng.</b> Quản trò tạo phòng, bạn bè quét QR, chọn tên và bấm Sẵn sàng.
+                Quản trò không nhận bài.
+              </p>
+              <p>
+                <b>02 · Nhận bài.</b> Chốt bộ bài, đếm ngược 5 giây, lật bài rồi xác nhận đã xem. Úp
+                lại để giữ bí mật.
+              </p>
+              <p>
+                <b>03 · Đêm xuống.</b> Quản trò gọi từng vai. Người có lượt chọn trên điện thoại và
+                xác nhận; kết quả riêng chỉ mở sau xác nhận. Sói thống nhất một mục tiêu trước khi
+                cùng xác nhận.
+              </p>
+              <p>
+                <b>04 · Bình minh.</b> Sau 10 giây, công bố người bị loại. Thảo luận trực tiếp rồi
+                vote chọn người giải thích. Hòa thì vote lại giữa những người hòa; hòa tiếp sẽ không
+                treo.
+              </p>
+              <p>
+                <b>05 · Phán quyết.</b> Người được chọn giải thích, cả làng vote Có/Không treo cổ.
+                Cần hơn nửa trọng số phiếu Có. Thị trưởng có 2 phiếu; các vai đặc biệt tuân theo lá
+                bài.
+              </p>
+              <p>
+                <b>06 · Hạ màn.</b> Dân thắng khi không còn Sói/Ma cà rồng. Sói thắng theo số lượng
+                sau khi hết Ma cà rồng. Ma cà rồng, Sói đơn độc, cặp đôi và vai thắng riêng được
+                chấm theo hướng dẫn lá bài. Thợ săn phải xử lý xong phát bắn trước khi chốt kết quả.
+                Lịch sử mở cho mọi người cuối ván.
+              </p>
+              <p>
+                Mất kết nối sẽ tạm dừng ván. Lịch sử chỉ giữ trong phòng, tối đa 24 giờ; server khởi
+                động lại sẽ kết thúc buổi chơi. Người bị loại chờ tới cuối ván, trừ lượt kỹ năng của
+                Thợ săn/Hồn ma. Bảo vệ được chọn mình, không bảo vệ cùng người hai đêm liên tiếp.
+                Không giới hạn thời gian hành động.
+              </p>
+            </div>
+          </details></template
         >
       </div>
     </dialog>

@@ -26,8 +26,8 @@ const leg1Matches = computed(() => props.tournament.matches.filter((m) => m.roun
 const leg2Matches = computed(() => props.tournament.matches.filter((m) => m.roundIndex === 1))
 
 function getName(id: string | null): string {
-  if (!id) return 'TBD'
-  return props.tournament.participants.find((p) => p.id === id)?.name ?? 'TBD'
+  if (!id) return 'Chờ kết quả'
+  return props.tournament.participants.find((p) => p.id === id)?.name ?? 'Chờ kết quả'
 }
 </script>
 
@@ -52,6 +52,7 @@ function getName(id: string | null): string {
           v-for="m in leg1Matches"
           :key="m.id"
           :match="m"
+          :upcoming="tournament.matches.find((g) => g.status === 'pending')?.id === m.id"
           :name-a="getName(m.participantA)"
           :name-b="getName(m.participantB)"
           :editable="editable"
@@ -71,6 +72,7 @@ function getName(id: string | null): string {
           v-for="m in leg2Matches"
           :key="m.id"
           :match="m"
+          :upcoming="tournament.matches.find((g) => g.status === 'pending')?.id === m.id"
           :name-a="getName(m.participantA)"
           :name-b="getName(m.participantB)"
           :editable="editable"

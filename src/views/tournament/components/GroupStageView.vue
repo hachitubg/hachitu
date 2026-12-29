@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
 import type { Tournament } from '../types'
+import BracketView from './BracketView.vue'
 import MatchCard from './MatchCard.vue'
 import StandingTable from './StandingTable.vue'
 
@@ -15,8 +16,8 @@ const emit = defineEmits<{
 }>()
 
 function getName(id: string | null): string {
-  if (!id) return 'TBD'
-  return props.tournament.participants.find((p) => p.id === id)?.name ?? 'TBD'
+  if (!id) return 'Chờ kết quả'
+  return props.tournament.participants.find((p) => p.id === id)?.name ?? 'Chờ kết quả'
 }
 
 function isGroupComplete(): boolean {
@@ -59,6 +60,7 @@ function isGroupComplete(): boolean {
             v-for="m in group.matches"
             :key="m.id"
             :match="m"
+            :upcoming="group.matches.find((g) => g.status === 'pending')?.id === m.id"
             :name-a="getName(m.participantA)"
             :name-b="getName(m.participantB)"
             :editable="editable"
@@ -75,39 +77,12 @@ function isGroupComplete(): boolean {
         <span class="ml-2 font-display text-lg font-semibold text-text-primary">Vòng Knockout</span>
       </div>
 
-      <div class="flex gap-6 overflow-x-auto pb-4">
-        <div
-          v-for="r in tournament.knockoutStage.rounds"
-          :key="r"
-          class="flex min-w-[220px] flex-col gap-3"
-        >
-          <div
-            class="border-b border-border-default pb-2 text-center text-xs font-semibold text-text-dim"
-          >
-            {{
-              r === tournament.knockoutStage!.rounds
-                ? 'Chung kết'
-                : r === tournament.knockoutStage!.rounds - 1
-                  ? 'Bán kết'
-                  : `Vòng ${r}`
-            }}
-          </div>
-          <div class="flex flex-1 flex-col justify-around gap-3">
-            <MatchCard
-              v-for="m in tournament
-                .knockoutStage!.matches.filter((m) => m.roundIndex === r - 1)
-                .sort((a, b) => a.matchIndex - b.matchIndex)"
-              :key="m.id"
-              :match="m"
-              :name-a="getName(m.participantA)"
-              :name-b="getName(m.participantB)"
-              :editable="editable"
-              :allow-draw="false"
-              @submit="(id, a, b) => emit('submitResult', id, a, b)"
-            />
-          </div>
-        </div>
-      </div>
+      <BracketView
+        :tournament="tournament"
+        :matches="tournament.knockoutStage.matches"
+        :editable="editable"
+        @submit-result="(id, a, b) => emit('submitResult', id, a, b)"
+      />
     </div>
   </div>
 </template>

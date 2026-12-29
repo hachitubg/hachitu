@@ -205,3 +205,22 @@ it('advances to a free color for consecutive additions without closing the sheet
     '#0f766e',
   ])
 })
+
+it('edits previous scores without overwriting a pending draft', async () => {
+  board = createBoard(false)
+  await score('Chi').setValue('12')
+  await board.get('[title="Lịch sử ván"]').trigger('click')
+  const button = (s: string) => document.querySelector<HTMLButtonElement>('dialog ' + s)!
+  button('.edit-round').click()
+  await board.vm.$nextTick()
+  const old = document.querySelector<HTMLInputElement>('dialog input[aria-label="Điểm cũ của An"]')!
+  old.value = '8'
+  old.dispatchEvent(new Event('input', { bubbles: true }))
+  await board.vm.$nextTick()
+  document.querySelector('dialog form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+  await board.vm.$nextTick()
+  const data = JSON.parse(localStorage.getItem('hachitu-score-board')!)
+  expect(data.rounds[0]['0']).toBe(8)
+  expect(data.draft['2']).toBe('12')
+  expect(score('Chi').element.value).toBe('12')
+})

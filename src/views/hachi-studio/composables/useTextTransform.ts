@@ -8,6 +8,8 @@ type Point = { x: number; y: number }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const angle = (a: Point, b: Point) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+export const alignCenter = (position: number, size: number) =>
+  Math.abs(position - 0.5) * size < 5 ? 0.5 : unit(position)
 const unit = (n: number) => Math.max(0, Math.min(1, n))
 
 export function useTextTransform(
@@ -115,8 +117,14 @@ export function useTextTransform(
     }
     if (!handle) {
       const point = b ? midpoint(a, b) : a
-      layer.x = unit(origin.x + (point.x - origin.point.x) / origin.rect.width)
-      layer.y = unit(origin.y + (point.y - origin.point.y) / origin.rect.height)
+      layer.x = alignCenter(
+        origin.x + (point.x - origin.point.x) / origin.rect.width,
+        origin.rect.width,
+      )
+      layer.y = alignCenter(
+        origin.y + (point.y - origin.point.y) / origin.rect.height,
+        origin.rect.height,
+      )
     }
     e.preventDefault()
   })

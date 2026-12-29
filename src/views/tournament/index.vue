@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask, tell } from '@/composables/usePrompt'
 import SiteBrand from '@/components/SiteBrand.vue'
 import ToolHeading from '@/components/ToolHeading.vue'
 import SaveNotice from '@/components/SaveNotice.vue'
@@ -35,7 +36,7 @@ const {
 } = useTournament()
 
 const importError = ref('')
-function openShared(value: string) {
+async function openShared(value: string) {
   const shared = readTournament(value)
   if (!shared) {
     importError.value = 'Mã giải không hợp lệ. Hãy sao chép đầy đủ mã hoặc liên kết rồi thử lại.'
@@ -47,9 +48,9 @@ function openShared(value: string) {
   if (!existing) tournaments.value.push(shared)
   else if (
     JSON.stringify(existing) !== JSON.stringify(shared) &&
-    confirm(
+    (await ask(
       'Đã có giải đấu này trên thiết bị. Thay bằng bản được chia sẻ? Chọn Hủy để giữ kết quả hiện tại.',
-    )
+    ))
   ) {
     tournaments.value[index] = shared
   }
@@ -68,12 +69,12 @@ useEventListener(window, 'hashchange', openHash)
 function handleCreate(name: string, sport: string, format: TournamentFormat) {
   const result = createTournament(name, sport, format)
   if (!result.ok) {
-    alert(result.error)
+    tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
   }
 }
 
-function handleDelete(id: string) {
-  if (confirm('Bạn có chắc muốn xóa giải đấu này?')) {
+async function handleDelete(id: string) {
+  if (await ask('Bạn có chắc muốn xóa giải đấu này?')) {
     deleteTournament(id)
   }
 }
@@ -81,20 +82,20 @@ function handleDelete(id: string) {
 function handleAddParticipant(name: string) {
   if (!currentTournament.value) return
   const result = addParticipant(currentTournament.value.id, name)
-  if (!result.ok) alert(result.error)
+  if (!result.ok) tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
 }
 
 function handleAddMosconiParticipant(teamId: 'A' | 'B', name: string) {
   if (!currentTournament.value) return
   const result = addMosconiParticipant(currentTournament.value.id, teamId, name)
-  if (!result.ok) alert(result.error)
+  if (!result.ok) tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
 }
 
 function handleAddBulk(text: string) {
   if (!currentTournament.value) return
   const result = addParticipantsBulk(currentTournament.value.id, text)
   if (result.errors.length > 0) {
-    alert(`Đã thêm ${result.added} người.\nLỗi:\n${result.errors.join('\n')}`)
+    tell(`Đã thêm ${result.added} người.\nLỗi:\n${result.errors.join('\n')}`)
   }
 }
 
@@ -106,37 +107,37 @@ function handleRemoveParticipant(id: string) {
 function handleEditParticipant(id: string, name: string) {
   if (!currentTournament.value) return
   const result = editParticipant(currentTournament.value.id, id, name)
-  if (!result.ok) alert(result.error)
+  if (!result.ok) tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
 }
 
 function handleRenameMosconiTeam(teamId: 'A' | 'B', name: string) {
   if (!currentTournament.value) return
   const result = renameMosconiTeam(currentTournament.value.id, teamId, name)
-  if (!result.ok) alert(result.error)
+  if (!result.ok) tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
 }
 
 function handleStart(randomize: boolean) {
   if (!currentTournament.value) return
   const result = startTournament(currentTournament.value.id, randomize)
-  if (!result.ok) alert(result.error)
+  if (!result.ok) tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
 }
 
 function handleSubmitResult(matchId: string, scoreA: number, scoreB: number) {
   if (!currentTournament.value) return
   const result = submitMatchResult(currentTournament.value.id, matchId, scoreA, scoreB)
-  if (!result.ok) alert(result.error)
+  if (!result.ok) tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
 }
 
 function handleConfigureMosconiMatch(matchId: string, lineupA: string[], lineupB: string[]) {
   if (!currentTournament.value) return
   const result = configureMosconiMatch(currentTournament.value.id, matchId, lineupA, lineupB)
-  if (!result.ok) alert(result.error)
+  if (!result.ok) tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
 }
 
 function handleStartKnockout() {
   if (!currentTournament.value) return
   const result = startKnockoutStage(currentTournament.value.id)
-  if (!result.ok) alert(result.error)
+  if (!result.ok) tell(result.error ?? 'Không thể cập nhật giải đấu. Vui lòng kiểm tra lại.')
 }
 
 function handleSetLegs(legs: 1 | 2) {
@@ -165,7 +166,7 @@ function handleSetAdvancePerGroup(count: number) {
         title="Quản lý giải đấu"
         description="Chia bảng, nhập kết quả và theo dõi từng vòng đấu."
       />
-      <SiteBrand v-else compact class="mb-3" />
+      <SiteBrand v-else arcade grid-icon compact class="mb-3" />
       <div
         class="tournament-content"
         :class="{

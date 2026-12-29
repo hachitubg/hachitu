@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/usePrompt'
 import { preparePhoto } from './photos'
 import { wholeDong } from './settlement'
 import { handleVNDInput, parseVNDInput } from '@/utils/moneyInput'
@@ -40,7 +41,11 @@ interface Loan {
   note: string
 }
 
+interface Book extends BillSession {
+  history?: (BillSession & { savedAt: number })[]
+}
 interface BillSession {
+  payments?: Transfer[]
   name: string
   members: Member[]
   fundAmount: number
@@ -136,15 +141,16 @@ const {
   data: session,
   saveWarning,
   retrySave,
-} = useSavedData<BillSession>(
-  'hachitu-bill-splitter',
-  structuredClone(DEFAULT_SESSION),
-  (bill) => ({
-    ...bill,
+} = useSavedData<Book>('hachitu-bill-splitter', structuredClone(DEFAULT_SESSION), (bill) => ({
+  ...bill,
+  history: bill.history?.map((b) => ({
+    ...b,
     qrDataUrl: '',
-    members: bill.members.map((m) => (isPhoto(m.avatar) ? { ...m, avatar: undefined } : m)),
-  }),
-)
+    members: b.members.map((m) => (isPhoto(m.avatar) ? { ...m, avatar: undefined } : m)),
+  })),
+  qrDataUrl: '',
+  members: bill.members.map((m) => (isPhoto(m.avatar) ? { ...m, avatar: undefined } : m)),
+}))
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
@@ -267,6 +273,7 @@ function startSession() {
     .filter((m) => m.name.trim())
     .map((m) => ({ ...m, name: m.name.trim() }))
   session.value = {
+    history: session.value.history,
     name: setupName.value.trim() || 'Chi phí nhóm',
     members,
     fundAmount: setupFundEnabled.value ? parseVNDInput(setupFundDisplay.value) : 0,
@@ -333,7 +340,13 @@ const balances = computed(() => {
     bal[loan.borrower] = (bal[loan.borrower] ?? 0) - loan.amount
   })
 
-  return wholeDong(bal)
+  // Apply completed transfers to the rounded balances so paying never moves a đồng to another person.
+  const due = wholeDong(bal)
+  for (const transfer of session.value.payments ?? []) {
+    due[transfer.from] = (due[transfer.from] ?? 0) + transfer.amount
+    due[transfer.to] = (due[transfer.to] ?? 0) - transfer.amount
+  }
+  return due
 })
 
 // ─── Settlement algorithm (minimize transactions — greedy) ────────────────────
@@ -403,7 +416,7 @@ function openEditExpense(exp: Expense) {
 function toggleSplitMember(id: string) {
   const idx = expForm.value.splitAmong.indexOf(id)
   if (idx === -1) expForm.value.splitAmong.push(id)
-  else if (expForm.value.splitAmong.length > 1) expForm.value.splitAmong.splice(idx, 1)
+  else expForm.value.splitAmong.splice(idx, 1)
 }
 
 const expAmount = computed(() => parseVNDInput(expForm.value.amountDisplay))
@@ -446,8 +459,8 @@ function saveExpense() {
   showExpenseSheet.value = false
 }
 
-function deleteExpense(id: string) {
-  if (!confirm('Xóa khoản chi này?')) return
+async function deleteExpense(id: string) {
+  if (!(await ask('Xóa khoản chi này?'))) return
   session.value.expenses = session.value.expenses.filter((e) => e.id !== id)
 }
 
@@ -513,8 +526,8 @@ function saveLoan() {
   showLoanSheet.value = false
 }
 
-function deleteLoan(id: string) {
-  if (!confirm('Xóa khoản vay này?')) return
+async function deleteLoan(id: string) {
+  if (!(await ask('Xóa khoản vay này?'))) return
   session.value.loans = session.value.loans.filter((l) => l.id !== id)
 }
 
@@ -564,10 +577,79 @@ async function exportImage() {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+const booksOpen = ref(false)
+const membersOpen = ref(false)
+const memberDraft = ref<Member[]>([])
+const billTitle = ref('')
+const namesOk = computed(
+  () =>
+    memberDraft.value.every((m) => m.name.trim()) &&
+    new Set(memberDraft.value.map((m) => m.name.trim().toLowerCase())).size ===
+      memberDraft.value.length,
+)
+function editMembers() {
+  memberDraft.value = session.value.members.map((m) => ({ ...m }))
+  billTitle.value = session.value.name
+  membersOpen.value = true
+}
+function saveMembers() {
+  if (!namesOk.value) return
+  session.value.name = billTitle.value.trim() || 'Chi phí nhóm'
+  session.value.members = memberDraft.value.map((m) => ({ ...m, name: m.name.trim() }))
+  membersOpen.value = false
+}
+function appendMember() {
+  if (memberDraft.value.length >= 20) return
+  memberDraft.value.push({
+    name: '',
+    id: crypto.randomUUID(),
+    color: nextColor(memberDraft.value.map((m) => m.color)),
+  })
+}
+function archive() {
+  const { history, ...current } = session.value
+  const other = [...(history ?? [])]
+  if (
+    current.phase === 'active' ||
+    current.name ||
+    current.members.some((m) => m.name.trim()) ||
+    current.fundAmount
+  )
+    other.unshift({ ...current, savedAt: Date.now() })
+  return other
+}
+function resume(index: number) {
+  const old = session.value.history?.[index]
+  if (!old || saveWarning.value) return
+  const books = archive().filter((b) => b !== old)
+  const next = { ...old, history: books }
+  session.value = next
+  activeTab.value = 'expenses'
+  editAvatarId.value = null
+  if (next.phase === 'setup') {
+    setupName.value = next.name
+    setupMembers.value = next.members
+    setupFundEnabled.value = next.fundAmount > 0
+    setupFundDisplay.value = formatVND(next.fundAmount)
+  }
+  booksOpen.value = false
+}
+async function deleteBook(index: number) {
+  const old = session.value.history?.[index]
+  if (old && (await ask('Xóa sổ “' + (old.name || 'Bản nháp') + '” khỏi thiết bị?'))) {
+    session.value.history = session.value.history?.filter((b) => b !== old)
+  }
+}
+function markPaid(t: Transfer) {
+  if (!transfers.value.includes(t)) return
+  session.value.payments ??= []
+  session.value.payments.push({ ...t })
+}
 function newSession() {
-  if (!confirm('Tạo phiên mới sẽ xóa dữ liệu phiên hiện tại. Tiếp tục?')) return
-  photoError.value = ''
-  session.value = structuredClone(DEFAULT_SESSION)
+  if (saveWarning.value) return
+  booksOpen.value = false
+  editAvatarId.value = null
+  session.value = { ...structuredClone(DEFAULT_SESSION), history: archive() }
   setupName.value = ''
   setupFundEnabled.value = false
   setupFundDisplay.value = ''
@@ -597,6 +679,68 @@ function isPhoto(avatar?: string) {
 
 <template>
   <div class="workbench min-h-screen bg-bg-deep text-text-primary font-body">
+    <ToolSheet v-if="booksOpen" label="Sổ chi" @close="booksOpen = false">
+      <div class="book-sheet">
+        <header>
+          <h2>Sổ chi trên máy này</h2>
+          <button aria-label="Đóng" @click="booksOpen = false">×</button>
+        </header>
+        <p v-if="saveWarning">{{ saveWarning }}</p>
+        <template v-if="session.phase === 'active'">
+          <button class="purple" :disabled="!!saveWarning || processing" @click="newSession">
+            ＋ Tạo phiên mới
+          </button>
+          <p>Phiên hiện tại sẽ được lưu lại để mở sau.</p></template
+        >
+        <div v-for="(book, i) in session.history" :key="book.savedAt" class="book-row">
+          <button :disabled="!!saveWarning" @click="resume(i)">
+            <strong>{{ book.name || 'Bản nháp' }}</strong
+            ><small
+              >{{ new Date(book.savedAt).toLocaleDateString('vi-VN') }} ·
+              {{ book.members.length }} người ·
+              {{ fmtVND(book.expenses.reduce((sum, x) => sum + x.amount, 0)) }}</small
+            >
+          </button>
+          <button :aria-label="'Xóa sổ ' + book.name" @click="deleteBook(i)">
+            <Icon icon="lucide:trash-2" class="size-4" />
+          </button>
+        </div>
+      </div>
+    </ToolSheet>
+    <ToolSheet v-if="membersOpen" label="Thành viên" @close="membersOpen = false">
+      <div class="book-sheet">
+        <header>
+          <h2>Thành viên</h2>
+          <button aria-label="Đóng" @click="membersOpen = false">×</button>
+        </header>
+        <input v-model="billTitle" aria-label="Tên sổ" placeholder="Tên sổ" maxlength="72" />
+        <label v-for="(m, i) in memberDraft" :key="m.id" class="book-row">
+          <span :style="{ background: m.color }">{{ i + 1 }}</span>
+          <input
+            v-model="m.name"
+            :aria-label="'Tên thành viên ' + (i + 1)"
+            placeholder="Tên thành viên"
+            maxlength="40"
+          />
+          <button
+            v-if="i >= session.members.length"
+            aria-label="Bỏ thành viên mới"
+            @click="memberDraft.splice(i, 1)"
+          >
+            ×
+          </button>
+        </label>
+        <button class="book-link" v-if="memberDraft.length < 20" @click="appendMember">
+          ＋ Thêm thành viên
+        </button>
+        <p v-if="!namesOk">Điền đủ tên và dùng tên khác nhau để dễ nhận biết.</p>
+        <p>
+          Khoản chi đã nhập giữ nguyên người chia.
+          {{ session.fundAmount ? 'Quỹ chung sẽ chia lại cho cả nhóm.' : '' }}
+        </p>
+        <button class="purple" :disabled="!namesOk" @click="saveMembers">Lưu thay đổi</button>
+      </div>
+    </ToolSheet>
     <SaveNotice v-if="saveWarning" :message="saveWarning" :retry="retrySave" />
     <p
       v-if="processing || photoError"
@@ -622,6 +766,9 @@ function isPhoto(avatar?: string) {
         description="Thêm thành viên và các khoản chi để tính phần của mỗi người."
       />
 
+      <button v-if="session.history?.length" class="book-link mb-3" @click="booksOpen = true">
+        Mở sổ đã lưu · {{ session.history.length }}
+      </button>
       <!-- Session name -->
       <div class="mb-6">
         <label
@@ -824,24 +971,26 @@ function isPhoto(avatar?: string) {
         </div>
       </div>
 
-      <button
-        class="w-full border border-accent-coral bg-accent-coral py-3.5 font-display font-semibold text-bg-surface transition hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
-        :disabled="!canStart"
-        @click="startSession"
-      >
-        Bắt đầu tính tiền
-      </button>
+      <div class="start-bill">
+        <button
+          class="w-full border border-accent-coral bg-accent-coral py-3.5 font-display font-semibold text-bg-surface transition hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          :disabled="!canStart"
+          @click="startSession"
+        >
+          Bắt đầu tính tiền
+        </button>
+      </div>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════
          ACTIVE SCREEN
     ════════════════════════════════════════════════════════════════ -->
-    <div v-else class="flex flex-col h-dvh max-w-2xl mx-auto">
+    <div v-else class="bill-shell flex flex-col h-dvh max-w-4xl mx-auto">
       <!-- Header -->
       <header
         class="shrink-0 border-b border-border-default bg-bg-surface px-4 py-3 flex items-center gap-3"
       >
-        <SiteBrand icon-only />
+        <SiteBrand arcade icon-only />
         <div class="flex-1 min-w-0">
           <h1 class="font-display font-bold text-text-primary leading-tight truncate">
             {{ session.name }}
@@ -854,13 +1003,10 @@ function isPhoto(avatar?: string) {
             >
           </p>
         </div>
-        <button
-          class="size-11 shrink-0 flex items-center justify-center text-text-dim hover:text-accent-coral transition border border-border-default bg-bg-surface"
-          aria-label="Tạo phiên mới"
-          @click="newSession"
-        >
-          <Icon icon="lucide:refresh-cw" class="size-4" />
+        <button class="book-link" aria-label="Quản lý thành viên" @click="editMembers">
+          <Icon icon="lucide:users" class="size-5" />
         </button>
+        <button class="book-link" @click="booksOpen = true">Sổ chi</button>
       </header>
 
       <!-- Fund contributors row -->
@@ -1151,17 +1297,17 @@ function isPhoto(avatar?: string) {
         </div>
 
         <!-- ── SETTLEMENT TAB ── -->
-        <div v-else-if="activeTab === 'settlement'" class="px-4 py-4 space-y-4">
+        <div v-else-if="activeTab === 'settlement'" class="settlement px-4 py-4">
           <!-- Balance grid -->
           <div>
             <h2 class="font-display text-xs font-semibold text-text-dim tracking-wide mb-2">
               SỐ DƯ MỖI NGƯỜI
             </h2>
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div class="balances grid gap-2">
               <div
                 v-for="m in session.members"
                 :key="m.id"
-                class="border border-border-default bg-bg-surface p-3 flex items-center gap-2.5"
+                class="balance-card border border-border-default bg-bg-surface"
                 :style="{ borderLeftColor: m.color, borderLeftWidth: '3px' }"
               >
                 <!-- Avatar -->
@@ -1197,10 +1343,8 @@ function isPhoto(avatar?: string) {
           </div>
 
           <!-- Transfers -->
-          <div>
-            <h2 class="font-display text-xs font-semibold text-text-dim tracking-wide mb-2">
-              CÁC KHOẢN CẦN CHUYỂN
-            </h2>
+          <div class="pay-list">
+            <h2>Cần chuyển · {{ transfers.length }} khoản</h2>
             <div
               v-if="transfers.length === 0"
               class="border border-border-default bg-bg-surface p-4 text-center"
@@ -1210,75 +1354,25 @@ function isPhoto(avatar?: string) {
               <p class="text-text-dim text-xs mt-0.5">Không cần chuyển tiền</p>
             </div>
             <div v-else class="space-y-2">
-              <div
-                v-for="(t, i) in transfers"
-                :key="i"
-                class="flex items-center gap-2 border border-border-default bg-bg-surface px-3 py-3"
-              >
-                <div
-                  class="size-8 rounded-full overflow-hidden shrink-0 border-2 border-white shadow-sm flex items-center justify-center"
-                  :style="
-                    !isPhoto(memberById(t.from)?.avatar)
-                      ? { backgroundColor: memberById(t.from)?.color }
-                      : {}
-                  "
-                >
-                  <img
-                    v-if="isPhoto(memberById(t.from)?.avatar)"
-                    :src="memberById(t.from)?.avatar"
-                    alt=""
-                    class="size-full object-cover"
-                  />
-                  <span v-else-if="memberById(t.from)?.avatar" class="text-base leading-none">{{
-                    memberById(t.from)?.avatar
-                  }}</span>
-                  <span v-else class="text-xs font-bold text-white">{{
-                    memberById(t.from)?.name.charAt(0)
-                  }}</span>
+              <div v-for="t in transfers" :key="t.from + t.to" class="pay-row">
+                <div>
+                  <strong>{{ memberById(t.from)?.name }} → {{ memberById(t.to)?.name }}</strong
+                  ><b>{{ fmtVND(t.amount) }}</b>
                 </div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span
-                      class="font-display font-semibold text-sm"
-                      :style="{ color: memberById(t.from)?.color }"
-                      >{{ memberById(t.from)?.name }}</span
-                    >
-                    <span class="text-text-dim text-xs">chuyển cho</span>
-                    <span
-                      class="font-display font-semibold text-sm"
-                      :style="{ color: memberById(t.to)?.color }"
-                      >{{ memberById(t.to)?.name }}</span
-                    >
-                  </div>
-                </div>
-                <div
-                  class="size-8 rounded-full overflow-hidden shrink-0 border-2 border-white shadow-sm flex items-center justify-center"
-                  :style="
-                    !isPhoto(memberById(t.to)?.avatar)
-                      ? { backgroundColor: memberById(t.to)?.color }
-                      : {}
-                  "
-                >
-                  <img
-                    v-if="isPhoto(memberById(t.to)?.avatar)"
-                    :src="memberById(t.to)?.avatar"
-                    alt=""
-                    class="size-full object-cover"
-                  />
-                  <span v-else-if="memberById(t.to)?.avatar" class="text-base leading-none">{{
-                    memberById(t.to)?.avatar
-                  }}</span>
-                  <span v-else class="text-xs font-bold text-white">{{
-                    memberById(t.to)?.name.charAt(0)
-                  }}</span>
-                </div>
-                <span class="font-display font-black text-lg text-accent-coral shrink-0 ml-1">{{
-                  fmtVND(t.amount)
-                }}</span>
+                <button @click="markPaid(t)">Đã chuyển</button>
               </div>
             </div>
+            <details v-if="session.payments?.length" class="paid">
+              <summary>Đã chuyển · {{ session.payments.length }} khoản</summary>
+              <div v-for="(t, i) in session.payments" :key="i" class="pay-row">
+                <div>
+                  <strong>{{ memberById(t.from)?.name }} → {{ memberById(t.to)?.name }}</strong
+                  >{{ fmtVND(t.amount) }}
+                </div>
+                <button @click="session.payments.splice(i, 1)">Hoàn tác</button>
+              </div>
+            </details>
           </div>
-
           <!-- QR Upload -->
           <div class="border border-border-default bg-bg-surface p-4">
             <div class="flex items-center justify-between mb-3">
@@ -1599,6 +1693,12 @@ function isPhoto(avatar?: string) {
             </div>
           </div>
         </div>
+        <div v-if="session.payments?.length" class="mt-4">
+          <b>Đã chuyển</b>
+          <p v-for="(t, i) in session.payments" :key="i">
+            {{ memberById(t.from)?.name }} → {{ memberById(t.to)?.name }} · {{ fmtVND(t.amount) }}
+          </p>
+        </div>
         <p class="text-right text-text-dim text-[10px] mt-4 font-display tracking-wide">
           HACHITU · Tính tiền
         </p>
@@ -1706,6 +1806,21 @@ function isPhoto(avatar?: string) {
               <div class="flex items-center justify-between mb-1.5">
                 <label class="text-text-dim text-xs font-display tracking-wide">CHIA CHO AI?</label>
                 <span class="text-text-dim text-xs">{{ expForm.splitAmong.length }} người</span>
+                <button
+                  class="pick-all"
+                  @click="
+                    expForm.splitAmong =
+                      expForm.splitAmong.length === session.members.length
+                        ? []
+                        : session.members.map((m) => m.id)
+                  "
+                >
+                  {{
+                    expForm.splitAmong.length === session.members.length
+                      ? 'Bỏ chọn tất cả'
+                      : 'Chọn tất cả'
+                  }}
+                </button>
               </div>
               <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <button
@@ -1912,3 +2027,175 @@ function isPhoto(avatar?: string) {
     </Teleport>
   </div>
 </template>
+<style scoped>
+.start-bill {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+}
+.bill-shell {
+  background: #f9f7fe;
+  border-inline: 1px solid #e3dcf4;
+}
+.bill-shell > header {
+  gap: 6px;
+  padding: 10px;
+}
+.book-link,
+.pay-row button,
+.pick-all,
+.book-row button,
+.book-sheet header button {
+  min-height: 44px;
+  border-radius: 12px;
+  color: #6338b1;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 11px;
+  background: #f0ebfc;
+}
+.pick-all {
+  background: transparent;
+}
+.settlement {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.balances {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+}
+.balance-card {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 6px 8px;
+  align-items: center;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.balance-card > div:first-child {
+  width: 28px;
+  height: 28px;
+}
+.balance-card > .min-w-0 {
+  display: contents;
+}
+.balance-card p:last-child {
+  grid-column: 1 / -1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pay-list {
+  order: -1;
+}
+.pay-list h2 {
+  font-weight: 700;
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+.pay-row,
+.book-row,
+.book-sheet header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+.pay-row {
+  padding: 10px 12px;
+  border: 1px solid #ded3f3;
+  border-radius: 16px;
+  background: white;
+}
+.pay-row div {
+  display: grid;
+  gap: 3px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.pay-row b {
+  font-size: 19px;
+  color: #623ab2;
+}
+.pay-row button {
+  flex: none;
+}
+.paid {
+  margin-top: 12px;
+}
+.paid summary {
+  font-weight: 600;
+  color: #166a5f;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.book-sheet {
+  width: min(100%, 560px);
+  margin: auto;
+  padding: 0 18px 18px;
+  color: #281b42;
+}
+.book-sheet header {
+  background: white;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-weight: 700;
+}
+.book-sheet p,
+.book-row small {
+  display: block;
+  font-size: 13px;
+  color: #685b79;
+  margin: 7px 0;
+}
+.book-sheet input {
+  border: 1px solid #d4c7ef;
+  padding: 10px;
+  width: 100%;
+  border-radius: 10px;
+}
+.book-sheet .purple {
+  width: 100%;
+  background: #6040b3;
+  color: #fff;
+  min-height: 46px;
+  margin: 10px 0;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.book-sheet button:disabled {
+  opacity: 0.5;
+}
+.book-row {
+  border-bottom: 1px solid #eee;
+}
+.book-row > button:first-child {
+  background: white;
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.book-row span {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-weight: 700;
+}
+@media (min-width: 780px) {
+  .settlement {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .pay-list {
+    grid-row: span 2;
+  }
+}
+</style>
