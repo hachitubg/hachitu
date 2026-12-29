@@ -30,12 +30,28 @@ describe('yard destinations', () => {
     )
     expect(room.find('nav,select,address').exists()).toBe(false)
   })
-  it('opens An and Hachi Note from the first two project slots', () => {
-    const links = shallowMount(ProjectRoom).findAll('.shelf a').slice(0, 2)
-    expect(links.map((link) => [link.get('span').text(), link.attributes('href')])).toEqual([
-      ['01', 'https://an-mam-xanh.t-h-ch-1372.chatgpt.site/'],
-      ['02', 'https://hachitubg.github.io/hachi-note/'],
+  it('opens An, Hachi Note and Phong Linh from the first three project slots', () => {
+    const links = shallowMount(ProjectRoom).findAll('.shelf a').slice(0, 3)
+    expect(
+      links.map((link) => [
+        link.get('.position').text(),
+        link.get('strong').text(),
+        link.attributes('href'),
+      ]),
+    ).toEqual([
+      ['01', 'An · Mầm Xanh', 'https://an-mam-xanh.t-h-ch-1372.chatgpt.site/'],
+      ['02', 'Hachi Note', 'https://hachitubg.github.io/hachi-note/'],
+      ['03', 'Phong Linh', 'https://tuhachiz.github.io/phonglinh/'],
     ])
+  })
+  it('gives each project an illustration and opens the entire entry in a separate tab', () => {
+    const links = mount(ProjectRoom).findAll('.shelf li > a')
+    expect(links).toHaveLength(homepageProjectLinks.length)
+    for (const link of links) {
+      expect(link.get('svg.illustration').attributes('aria-hidden')).toBe('true')
+      expect(link.attributes('target')).toBe('_blank')
+      expect(link.attributes('rel')).toContain('noopener')
+    }
   })
   it('displays a description for every project', () => {
     const room = shallowMount(ProjectRoom)
