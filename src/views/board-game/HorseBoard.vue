@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { colors, track, gate, goal, legalMoves, player, type Match, type Move } from './engine'
 import type { Motion } from './club'
-const props = defineProps<{ m: Match; motion?: Motion; manual: boolean; preview?: number }>()
-defineEmits<{ move: [id: number] }>()
+const props = defineProps<{ m: Match; motion?: Motion; available: boolean }>()
+const emit = defineEmits<{ move: [id: number] }>()
 const hover = ref<number>()
-const moves = computed(() => (props.manual ? legalMoves(props.m) : []))
-const target = computed(
-  () =>
-    moves.value.find((move) => move.id === (props.preview ?? hover.value)) ??
-    (moves.value.length === 1 ? moves.value[0] : undefined),
+watch(
+  () => props.m,
+  () => {
+    hover.value = undefined
+  },
 )
+const moves = computed(() => (props.available ? legalMoves(props.m) : []))
+const preview = computed(() => moves.value.find((move) => move.id === hover.value))
 const team = computed(() => player(props.m).color)
 const seats = computed(() => colors.map((_, i) => props.m.players.find((p) => p.color === i)))
 type Point = { x: number; y: number }
@@ -26,10 +28,10 @@ const circuit = Array.from({ length: 52 }, (_, i) => {
     Math.floor(i / 13),
   )
 })
+const centers = colors.map((_, i) => rotate(180, 180, i))
 function stall(color: number, id: number) {
-  const x = color === 0 || color === 3 ? 180 : 720,
-    y = color < 2 ? 180 : 720
-  return { x: x + (id % 2 ? 65 : -65), y: y + (props.m.quick ? 12 : id < 2 ? -48 : 78) }
+  const { x, y } = centers[color]!
+  return { x: x + (id % 2 ? 67 : -67), y: y + (props.m.quick ? 20 : id < 2 ? -36 : 84) }
 }
 function point(color: number, id: number, n: number): Point {
   if (n < 0 || (props.m.quick && n === goal)) return stall(color, id)
@@ -42,6 +44,9 @@ function path(move: Move) {
     return x + ',' + y
   }).join(' ')
 }
+function style(pt: Point) {
+  return { left: pt.x / 9 + '%', top: pt.y / 9 + '%' }
+}
 const tokens = computed(() =>
   props.m.players.flatMap((p, seat) =>
     p.horses.map((v, id) => {
@@ -53,165 +58,161 @@ const tokens = computed(() =>
         seat,
         color: p.color,
         name: p.name,
-        x: spot.x,
-        y: spot.y,
+        spot,
         step,
         moving,
-        placed: props.m.quick ? step === goal : step >= gate + 3,
+        reverse: spot.y > 450 || (spot.y === 450 && spot.x > 450),
+        home: props.m.quick && step === goal,
         active: seat === props.m.turn && moves.value.some((m) => m.id === id),
       }
     }),
   ),
 )
+const targets = computed(() =>
+  moves.value.flatMap((move, i, all) => {
+    if (all.findIndex((other) => move.dest === other.dest) !== i) return []
+    const spot =
+      move.dest === goal && props.m.quick
+        ? rotate(390, 450, team.value)
+        : point(team.value, move.id, move.dest)
+    const label = move.knock
+      ? 'Đá ngựa'
+      : move.from < 0
+        ? 'Xuất phát'
+        : move.dest > gate
+          ? 'Bậc ' + (move.dest - gate)
+          : 'Tiến ' + (move.dest - move.from) + ' ô'
+    return [{ ...move, spot, label }]
+  }),
+)
+function select(id: number) {
+  emit('move', id)
+}
 </script>
 <template>
-  <div class="track-surface">
-    <svg viewBox="0 0 900 900" aria-hidden="true" class="raceway">
+  <div class="paddock" :style="{ '--team': colors[team]!.main, '--ink': colors[team]!.dark }">
+    <svg class="racetrack" viewBox="0 0 900 900" aria-hidden="true">
       <defs>
-        <linearGradient id="ivory" x2="0" y2="1">
-          <stop stop-color="#fff" />
-          <stop offset="1" stop-color="#ffeac3" />
+        <linearGradient id="tile" x2=".15" y2="1">
+          <stop stop-color="#fffdf6" />
+          <stop offset="1" stop-color="#f9f1dc" />
         </linearGradient>
-        <linearGradient id="gold" x2="0" y2="1">
-          <stop stop-color="#ffffb9" />
-          <stop offset=".55" stop-color="#ffce49" />
-          <stop offset="1" stop-color="#fc9617" />
+        <linearGradient id="well" x2="0" y2="1">
+          <stop stop-color="#d3b98f" />
+          <stop offset=".18" stop-color="#f1e3c5" />
+          <stop offset="1" stop-color="#fff9e8" />
         </linearGradient>
-        <path id="race-star" d="M0-22 6-7 22-6 10 5 14 21 0 12-14 21-10 5-22-6-6-7Z" />
-        <pattern id="racepattern" width="46" height="46" patternUnits="userSpaceOnUse">
-          <path d="M23 0 46 23 23 46 0 23Z" fill="white" opacity=".08" />
-        </pattern>
-        <g v-for="(c, i) of colors" :key="i">
-          <linearGradient :id="'stable' + i" x2=".25" y2="1">
-            <stop :stop-color="c.light" />
-            <stop offset=".37" :stop-color="c.main" />
-            <stop offset="1" :stop-color="c.dark" />
-          </linearGradient>
-          <linearGradient :id="'pony' + i">
-            <stop :stop-color="c.dark" />
-            <stop offset=".23" :stop-color="c.main" />
-            <stop offset=".53" :stop-color="c.light" />
-            <stop offset=".87" :stop-color="c.main" />
-            <stop offset="1" :stop-color="c.dark" />
-          </linearGradient>
-          <g :id="'knight' + i" stroke-linejoin="round">
-            <ellipse cx="50" cy="94" rx="39" ry="7" fill="#4b1b30" opacity=".23" />
-            <path
-              d="M23 75Q29 63 24 50L7 55Q7 48 18 40L3 38Q9 25 24 22L17 16Q36 4 54 12L58 8 67 16Q46 34 43 51L51 73Z"
-              :fill="'url(#stable' + i + ')'"
-              :stroke="c.dark"
-              stroke-width="4"
-            />
-            <path
-              d="M29 74C41 53 21 25 54 14L55 3Q67 4 70 19L91 41Q98 51 86 58Q78 61 64 48Q57 58 73 74Z"
-              :fill="'url(#pony' + i + ')'"
-              :stroke="c.dark"
-              stroke-width="4"
-            />
-            <path
-              d="M36 43Q36 22 55 18M70 23 85 39M16 30 29 25"
-              stroke="white"
-              opacity=".7"
-              fill="none"
-              stroke-width="4"
-              stroke-linecap="round"
-            />
-            <circle cx="68" cy="31" r="6" fill="#fff" />
-            <circle cx="70" cy="32" r="4" fill="#291332" />
-            <circle cx="86" cy="48" r="2.8" :fill="c.dark" />
-            <path
-              d="M24 69Q50 66 76 69L84 87Q84 96 50 96T16 87Z"
-              :fill="'url(#stable' + i + ')'"
-              :stroke="c.dark"
-              stroke-width="4"
-            />
-            <path
-              d="M23 71Q51 68 77 71"
-              stroke="url(#gold)"
-              stroke-width="6"
-              stroke-linecap="round"
-            />
-          </g>
-        </g>
+        <linearGradient id="brass" x2=".65" y2="1">
+          <stop stop-color="#ffffc9" />
+          <stop offset=".53" stop-color="#e8b565" />
+          <stop offset="1" stop-color="#c68836" />
+        </linearGradient>
+        <path id="ticket-star" d="M0-20 6-6 21-5 10 5 13 20 0 12-13 20-10 5-21-5-6-6Z" />
+        <path
+          id="race-arrow"
+          d="M-8-13 6 0-8 13"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="6"
+          fill="none"
+        />
+        <path
+          id="horse-sigil"
+          d="M-65 76Q-26 48-18 5Q-36 8-46 21Q-70 26-78 8L-56-43-56-72-37-60-30-80-14-62Q42-64 70 1L45-9Q72 15 70 50L55 39Q63 72 69 76Z"
+        />
+        <linearGradient v-for="(c, i) of colors" :id="'lacquer' + i" :key="i" x2=".25" y2="1">
+          <stop :stop-color="c.light" />
+          <stop offset=".7" :stop-color="c.main" />
+          <stop offset="1" :stop-color="c.main" />
+        </linearGradient>
       </defs>
       <g v-for="(c, i) of colors" :key="i">
-        <g
-          :transform="
-            'translate(' + (i === 0 || i === 3 ? 180 : 720) + ' ' + (i < 2 ? 180 : 720) + ')'
-          "
-        >
-          <rect x="-165" y="-160" width="330" height="328" rx="54" :fill="c.dark" />
+        <g :transform="'translate(' + centers[i]!.x + ' ' + centers[i]!.y + ')'">
+          <rect x="-173" y="-170" width="346" height="346" rx="50" fill="#fff7df" />
           <rect
-            x="-165"
-            y="-165"
-            width="330"
-            height="322"
-            rx="54"
-            :fill="'url(#stable' + i + ')'"
-            :stroke="team === i ? '#fff9ad' : c.light"
-            :stroke-width="team === i ? 8 : 3"
+            x="-172"
+            y="-173"
+            width="344"
+            height="345"
+            rx="50"
+            :fill="seats[i] ? 'url(#lacquer' + i + ')' : c.tint"
           />
-          <rect x="-158" y="-160" width="316" height="317" rx="49" fill="url(#racepattern)" />
           <rect
-            x="-150"
-            y="-150"
-            width="300"
-            height="292"
-            rx="44"
-            stroke="white"
-            stroke-opacity=".48"
+            x="-160"
+            y="-161"
+            width="320"
+            height="320"
+            rx="40"
             fill="none"
-            stroke-width="3"
+            :stroke="seats[i] ? '#fffbdf' : c.main"
+            stroke-width="2.5"
+            opacity=".64"
           />
-          <template v-if="seats[i]">
-            <rect x="-108" y="-145" width="216" height="39" rx="19" :fill="c.dark" opacity=".75" />
-            <text y="-117" text-anchor="middle" fill="#fff" font-size="23" font-weight="800">
-              {{ seats[i]!.name.slice(0, 12) }}
+          <g v-if="seats[i]" fill="#fffcea" text-anchor="middle" font-size="30" font-weight="700">
+            <text y="-98" :font-size="seats[i]!.name.length > 9 ? 23 : 30">
+              {{ seats[i]!.name }}
             </text>
-            <use
-              v-if="m.quick"
-              href="#race-star"
-              transform="translate(0 110) scale(.76)"
-              fill="url(#gold)"
-            />
-          </template>
-          <g v-else opacity=".32" fill="#fff">
-            <path
-              d="M0-112 92-83V5Q92 66 0 112-92 66-92 5V-83Z"
-              stroke="white"
-              stroke-width="9"
+            <g v-if="m.quick" transform="translate(0 121)" fill="#fffbe3" opacity=".77">
+              <path d="M-45 0H-15 M15 0H45" stroke="currentColor" stroke-width="2" />
+              <path d="M0-7 7 0 0 7-7 0Z" />
+            </g>
+          </g>
+          <g v-else :fill="c.main" opacity=".68">
+            <circle
+              r="107"
               fill="none"
+              :stroke="c.main"
+              stroke-width="2.5"
+              stroke-dasharray="1 9"
+              stroke-linecap="round"
             />
-            <use href="#race-star" transform="translate(0 -10) scale(2.4)" />
+            <circle r="93" fill="none" :stroke="c.main" stroke-width="3" />
+            <g :transform="'scale(' + (i === 1 ? -0.81 : 0.81) + ' .81)'">
+              <use href="#horse-sigil" />
+              <circle cx="-37" cy="-31" r="6" :fill="c.tint" />
+              <path
+                d="M-61 31Q-47 34-33 20L-24 12M-23-55Q25-45 39 35M-47 60Q0 26-6-20"
+                stroke-width="6"
+                stroke-linecap="round"
+                :stroke="c.tint"
+                fill="none"
+              />
+            </g>
           </g>
         </g>
         <g
-          v-for="(_, id) of seats[i]?.horses"
+          v-for="(step, id) in seats[i]?.horses"
           :key="id"
           :transform="'translate(' + stall(i, id).x + ' ' + stall(i, id).y + ')'"
         >
-          <circle cy="3" r="53" :fill="c.light" opacity=".9" />
-          <circle cy="-1" r="53" :fill="c.dark" />
-          <circle cy="4" r="46" :fill="c.tint" />
-          <circle cy="4" r="38" :fill="c.main" opacity=".14" />
+          <circle cy="3" r="55" fill="#fffae4" opacity=".48" />
+          <circle cy="-1" r="55" :fill="c.dark" opacity=".55" />
+          <circle r="49" fill="url(#well)" />
+          <text
+            v-if="step >= 0 && (!m.quick || step !== goal)"
+            text-anchor="middle"
+            y="11"
+            font-weight="600"
+            font-size="31"
+            fill="#ae956d"
+            opacity=".62"
+          >
+            {{ id + 1 }}
+          </text>
         </g>
         <g :transform="'rotate(' + 90 * i + ' 450 450)'">
-          <rect x="59" y="419" width="356" height="62" rx="18" :fill="c.light" opacity=".62" />
-          <g v-for="j of 6" :key="j" :transform="'translate(' + (30 + 60 * j) + ' 450)'">
-            <rect x="-26" y="-23" width="52" height="51" rx="14" :fill="c.dark" />
-            <rect x="-26" y="-26" width="52" height="49" rx="14" :fill="'url(#stable' + i + ')'" />
+          <g v-for="n of 6" :key="n" :transform="'translate(' + (n * 60 + 30) + ' 450)'">
+            <rect x="-28" y="-25" width="56" height="54" rx="11" :fill="c.dark" />
+            <rect x="-28" y="-28" width="56" height="54" rx="11" :fill="c.main" />
             <text
-              text-anchor="middle"
               :transform="'rotate(' + -90 * i + ')'"
-              y="9"
-              fill="white"
-              :stroke="c.dark"
-              stroke-width="2"
-              paint-order="stroke"
-              font-size="27"
-              font-weight="800"
+              text-anchor="middle"
+              font-size="26"
+              font-weight="700"
+              y="8"
+              fill="#fffdf0"
             >
-              {{ j }}
+              {{ n }}
             </text>
           </g>
         </g>
@@ -221,172 +222,221 @@ const tokens = computed(() =>
         :key="k"
         :transform="'translate(' + cell.x + ' ' + cell.y + ')'"
       >
-        <circle r="26" cy="2" fill="#c38446" />
-        <circle
-          r="26"
-          cy="-1"
-          :fill="k % 13 === 0 ? 'url(#stable' + k / 13 + ')' : 'url(#ivory)'"
-          stroke="#e6b675"
-          stroke-width="2.5"
-        />
-        <circle
-          v-if="k % 13 !== 0 && k % 13 !== 12"
-          cy="-1"
-          r="19"
-          fill="none"
-          stroke="#d6a46c"
-          opacity=".45"
-          stroke-width="2.5"
+        <rect x="-28" y="-25" width="56" height="54" rx="11" fill="#ae8f68" />
+        <rect
+          x="-28"
+          y="-28"
+          width="56"
+          height="54"
+          rx="11"
+          :fill="k % 13 === 0 ? colors[k / 13]!.main : 'url(#tile)'"
         />
         <use
-          v-else-if="k % 13 === 0"
-          href="#race-star"
-          transform="translate(0 -3) scale(.78)"
-          fill="white"
+          v-if="k % 13 === 0"
+          href="#ticket-star"
+          transform="translate(0 -2) scale(.83)"
+          fill="#fffbec"
         />
-        <path
-          v-else
+        <use
+          v-else-if="k % 13 === 12"
+          href="#race-arrow"
           :transform="'rotate(' + 90 * (Math.floor(k / 13) + 1) + ')'"
-          d="M-10-15 9-1-10 13"
-          stroke-width="8"
-          fill="none"
           :stroke="colors[(Math.floor(k / 13) + 1) % 4]!.main"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+        />
+        <use
+          v-else-if="k % 13 === 3 || k % 13 === 8"
+          href="#race-arrow"
+          :transform="
+            'rotate(' + (90 * Math.floor(k / 13) - (k % 13 === 8 ? 90 : 0)) + ') scale(.67)'
+          "
+          stroke="#c8b99d"
         />
       </g>
-      <circle cx="450" cy="450" r="31" fill="#b0641a" />
-      <circle cx="450" cy="447" r="30" fill="url(#gold)" />
-      <use href="#race-star" fill="white" transform="translate(450 444) scale(.94)" />
-      <g v-if="target" pointer-events="none">
-        <polyline
-          :points="path(target)"
-          fill="none"
-          stroke="#302467"
-          stroke-linecap="round"
-          stroke-dasharray="3 14"
-          stroke-width="8"
-        />
-        <circle
-          :cx="point(team, target.id, target.dest).x"
-          :cy="point(team, target.id, target.dest).y"
-          r="28"
-          fill="none"
-          stroke-width="7"
-          :stroke="target.knock ? '#f32052' : '#31296c'"
-          class="target-marker"
-        />
+      <g transform="translate(450 450)">
+        <circle r="28" fill="#895638" />
+        <circle cy="-2" r="27" fill="url(#brass)" />
+        <path d="M0-23 5-7 21-2 5 3 0 19-5 3-21-2-5-7Z" fill="#fff8cd" />
       </g>
+      <polyline
+        v-if="preview"
+        :points="path(preview)"
+        :stroke="colors[team]!.dark"
+        stroke-dasharray="2 13"
+        stroke-width="7"
+        stroke-linecap="round"
+        fill="none"
+      />
     </svg>
     <button
-      v-for="t in tokens"
+      v-for="t of tokens"
       :key="t.seat + '-' + t.id"
-      class="knight-token"
+      class="steed"
       :class="{
-        home: t.step < 0 || (m.quick && t.placed),
-        active: t.active,
-        leaping: t.moving,
-        focused: t.active && target?.id === t.id,
+        selectable: t.active,
+        selected: t.active && preview?.id === t.id,
+        hop: t.moving,
+        stable: t.step < 0 || t.home,
       }"
+      :style="style(t.spot)"
       :disabled="!t.active"
-      :style="{ left: t.x / 9 + '%', top: t.y / 9 + '%', '--team': colors[t.color]!.dark }"
       :aria-label="t.name + ' · Ngựa ' + (t.id + 1)"
+      @focus="hover = t.id"
+      @blur="hover = undefined"
+      @pointerenter="hover = t.id"
+      @pointerleave="hover = undefined"
+      @click="select(t.id)"
+    >
+      <span class="pony" :class="'pony-' + t.color" :style="{ '--dir': t.reverse ? -1 : 1 }" />
+      <b v-if="t.active || t.home">{{ t.home ? '✓' : t.id + 1 }}</b>
+    </button>
+    <button
+      v-for="t in targets"
+      :key="t.id"
+      class="landing"
+      :class="{ take: t.knock, picked: preview?.dest === t.dest }"
+      :style="style(t.spot)"
+      :aria-label="'Ngựa ' + (t.id + 1) + ' · ' + t.label"
+      :title="t.label"
       @pointerenter="hover = t.id"
       @pointerleave="hover = undefined"
       @focus="hover = t.id"
       @blur="hover = undefined"
-      @click="$emit('move', t.id)"
+      @click="select(t.id)"
     >
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <use :href="'#knight' + t.color" />
-        <circle
-          cx="50"
-          cy="82"
-          r="19"
-          :fill="t.placed ? '#ffdf64' : '#fffded'"
-          stroke="var(--team)"
-          stroke-width="3"
-        />
-        <text
-          x="50"
-          y="94"
-          text-anchor="middle"
-          font-weight="900"
-          font-size="33"
-          fill="var(--team)"
-        >
-          {{ t.placed && m.quick ? '✓' : t.id + 1 }}
-        </text>
-      </svg>
+      <span v-if="t.knock">Đá</span>
     </button>
   </div>
 </template>
 <style scoped>
-.track-surface,
-.raceway {
+.paddock,
+.racetrack {
+  position: relative;
   width: 100%;
   height: 100%;
-  position: relative;
 }
-.knight-token {
+.paddock {
+  container-type: inline-size;
+}
+.steed,
+.landing {
   position: absolute;
-  width: 7.6%;
+  transform: translate(-50%, -50%);
+  width: 6.4%;
   aspect-ratio: 1;
-  transform: translate(-50%, -71%);
+  isolation: isolate;
+  z-index: 2;
+}
+.steed {
   transition:
     left var(--step) linear,
-    top var(--step) linear,
-    width 0.16s;
-  z-index: 2;
-  overflow: visible;
+    top var(--step) linear;
+  cursor: default;
+  border-radius: 50%;
 }
-.knight-token.home {
-  width: 10.4%;
-  transform: translate(-50%, -56%);
+.steed.stable {
+  width: 11.5%;
 }
-.knight-token svg {
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 3px 2px #3a153548);
-  transition: transform 0.16s;
-}
-.knight-token.active,
-.knight-token.leaping {
-  z-index: 4;
-}
-.knight-token.active:before {
+.steed::before {
   content: '';
   position: absolute;
-  bottom: -6%;
-  left: 1%;
-  width: 98%;
-  aspect-ratio: 1;
+  inset: 28% 0 1%;
   border-radius: 50%;
-  background: #fff590;
-  box-shadow:
-    0 0 0 3px #fff,
-    0 0 0 6px #fcb424,
-    0 0 26px 10px #ffe34a;
-  animation: horse-pulse 1.2s ease-in-out infinite;
+  background: #38170052;
+  transform: translate(8%, 2%);
+  filter: blur(0.36cqw);
 }
-.knight-token.focused svg,
-.knight-token.active:hover svg {
-  transform: translateY(-9%) scale(1.1);
+.steed .pony {
+  position: absolute;
+  inset: -50% -16% 18%;
+  transform: scaleX(var(--dir));
+  transition: translate 0.16s;
+  filter: drop-shadow(0.18cqw 0.36cqw 0.15cqw #42240a47);
 }
-.knight-token.leaping svg {
-  animation: horse-hop var(--step) ease-in-out infinite;
+.steed.stable .pony {
+  inset: -28% -12% 4%;
 }
-.target-marker {
-  animation: horse-pulse 0.7s ease infinite;
+.steed.selectable {
+  cursor: pointer;
+  z-index: 5;
 }
-@keyframes horse-hop {
+.steed.selectable:before {
+  inset: -5%;
+  transform: none;
+  border: 0.4cqw solid var(--ink);
+  background: #fff0ba;
+  box-shadow: 0 0 0 0.25cqw #fff8d4;
+  filter: none;
+}
+.steed b {
+  position: absolute;
+  right: -15%;
+  bottom: -13%;
+  width: 54%;
+  aspect-ratio: 1;
+  background: var(--ink);
+  color: #fff;
+  border: 0.28cqw solid #fffdec;
+  font-size: 2.05cqw;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  border-radius: 50%;
+}
+.steed.stable b {
+  width: 34%;
+  right: 0;
+  bottom: -4%;
+}
+.steed.selected .pony {
+  translate: 0 -13%;
+}
+.steed.hop {
+  z-index: 8;
+}
+.steed.hop .pony {
+  animation: jump var(--step) ease-in-out infinite;
+}
+.landing {
+  width: 6.1%;
+  background: #fff6d077;
+  border: 0.37cqw dashed var(--ink);
+  border-radius: 50%;
+  z-index: 4;
+}
+.landing:after {
+  content: '';
+  position: absolute;
+  inset: 27%;
+  background: var(--team);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.22cqw #fff;
+}
+.landing.picked {
+  background: #ffe7a7;
+  border-style: solid;
+  box-shadow: 0 0 0 0.32cqw #fff;
+}
+.landing.take {
+  background: transparent;
+  border-color: #a22320;
+}
+.landing.take:after {
+  display: none;
+}
+.landing.take span {
+  position: absolute;
+  top: -85%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #a22320;
+  color: white;
+  font-size: 1.7cqw;
+  border-radius: 10px;
+  padding: 0.2cqw 1cqw;
+}
+@keyframes jump {
   50% {
-    transform: translateY(-16%) rotate(-5deg);
-  }
-}
-@keyframes horse-pulse {
-  50% {
-    opacity: 0.54;
+    translate: 0 -20%;
   }
 }
 </style>

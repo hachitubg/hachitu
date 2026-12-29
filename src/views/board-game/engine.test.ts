@@ -38,6 +38,14 @@ function seeded(seed: number) {
   }
 }
 describe('Đường đua', () => {
+  it('có hai lựa chọn ngay lượt đầu mọi ván nhanh', () => {
+    for (let count = 2; count <= 4; count++)
+      for (let face = 1; face <= 6; face++) {
+        const m = table('horse', true, count)
+        roll(m, face)
+        expect(legalMoves(m)).toHaveLength(2)
+      }
+  })
   it('xuất ngựa, đá và không đi xuyên qua quân khác', () => {
     const m = table('horse')
     player(m).horses = [3, -1]
@@ -78,6 +86,35 @@ describe('Đường đua', () => {
   })
 })
 describe('Vịnh Hachi', () => {
+  it('hai người có thể trả giá qua lại nhưng không tự hạ giá khi không có người mua', () => {
+    const m = table('city')
+    roll(m, 1)
+    apply(m, { type: 'skip' })
+    apply(m, { type: 'bid' })
+    expect(actor(m)).toBe(0)
+    apply(m, { type: 'bid' })
+    apply(m, { type: 'pass' })
+    expect(m.lots[2]!.owner).toBe(0)
+    expect(m.players[0]!.money).toBe(1560 - 147)
+    const b = table('city')
+    roll(b, 1)
+    apply(b, { type: 'skip' })
+    apply(b, { type: 'pass' })
+    expect(b.phase).toBe('roll')
+    expect(b.lots[2]!.owner).toBe(-1)
+  })
+  it('tiền thuê dự kiến khớp khi mua đủ cặp và xây nhà', () => {
+    const m = table('city')
+    m.lots[1]!.owner = 0
+    roll(m, 1)
+    const projected = rent(m, 2, 0, 0)
+    apply(m, { type: 'buy' })
+    expect(rent(m, 2)).toBe(projected)
+    m.turn = 0
+    const upgraded = rent(m, 2, 1)
+    apply(m, { type: 'build', id: 2 })
+    expect(rent(m, 2)).toBe(upgraded)
+  })
   it('nhận thưởng qua cảng và tung đôi, nâng một lần, thưởng cặp', () => {
     const m = table('city')
     player(m).pos = 26
@@ -103,6 +140,8 @@ describe('Vịnh Hachi', () => {
     apply(m, { type: 'bid' })
     expect(actor(m)).toBe(2)
     apply(m, { type: 'bid' })
+    expect(actor(m)).toBe(0)
+    apply(m, { type: 'pass' })
     expect(actor(m)).toBe(1)
     apply(m, { type: 'pass' })
     expect(m.lots[2]!.owner).toBe(2)

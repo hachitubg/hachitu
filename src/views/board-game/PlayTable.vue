@@ -12,34 +12,36 @@ import {
   gate,
   goal,
   inventory,
-  legalMoves,
+  maxRound,
   nextBid,
+  partner,
   player,
   rent,
   value,
-  faces,
   type Match,
-  type Move,
 } from './engine'
 const props = defineProps<{ m: Match; club: ReturnType<typeof useClub> }>()
 defineEmits<{ inspect: [id: number] }>()
-const { mover, manual, busy, decider, panel, dice, rolling, motion, act } = props.club
+const { mover, manual, busy, decider, panel, dice, rolling, motion, act, primary, forced } =
+  props.club
 const city = computed(() => props.m.mode === 'city')
-const active = computed(() => mover.value!)
 const current = computed(() => player(props.m))
 const place = computed(() => coast[current.value.pos]!)
-const moves = computed(() => legalMoves(props.m))
 const holding = computed(() => inventory(props.m, decider.value))
-const preview = ref<number>()
+const canRoll = computed(() => manual.value && props.m.phase === 'roll')
+const deal = computed(() => ['offer', 'auction'].includes(props.m.phase))
+const bid = computed(() => props.m.phase === 'auction')
+const cost = computed(() => (bid.value ? nextBid(props.m) : place.value.price))
+const pair = computed(() => props.m.lots[partner(current.value.pos)]?.owner === decider.value)
 const rewards = ref<string[]>([])
 const transition = ref(0)
 watch(
   () => props.m,
   (now, last) => {
-    preview.value = undefined
     transition.value++
     rewards.value = now.players.map((p, i) => {
-      const before = last.players[i]!
+      const before = last.players[i]
+      if (!before || !now.dice.length) return ''
       if (city.value) {
         const delta = p.money - before.money
         return delta ? (delta > 0 ? '+' : '') + coin(delta) + ' xu' : ''
@@ -51,51 +53,68 @@ watch(
     })
   },
 )
-function describe(move: Move) {
-  if (move.knock) return 'Đá ngựa · ' + props.m.players[move.knock.seat]!.name
-  if (move.from < 0) return 'Xuất phát'
-  if (move.dest === goal) return 'Về đích!'
-  if (move.dest > gate) return 'Lên bậc ' + (move.dest - gate)
-  if (move.dest === gate) return 'Tới cửa chuồng'
-  return 'Tiến ' + faces(props.m) + ' ô'
-}
 const headline = computed(() => {
-  if (props.m.phase === 'done') return 'Kết thúc ván'
-  if (rolling.value) return 'Đang tung…'
-  if (busy.value) return 'Đang di chuyển…'
-  if (props.m.phase === 'auction') return 'Đấu giá'
-  if (active.value.bot) return active.value.name + ' đang chơi'
-  if (props.m.phase === 'debt') return 'Cần trả nợ'
-  if (props.m.phase === 'offer') return 'Đất chưa có chủ'
-  if (props.m.phase === 'move') return 'Chọn ngựa'
-  return active.value.name === 'Bạn' ? 'Đến lượt bạn' : 'Lượt của ' + active.value.name
-})
-const info = computed(() => {
   const m = props.m
-  if (m.phase === 'auction')
-    return m.sale?.leader === -1
-      ? 'Phiên đấu giá mới'
-      : m.players[m.sale!.leader]!.name + ' đang dẫn với ' + coin(m.sale!.bid) + ' xu'
-  if (m.phase === 'offer') return 'Tiền thuê ' + rent(m, current.value.pos) + ' xu mỗi lần'
-  if (m.phase === 'debt') return 'Bán đất để trả ' + coin(m.debt!.amount) + ' xu.'
-  if (active.value.bot) return 'Máy đang tính nước đi…'
-  if (m.phase === 'move')
-    return moves.value.length === 1
-      ? 'Chọn ngựa đang phát sáng.'
-      : 'Chọn ngựa sáng trên bàn hoặc bên dưới.'
+  if (m.phase === 'done') return 'Kết thúc ván'
+  if (mover.value.bot) return mover.value.name + ' đang chơi'
+  if (rolling.value) return 'Đang tung…'
+  if (busy.value || forced.value) return 'Đang đi…'
+  if (m.phase === 'auction') return 'Đấu giá'
+  if (m.phase === 'debt') return 'Trả nợ'
+  if (m.phase === 'offer') return place.value.name
+  if (m.phase === 'move') return 'Chọn ngựa'
+  return mover.value.name === 'Bạn' ? 'Lượt của bạn' : 'Lượt của ' + mover.value.name
+})
+const prompt = computed(() => {
+  const m = props.m
+  if (busy.value || forced.value || mover.value.bot) return ''
+  if (m.phase === 'debt') return 'Còn thiếu ' + coin(m.debt!.amount - current.value.money) + ' xu.'
+  if (m.phase === 'move') return 'Chọn ngựa có số hoặc ô có chấm.'
+  if (m.phase === 'auction') {
+    const sale = m.sale!
+    return (
+      place.value.name +
+      ' · ' +
+      (sale.leader === -1
+        ? 'Giá gốc ' + place.value.price + ' xu'
+        : m.players[sale.leader]!.name + ' trả ' + sale.bid + ' xu')
+    )
+  }
+  if (m.phase === 'offer')
+    return (
+      'Thuê ' +
+      rent(m, current.value.pos, 0, m.turn) +
+      ' xu' +
+      (pair.value ? ' · Đủ cặp +50%' : ' · Cặp ' + coast[partner(current.value.pos)]!.name)
+    )
   if (city.value)
     return holding.value.length && !m.built
-      ? 'Có thể nâng cấp đất trước khi tung.'
-      : 'Tung hai xúc xắc để di chuyển.'
-  if (active.value.horses.every((v) => v < 0 || v === goal)) return 'Tung 1 hoặc 6 để xuất ngựa.'
-  return 'Tung 1 hoặc 6 được thêm lượt.'
+      ? 'Chọn đất của bạn để xây trước khi tung.'
+      : 'Dẫn đầu tổng tài sản để thắng.'
+  if (mover.value.horses.every((n) => n < 0 || n === goal)) return 'Tung 1 hoặc 6 để xuất ngựa.'
+  if (!m.quick && mover.value.horses.some((h) => h >= gate && h < goal))
+    return 'Tung đúng số bậc để vào chuồng.'
+  return m.quick ? 'Đưa cả hai ngựa về bậc 6.' : 'Đưa ngựa về các bậc 3, 4, 5 và 6.'
 })
 </script>
 <template>
   <div class="club-table">
-    <aside class="club-left">
-      <section class="glass roster">
-        <h3><Icon icon="lucide:users" /> Người chơi</h3>
+    <div class="playing-board" :class="{ harbor: city }">
+      <CityBoard v-if="city" :m="m" :motion="motion" @inspect="$emit('inspect', $event)" />
+      <HorseBoard
+        v-else
+        :m="m"
+        :motion="motion"
+        :available="manual"
+        @move="act({ type: 'move', id: $event })"
+      />
+    </div>
+    <div class="turn-side">
+      <section class="roster" aria-label="Điểm hiện tại">
+        <div class="roster-label">
+          <span>Vòng {{ m.round }} / {{ maxRound(m) }}</span
+          ><span>{{ m.quick ? 'Ván nhanh' : city ? 'Ván dài' : 'Truyền thống' }}</span>
+        </div>
         <div
           v-for="(p, i) of m.players"
           :key="i"
@@ -116,126 +135,84 @@ const info = computed(() => {
           >
             {{ rewards[i] }}
           </div>
-          <div class="seat-medal">{{ i + 1 }}</div>
+          <span v-if="!city" class="pony" :class="'pony-' + p.color" />
+          <span v-else class="player-disc">{{ i + 1 }}</span>
           <div class="player-meta">
-            <strong
-              >{{ p.name }} <Icon v-if="p.bot" icon="lucide:bot" /><i v-if="i === decider"
-            /></strong>
-            <span v-if="p.out">Phá sản</span>
-            <template v-else-if="city">
-              <span class="cash"
-                >{{ coin(p.money) }} xu <small>· {{ inventory(m, i).length }} đất</small></span
-              >
-              <small class="worth">Tài sản {{ coin(value(m, i)) }}</small>
-            </template>
-            <template v-else>
-              <span
-                ><Icon icon="lucide:flag" /> {{ finished(m, p) }}/{{ p.horses.length }}
-                <small>· Đá {{ p.captures }} lần</small></span
-              >
-              <div class="race-progress">
-                <i v-for="(v, j) of p.horses" :key="j"
-                  ><b :style="{ width: ((v + 1) / (goal + 1)) * 100 + '%' }"
-                /></i>
-              </div>
-            </template>
+            <strong>{{ p.name }} <Icon v-if="p.bot" icon="lucide:bot" /></strong>
+            <small v-if="city && !p.out">Tài sản {{ coin(value(m, i)) }}</small>
           </div>
+          <span v-if="p.out">Phá sản</span>
+          <span v-else-if="city" class="cash">{{ coin(p.money) }} <small>xu</small></span>
+          <span v-else class="arrived"
+            ><Icon icon="lucide:flag" />{{ finished(m, p) }} / {{ p.horses.length }}</span
+          >
         </div>
       </section>
-      <button class="glass turn-log" @click="panel = 'history'">
-        <span><Icon icon="lucide:history" /> Nhật ký <Icon icon="lucide:chevron-right" /></span>
-        <small v-for="(line, i) of m.log.slice(0, 3)" :key="i">{{ line }}</small>
-      </button>
-    </aside>
-    <div class="playing-board" :class="{ harbor: city }">
-      <CityBoard v-if="city" :m="m" :motion="motion" @inspect="$emit('inspect', $event)" />
-      <HorseBoard
-        v-else
-        :m="m"
-        :motion="motion"
-        :manual="manual"
-        :preview="preview"
-        @move="act({ type: 'move', id: $event })"
-      />
-    </div>
-    <aside class="club-right">
-      <section class="turn-box glass" :style="{ '--team': colors[active.color]!.main }">
-        <div class="turn-top">
-          <div class="turn-name">
-            <span>{{ active.name }} <Icon v-if="active.bot" icon="lucide:bot" /></span>
-            <h2>{{ headline }}</h2>
-          </div>
-          <DiceTray :values="dice" :count="city ? 2 : 1" :rolling="rolling" />
+      <section class="decision">
+        <div class="turn-title" role="status">
+          <h1>{{ headline }}</h1>
+          <p v-if="prompt">{{ prompt }}</p>
         </div>
-        <div class="turn-choices">
-          <b v-if="m.phase === 'offer' || m.phase === 'auction'" class="offer-name"
-            >{{ place.name }} · {{ place.price }} xu</b
-          >
-          <p v-if="!busy">{{ info }}</p>
+        <button
+          :disabled="!canRoll"
+          class="toss"
+          :title="canRoll ? 'Tung xúc xắc' : ''"
+          :aria-label="
+            canRoll ? 'Tung bằng xúc xắc' : rolling ? 'Đang tung' : 'Xúc xắc ' + dice.join(' và ')
+          "
+          @click="primary"
+        >
+          <DiceTray :values="dice" :count="city ? 2 : 1" :rolling="rolling" />
+        </button>
+        <div class="turn-controls">
           <template v-if="manual">
             <template v-if="m.phase === 'roll'">
-              <button class="gloss roll-btn" @click="act({ type: 'roll' })">
-                <Icon icon="lucide:dices" /> Tung xúc xắc
+              <button class="roll-btn gloss" @click="primary">Tung xúc xắc<kbd>Space</kbd></button>
+              <button v-if="city && holding.length" class="mini-action" @click="panel = 'manage'">
+                Quản lý {{ holding.length }} ô đất
               </button>
-              <button v-if="city && holding.length" class="sub-act" @click="panel = 'manage'">
-                <Icon icon="lucide:building-2" />Quản lý {{ holding.length }} ô đất
-              </button>
-              <div v-else class="key-help"><kbd>Space</kbd> để tung</div>
             </template>
-            <template v-else-if="m.phase === 'move'">
+            <template v-else-if="deal">
               <button
-                v-for="move in moves"
-                :key="move.id"
-                class="horse-pick"
-                :class="{ capture: move.knock }"
-                @pointerenter="preview = move.id"
-                @pointerleave="preview = undefined"
-                @focus="preview = move.id"
-                @blur="preview = undefined"
-                @click="act({ type: 'move', id: move.id })"
+                class="gloss purchase"
+                :disabled="current.money < cost && !bid"
+                @click="act({ type: bid ? 'bid' : 'buy' })"
               >
-                <kbd>{{ move.id + 1 }}</kbd
-                ><span
-                  >Ngựa {{ move.id + 1 }}<small>{{ describe(move) }}</small></span
-                ><Icon icon="lucide:chevron-right" />
+                {{
+                  current.money < cost && !bid
+                    ? 'Không đủ xu'
+                    : (bid ? 'Trả ' : 'Mua · ') + cost + ' xu'
+                }}
               </button>
-            </template>
-            <template v-else-if="m.phase === 'offer'">
-              <button
-                class="gloss"
-                :disabled="current.money < place.price"
-                @click="act({ type: 'buy' })"
-              >
-                {{ current.money < place.price ? 'Không đủ xu' : 'Mua · ' + place.price + ' xu' }}
+              <button class="mini-action decline" @click="act({ type: bid ? 'pass' : 'skip' })">
+                {{ bid ? 'Bỏ qua' : 'Đưa ra đấu giá' }}
               </button>
-              <button class="sub-act" @click="act({ type: 'skip' })">Nhường đấu giá</button>
-            </template>
-            <template v-else-if="m.phase === 'auction'">
-              <button class="gloss" @click="act({ type: 'bid' })">
-                <Icon icon="lucide:gavel" /> Trả {{ nextBid(m) }} xu
-              </button>
-              <button class="sub-act" @click="act({ type: 'pass' })">Bỏ qua</button>
             </template>
             <button v-else-if="m.phase === 'debt'" class="gloss" @click="panel = 'manage'">
               Chọn đất để bán
             </button>
+            <div v-else-if="m.phase === 'move'" class="choice-caption">
+              <Icon icon="lucide:arrow-left" /><span>{{
+                dice[0] === 1 || dice[0] === 6 ? 'Đi xong được tung tiếp' : 'Tiến ' + dice[0] + ' ô'
+              }}</span>
+            </div>
           </template>
-          <div v-else class="club-thinking"><i /><i /><i /></div>
+          <div v-else class="turn-preview">
+            {{
+              motion && city
+                ? coast[motion.step]!.name
+                : forced
+                  ? 'Tự đi nước duy nhất'
+                  : !rolling && dice.length
+                    ? 'Tung được ' + dice.reduce((a, b) => a + b, 0)
+                    : ''
+            }}
+          </div>
         </div>
       </section>
-      <button class="mobile-log glass" @click="panel = 'history'">
-        <Icon icon="lucide:history" /> {{ m.log[0] }}
+      <button class="turn-log" aria-label="Xem nhật ký ván này" @click="panel = 'history'">
+        <Icon icon="lucide:history" /><span :key="m.log[0]">{{ m.log[0] }}</span>
       </button>
-      <div class="goal-note glass">
-        <Icon icon="lucide:trophy" /><span>{{
-          city
-            ? 'Dẫn đầu tổng tài sản khi hết vòng hoặc trụ lại cuối cùng.'
-            : m.quick
-              ? 'Đưa cả hai ngựa về đúng bậc 6 trước đối thủ.'
-              : 'Đưa bốn ngựa lên các bậc 3, 4, 5 và 6.'
-        }}</span>
-      </div>
-    </aside>
-    <div class="sr-only" role="status">{{ m.log[0] }} {{ headline }}. {{ info }}</div>
+    </div>
   </div>
 </template>

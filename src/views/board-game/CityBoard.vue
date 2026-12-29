@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import HachiBay from './HachiBay.vue'
+import { computed, ref } from 'vue'
 import { Icon } from '@iconify/vue'
 import { coast, colors, districts, player, rent, type Match, type Place } from './engine'
 import type { Motion } from './club'
 const props = defineProps<{ m: Match; motion?: Motion }>()
-defineEmits<{ inspect: [id: number] }>()
+const emit = defineEmits<{ inspect: [id: number] }>()
 const icons: Record<Place['kind'], string> = {
   port: 'flag',
   market: 'shopping-bag',
@@ -18,6 +19,11 @@ const cells = coast.map((_, i) => ({
   x: i < 7 ? 0 : i < 14 ? i - 7 : i < 21 ? 7 : 28 - i,
   y: i < 7 ? 7 - i : i < 14 ? 0 : i < 21 ? i - 14 : 7,
 }))
+const hover = ref<number>()
+function inspect(i: number) {
+  hover.value = undefined
+  emit('inspect', i)
+}
 const current = computed(() => props.motion?.step ?? player(props.m).pos)
 const owner = (i: number) => props.m.players[props.m.lots[i]!.owner]
 const tokens = computed(() => {
@@ -32,13 +38,19 @@ const tokens = computed(() => {
     const count = positions.filter((x) => x === pos).length
     const index = positions.slice(0, id).filter((x) => x === pos).length
     const shift = (index - (count - 1) / 2) * (count === 4 ? 2.8 : 3.3)
+    // Park pawns on the inside edge, leaving town names and prices legible.
+    const across = cell.y === 0 || cell.y === 7
+    const corner = cell.x === 0 || cell.x === 7
+    const row = corner ? (cell.y === 0 ? 5.7 : 91.3) : cell.y === 0 ? 15.65 : 87.35
+    const x = across ? cell.x * 12.5 + 6.25 + shift : cell.x === 0 ? 12.95 : 87.05
+    const y = across ? row - (index % 2) * 0.7 : cell.y * 12.5 + 7.3 + shift
     return [
       {
         id,
         name: p.name,
         number: id + 1,
-        x: cell.x * 12.5 + 6.25 + shift,
-        y: cell.y * 12.5 + 10.8 - (index % 2) * 1.4,
+        x,
+        y,
         c,
       },
     ]
@@ -48,33 +60,22 @@ const tokens = computed(() => {
 <template>
   <div class="coastal">
     <div class="bay">
-      <img src="/board-game/capital.webp" alt="" />
-      <i
-        v-for="i of 12"
-        :key="i"
-        class="club-star"
-        :style="{
-          left: ((i * 37) % 91) + 4 + '%',
-          top: ((i * 43) % 84) + 7 + '%',
-          animationDelay: i * 0.37 + 's',
-        }"
-      />
-      <span><Icon icon="lucide:ship" /> Vịnh Hachi</span>
-      <div :key="current" class="landed">
-        <Icon :icon="'lucide:' + icons[coast[current]!.kind]" />{{ coast[current]!.name
-        }}<small v-if="coast[current]!.price"
-          >{{
-            owner(current) ? 'Thuê ' + rent(m, current) : 'Mua ' + coast[current]!.price
-          }}
-          xu</small
-        >
+      <HachiBay />
+      <div v-if="hover !== undefined && !motion" class="preview-lot">
+        <strong>{{ coast[hover]!.name }}</strong>
+        <span v-if="coast[hover]!.price">{{
+          owner(hover)
+            ? owner(hover)!.name + ' · Thuê ' + rent(m, hover) + ' xu'
+            : 'Mua ' + coast[hover]!.price + ' · Thuê ' + rent(m, hover) + ' xu'
+        }}</span>
+        <span v-else>Chọn ô để xem quy tắc</span>
       </div>
     </div>
     <button
       v-for="(cell, i) in cells"
       :key="i"
       class="coast-tile"
-      :class="[coast[i]!.kind, { owned: !!owner(i), here: i === current }]"
+      :class="[coast[i]!.kind, { here: i === current, owned: !!owner(i) }]"
       :style="{
         left: cell.x * 12.5 + '%',
         top: cell.y * 12.5 + '%',
@@ -82,12 +83,16 @@ const tokens = computed(() => {
         '--owner': colors[owner(i)?.color ?? 0]!.main,
       }"
       :aria-label="coast[i]!.name + (owner(i) ? ' · ' + owner(i)!.name : '')"
-      @click="$emit('inspect', i)"
+      @pointerenter="hover = $event.pointerType === 'mouse' ? i : undefined"
+      @pointerleave="hover = undefined"
+      @focus="hover = ($event.target as HTMLElement)?.matches(':focus-visible') ? i : undefined"
+      @blur="hover = undefined"
+      @click="inspect(i)"
     >
       <template v-if="coast[i]!.price">
         <i><b v-for="j of m.lots[i]!.level" :key="j" /></i>
         <strong>{{ coast[i]!.name }}</strong>
-        <span>{{ owner(i) ? '⌂ ' : '' }}{{ owner(i) ? rent(m, i) : coast[i]!.price }}</span>
+        <span>{{ owner(i) ? rent(m, i) : coast[i]!.price }}</span>
         <em v-if="owner(i)">{{ m.lots[i]!.owner + 1 }}</em>
       </template>
       <template v-else>
@@ -118,70 +123,44 @@ const tokens = computed(() => {
   container-type: inline-size;
   width: 100%;
   height: 100%;
-  border-radius: 3%;
-  background: #dca353;
+  border-radius: 2%;
+  background: #cfbc9a;
 }
 .bay {
   position: absolute;
-  inset: 12.8%;
+  inset: 12.75%;
   overflow: hidden;
-  border-radius: 2.5%;
-  border: 0.62cqw solid #9d5d27;
-  background: #199aa5;
-  box-shadow: 0 0 0 0.25cqw #fff4b4;
+  border-radius: 1.45cqw;
   isolation: isolate;
-  pointer-events: none;
-}
-.bay img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 51% 50%;
 }
 .bay:after {
   content: '';
   position: absolute;
   inset: 0;
-  box-shadow: inset 0 0 3cqw #4b191d9c;
-  background: linear-gradient(180deg, transparent 55%, #1036628c);
-  z-index: 1;
+  box-shadow:
+    inset 0 0 1.6cqw #1b413847,
+    inset 0 0 0 0.25cqw #243d3240;
+  border-radius: inherit;
 }
-.bay span,
-.landed {
+.preview-lot {
   position: absolute;
-  z-index: 2;
+  bottom: 5%;
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 1.2cqw;
+  background: #fffaf0;
+  color: #193d36;
+  min-width: 53%;
+  max-width: 94%;
+  text-align: center;
+  padding: 1.2cqw 3.5cqw;
+  box-shadow: 0 3px 10px #16352a48;
+  border-radius: 1.4cqw;
   white-space: nowrap;
-  font-weight: 900;
-}
-.bay span {
-  top: 3%;
   font-size: 2.2cqw;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: #fff7ba;
-  background: #242151cf;
-  border: 1px solid #ffec9e;
-  padding: 0.75cqw 2.4cqw;
-  border-radius: 30px;
 }
-.landed {
-  bottom: 5%;
-  padding: 1.3cqw 2.8cqw;
-  background: #181e50ed;
-  border: 0.4cqw solid #ffde79;
-  border-radius: 2.4cqw;
-  box-shadow: 0 4px 0 #16144170;
-  font-size: 3.5cqw;
-  animation: port-rise 0.22s ease-out;
-}
-.landed small {
-  font-size: 2.4cqw;
-  color: #ffe079;
+.preview-lot strong {
+  display: block;
+  font-size: 2.65cqw;
 }
 .coast-tile {
   position: absolute;
@@ -189,31 +168,27 @@ const tokens = computed(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.45cqw;
+  gap: 0.53cqw;
   line-height: 1.18;
-  padding: 0.5cqw 0.25cqw;
-  margin: 0.22%;
-  width: 12.06%;
-  height: 12.06%;
-  border-radius: 1.48cqw;
+  margin: 0.17%;
+  width: 12.16%;
+  height: 12.16%;
+  border-radius: 0.98cqw;
   box-shadow:
-    inset 0 0.33cqw #fff9,
-    inset 0 -0.5cqw #5d301a34,
-    0 0.2cqw 0.3cqw #76360b78;
-  color: #32204a;
-  font-size: 1.94cqw;
-  background: linear-gradient(#fffdf1, #ffe9b9);
-  transition: filter 0.15s;
+    inset 0 0.21cqw #fff9,
+    inset 0 -0.33cqw #5d301a25;
+  color: #303e37;
+  font-size: 1.97cqw;
+  background: #fff9e8;
 }
 .coast-tile i {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
-  height: 22%;
+  height: 21%;
   background: var(--district);
-  border-radius: 1.48cqw 1.48cqw 0 0;
-  box-shadow: inset 0 -0.3cqw #0002;
+  border-radius: 0.98cqw 0.98cqw 0 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -227,69 +202,67 @@ const tokens = computed(() => {
 }
 .coast-tile em {
   position: absolute;
-  top: -0.12cqw;
-  right: -0.05cqw;
-  padding-top: 0.06cqw;
+  top: -0.2cqw;
+  right: -0.15cqw;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  font-size: 1.6cqw;
-  width: 2.8cqw;
-  height: 2.8cqw;
+  font-size: 1.7cqw;
+  width: 2.96cqw;
+  height: 2.96cqw;
   color: white;
   background: var(--owner);
-  border: 0.24cqw solid white;
+  border: 0.23cqw solid #fffaf1;
   font-style: normal;
-  text-shadow: 0 1px 2px #222;
   font-weight: bold;
 }
 .coast-tile.lot {
-  padding-top: 2.5cqw;
+  padding-top: 2.18cqw;
 }
 .coast-tile span {
-  font-size: 1.82cqw;
-  font-weight: 900;
-  color: #8a4a13;
+  font-size: 1.9cqw;
+  font-weight: 600;
+  color: #716553;
+  font-variant-numeric: tabular-nums;
 }
 .coast-tile.owned {
   outline: 0.55cqw solid var(--owner);
-  outline-offset: -0.5cqw;
+  outline-offset: -0.48cqw;
+  background: color-mix(in srgb, var(--owner) 16%, #fffbed);
 }
 .coast-tile.here {
   z-index: 1;
-  outline: 0.65cqw solid #fff;
-  box-shadow:
-    0 0 0 1.1cqw #ffc039,
-    0 0 3.6cqw 1.3cqw #ffda55;
-  outline-offset: -0.22cqw;
+  outline: 0.6cqw solid #dd8824;
+  background: #ffecac;
+  outline-offset: -0.48cqw;
 }
-.coast-tile:hover {
-  filter: brightness(1.08);
+.coast-tile:hover,
+.coast-tile:focus-visible {
+  outline: 0.5cqw solid #144d46;
+  outline-offset: -0.4cqw;
   z-index: 3;
 }
 .coast-tile svg {
   font-size: 4.3cqw;
-  filter: drop-shadow(0 0.2cqw 0.1cqw #54204338);
-  stroke-width: 2.5;
+  stroke-width: 2.18;
 }
-.coast-tile.market {
-  background: linear-gradient(#c4f9d1, #60d8bb);
-  color: #144a53;
-}
+.coast-tile.market,
 .coast-tile.park {
-  background: linear-gradient(#ffe0f7, #f398c3);
-  color: #871e67;
+  background: #d9ebce;
+  color: #215649;
 }
 .coast-tile.port,
 .coast-tile.boat {
-  background: linear-gradient(#bbfbff, #6ac5f8);
-  color: #184c8e;
+  background: #c6e6e5;
+  color: #185563;
 }
 .coast-tile.tax {
-  background: linear-gradient(#f0e9ff, #c6aefa);
-  color: #593497;
+  color: #904638;
+  background: #fae3d4;
 }
 .coast-tile.gift {
-  background: linear-gradient(#fff890, #ffbc43);
-  color: #a4440e;
+  background: #f9df9d;
+  color: #96581f;
 }
 .port-pawn {
   position: absolute;
@@ -335,11 +308,5 @@ const tokens = computed(() => {
   z-index: 1;
   background: radial-gradient(circle at 32% 16%, white 2%, var(--hl) 10%, var(--c) 32%, var(--low));
   font-size: 2.4cqw;
-}
-@keyframes port-rise {
-  from {
-    opacity: 0.4;
-    transform: translate(-50%, 8px) scale(0.94);
-  }
 }
 </style>
